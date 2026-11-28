@@ -1,10 +1,10 @@
 # ProtonLink native watch — hardware bring-up
 
-Target: Waveshare ESP32-S3-Touch-AMOLED-2.06, 410 × 502 display. Uses the official managed Waveshare BSP v2 and LVGL 9.5; no custom pin assignments. ESP-IDF 5.4+ (5.x). The 16 MB flash setting follows the vendor demo; confirm actual flash on the purchased board before changing partitions.
+Target: Waveshare ESP32-S3-Touch-AMOLED-2.06 with a 410 × 502 CO5300 QSPI display, FT3168 touch and 8 MB octal PSRAM. The Waveshare BSP v2 initializes the panel and touch. ESP-IDF Component Manager installs it and LVGL 9.5.0. The vendor lists 32 MB flash and configures its LVGL demo for 16 MB. ProtonLink uses the same 16 MB flash setting and reserves space for a 4 MiB factory app and four local track-library profiles.
 
 ## Build / flash
 
-From an activated ESP-IDF environment:
+Install [ESP-IDF 5.4.3](https://docs.espressif.com/projects/esp-idf/en/v5.4.3/esp32s3/get-started/index.html), matching CI, and activate its environment. Connect the watch over USB with a data cable.
 
 ```sh
 cd firmware
@@ -12,6 +12,10 @@ idf.py set-target esp32s3
 idf.py build
 idf.py -p YOUR_PORT flash monitor
 ```
+
+Replace `YOUR_PORT` with the watch's USB serial port. Use **Ctrl+]** to leave the monitor. If upgrading from an earlier ProtonLink build, keep a flash backup first. The new partition table moves the app start, so use the full `idf.py flash` command to update the bootloader, partition table and app together.
+
+The [Native watch build workflow](https://github.com/RStevens-dev/ProtonLink/actions/workflows/native-watch.yml) also publishes `protonlink-watch-build` for successful builds. The archive includes the app, bootloader, partition table and `flasher_args.json` with flash addresses.
 
 Expected: native Industrial Control panel with three draggable volume sliders, music transport, pack controls and Field Lock. Without Wi-Fi the meters are unknown and commands disabled.
 
@@ -25,7 +29,7 @@ Enable **Enable experimental GPStar control** in menuconfig only on a controlled
 
 ## Merge gates and next steps
 
-- CI compilation; then flash on the actual Waveshare board and check boot, display, touch and reboot.
+- Flash on the actual Waveshare board and check boot, display, touch and reboot.
 - Verify direct read-only status and reconnect on hardware; replace build-time credentials with device-local provisioning.
 - Verify the native Industrial Control layout and touch gestures; add explicit command outcomes, on-device provisioning and test every command on GPStar V1.
 - Integrate battery/charging, dimming, sleep/wake and OTA only after board validation.
@@ -50,7 +54,7 @@ The native views use the same face concepts and telemetry, with independent LVGL
 
 ## Native macOS simulator
 
-The desktop target compiles the exact same `main/ui.c` and `main/control.c` as the ESP32, using LVGL 9.5 and SDL2 with simulated telemetry. It never connects to equipment. Download the appropriate Apple Silicon (arm64) or Intel (x86_64) artifact from the Native desktop simulator GitHub Actions workflow after it passes. Extract both ZIP layers if necessary, keep the executable in the extracted folder, and run from Terminal:
+The desktop target compiles the same watch UI and control sources as the ESP32, using LVGL 9.5 and SDL2 in a 410 × 502 window with simulated telemetry. It never connects to equipment. Download the appropriate Apple Silicon (arm64) or Intel (x86_64) artifact from the Native desktop simulator GitHub Actions workflow after it passes. Extract both ZIP layers if necessary, keep the executable in the extracted folder, and run from Terminal:
 
 ```sh
 cd /path/to/dist
@@ -60,6 +64,7 @@ cd /path/to/dist
 The artifacts are ad-hoc signed development executables, not notarized Mac apps. Alternatively build locally with Homebrew:
 
 ```sh
+xcode-select --install # if the Command Line Tools are missing
 brew install cmake
 cmake -S firmware/desktop -B build-desktop
 cmake --build build-desktop --parallel
