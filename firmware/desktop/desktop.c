@@ -7,6 +7,7 @@
 #include "catalog.h"
 #include "faces.h"
 #include "options.h"
+#include "gpstar_status_fixture.h"
 #include <SDL.h>
 #include <stdbool.h>
 #include <string.h>
@@ -198,6 +199,22 @@ static bool check_optional_telemetry(void)
            s.option_values==(1u<<PL_OPT_SHUFFLE) && !s.advertised_options;
 }
 
+static bool check_gpstar_status(void)
+{
+    protonlink_status_t status;
+    if (!protonlink_decode(gpstar_status_fixture, &status) ||
+        strcmp(status.theme, "2021") || strcmp(status.stream, "Stasis Stream") ||
+        status.master != 65 || !status.stream_change_reported) return false;
+
+    status.advertised_options = (1u << PL_OPT_STASIS) | (1u << PL_OPT_PROTON) |
+                                (1u << PL_OPT_2021) | (1u << PL_OPT_2024);
+    if (pl_option_path(PL_OPT_STASIS, &status) || !pl_option_path(PL_OPT_PROTON, &status)) return false;
+    status.pack_on = false;
+    status.modern_pack = true;
+    strcpy(status.wand_power, "Idle");
+    return !pl_option_path(PL_OPT_2021, &status) && pl_option_path(PL_OPT_2024, &status);
+}
+
 static bool check_option_guards(void)
 {
     protonlink_status_t s;
@@ -269,7 +286,7 @@ static int run_smoke(void)
     if (!display) return 1;
     lv_display_set_buffers(display, smoke_buffer, NULL, sizeof(smoke_buffer), LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, smoke_flush);
-    if(!check_track_formats() || !check_optional_telemetry() || !check_option_guards()) {
+    if(!check_track_formats() || !check_optional_telemetry() || !check_gpstar_status() || !check_option_guards()) {
         fprintf(stderr,"Track import or option guard regression failed\n");
         return 1;
     }

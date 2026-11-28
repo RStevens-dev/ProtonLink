@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'firmware/**'
+      - 'tests/fixtures/gpstar-v6.2.2-status.json'
       - '.github/workflows/native-desktop.yml'
   workflow_dispatch:
 permissions:

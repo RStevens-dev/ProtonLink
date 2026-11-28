@@ -14,6 +14,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/checkout@v4
+        with:
+          repository: GPStarTechnologies/GPStar-Core-Source
+          ref: 1a5601b7aaacd6839ed4423051ddc08680303b44
+          path: gpstar-contract
+          sparse-checkout: source/Attenuator/include
+          persist-credentials: false
+      - run: python3 tests/check_gpstar_contract.py gpstar-contract
       - run: npm test
       - run: node --check simulator/model.js && node --check simulator/cases.js && node --check simulator/protocol.js && node --check simulator/lab.js && node --check simulator/volume.js && node --check simulator/faces.js && node --check simulator/library.js && node --check simulator/quick.js && node --check simulator/reliability.js && node --check simulator/field.js && node --check simulator/immersion.js && node --check simulator/live.js
       - name: Verify branch-published entry point and module paths

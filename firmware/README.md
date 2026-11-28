@@ -1,6 +1,6 @@
 # ProtonLink native watch — hardware bring-up
 
-Target: Waveshare ESP32-S3-Touch-AMOLED-2.06 with a 410 × 502 CO5300 QSPI display, FT3168 touch and 8 MB octal PSRAM. The Waveshare BSP v2 initializes the panel and touch. ESP-IDF Component Manager installs it and LVGL 9.5.0. The vendor lists 32 MB flash and configures its LVGL demo for 16 MB. ProtonLink uses the same 16 MB flash setting and reserves space for a 4 MiB factory app and four local track-library profiles.
+Target: Waveshare ESP32-S3-Touch-AMOLED-2.06 with a 410 × 502 QSPI AMOLED and 8 MB octal PSRAM. The Waveshare BSP v2 initializes the panel and touch. BSP 2.0.1 probes CST820B- and FT5x06-compatible touch controllers. Record the detected controller from the boot log when validating a board revision. ESP-IDF Component Manager installs it and LVGL 9.5.0. The vendor lists 32 MB flash and configures its LVGL demo for 16 MB. ProtonLink uses the same 16 MB flash setting and reserves space for a 4 MiB factory app and four local track-library profiles.
 
 ## Build / flash
 
@@ -29,11 +29,11 @@ Enable **Enable experimental GPStar control** in menuconfig only on a controlled
 
 ## Merge gates and next steps
 
-- Flash on the actual Waveshare board and check boot, display, touch and reboot.
+- Flash the actual Waveshare board and record its revision, detected touch controller, cold boot, host reboot, edge touch and Field Lock swipe results.
 - Verify direct read-only status and reconnect on hardware; replace build-time credentials with device-local provisioning.
 - Verify the native Industrial Control layout and touch gestures; add explicit command outcomes, on-device provisioning and test every command on GPStar V1.
 - Integrate battery/charging, dimming, sleep/wake and OTA only after board validation.
-- Record board revision and installed pack/wand/Attenuator firmware versions.
+- Record the installed pack, wand and Attenuator versions and verify each supported control against the resulting telemetry. Capture internal RAM and PSRAM during reconnect and track sync, then measure battery draw before tuning dimming or sleep.
 
 Reference: https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-2.06/tree/main/examples/esp-idf/02_lvgl_demo_v9
 
@@ -48,7 +48,7 @@ Display Settings provides all eleven browser face variants using native LVGL dra
 
 Track Tools can edit the current track title, import TXT, CSV, JSON, and M3U/M3U8 text, or read device titles from `/config/device`. On desktop, paste into the import editor with Command+V or Control+V. Explicit IDs must be within the reported range, and device names retain positional mapping. Local titles take precedence. Search matches the displayed title or track ID. Playlists preserve order and can be edited by holding their row. Four named pack-library profiles group local titles, favorites, and playlists. The configured Attenuator endpoint continues to come from the firmware settings. The ESP32 saves local metadata when flash storage permits. Synced titles are cached for the session.
 
-Music and Effects options use reported OpenAPI PUT routes and current compatible telemetry. Optional controls remain unavailable when the equipment lacks those routes or the relevant state. Era changes additionally require a reported modern pack with the pack and wand idle. Stream changes require an explicit telemetry window. The command queue rechecks the route and lock epoch before dispatch.
+Music and Effects options use reported OpenAPI PUT routes and current compatible telemetry. The watch reads OpenAPI into a bounded PSRAM buffer and checks the device’s reported stream modes when present. Optional controls remain unavailable when the equipment lacks those routes or the relevant state. Era changes additionally require a reported modern pack with the pack and wand idle. Stream changes require an explicit telemetry window. The command queue rechecks the route and lock epoch before dispatch.
 
 The native views use the same face concepts and telemetry, with independent LVGL layouts. Physical display and touch validation, hardware capability testing, and browser-only file pickers and configuration tools remain separate.
 

@@ -10,6 +10,7 @@
 #include "sdkconfig.h"
 #include "esp_event.h"
 #include "esp_attr.h"
+#include "esp_heap_caps.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
 #include "esp_http_client.h"
@@ -22,6 +23,7 @@
 #include "freertos/semphr.h"
 
 #define MAX_STATUS 4096
+#define MAX_OPENAPI (96 * 1024)
 static SemaphoreHandle_t mutex;
 static protonlink_status_t latest;
 static int64_t received_us;
@@ -40,7 +42,7 @@ static atomic_uint connection_generation;
 static unsigned capabilities_generation;
 static uint32_t advertised_options;
 static bool modern_pack;
-static enum { PROBE_ROUTES, PROBE_REQUEST_PACK, PROBE_READ_PACK, PROBE_COMPLETE } probe_phase;
+static enum { PROBE_ROUTES, PROBE_DEVICE, PROBE_REQUEST_PACK, PROBE_READ_PACK, PROBE_COMPLETE } probe_phase;
 static unsigned probe_attempts;
 static unsigned received_generation;
 
@@ -148,9 +150,10 @@ static void probe_capabilities(void)
     }
     char url[256];
     switch(probe_phase) {
-    case PROBE_ROUTES:
-        if(endpoint_url("/openapi.json",url) && fetch_json(url,song_response,sizeof(song_response))) {
-            cJSON *root=pl_json_depth_ok(song_response)?cJSON_ParseWithOpts(song_response,NULL,true):NULL;
+    case PROBE_ROUTES: {
+        char *api = heap_caps_malloc(MAX_OPENAPI, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if (api && endpoint_url("/openapi.json",url) && fetch_json(url,api,MAX_OPENAPI)) {
+            cJSON *root=pl_json_depth_ok(api)?cJSON_ParseWithOpts(api,NULL,true):NULL;
             const cJSON *paths=cJSON_GetObjectItemCaseSensitive(root,"paths");
             for(int i=0;i<PL_OPT_COUNT;i++) {
                 const char *first=pl_option_candidate(i,false), *second=pl_option_candidate(i,true);
@@ -158,7 +161,34 @@ static void probe_capabilities(void)
             }
             cJSON_Delete(root);
         }
-        probe_phase=advertised_options?PROBE_REQUEST_PACK:PROBE_COMPLETE;
+        free(api);
+        if (!advertised_options) ESP_LOGI(TAG, "No compatible optional routes discovered");
+        probe_phase=advertised_options?PROBE_DEVICE:PROBE_COMPLETE;
+        break;
+    }
+    case PROBE_DEVICE:
+        if (endpoint_url("/config/device",url) && fetch_json(url,song_response,sizeof(song_response))) {
+            cJSON *root=pl_json_depth_ok(song_response)?cJSON_ParseWithOpts(song_response,NULL,true):NULL;
+            const cJSON *modes=cJSON_GetObjectItemCaseSensitive(root,"streamModes");
+            if (cJSON_IsArray(modes)) {
+                const char prefix[] = "/pack/stream/";
+                for (int i=PL_OPT_PROTON; i<PL_OPT_COUNT; ++i) {
+                    const char *mode = pl_option_candidate(i,false) + sizeof(prefix) - 1;
+                    const cJSON *entry;
+                    bool found = false;
+                    cJSON_ArrayForEach(entry,modes) {
+                        const char *value = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(entry,"value"));
+                        if (value && !strcmp(value,mode)) {
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found) advertised_options &= ~(1u<<i);
+                }
+            }
+            cJSON_Delete(root);
+        }
+        probe_phase=PROBE_REQUEST_PACK;
         break;
     case PROBE_REQUEST_PACK:
         if(endpoint_url("/settings/pack",url)) fetch_json(url,song_response,sizeof(song_response));

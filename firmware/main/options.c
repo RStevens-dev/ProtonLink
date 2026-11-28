@@ -54,7 +54,7 @@ const char *pl_option_path(pl_option_t o,const protonlink_status_t *s)
         if(!s->pack_on || !s->stream_change_reported || !s->vg_mode || strcmp(s->cable,"Connected") ||
            (strcmp(s->mode,"Super Hero") && strcmp(s->mode,"Upgraded")) ||
            (strcmp(s->cyclotron,"Normal") && strcmp(s->cyclotron,"Active")) ||
-           !strcmp(s->stream,entry->value)) return NULL;
+           !strcmp(s->stream,"Unknown") || !strcmp(s->stream,entry->value)) return NULL;
     }
     return entry->path;
 }

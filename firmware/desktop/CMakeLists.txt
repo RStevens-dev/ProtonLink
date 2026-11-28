@@ -28,6 +28,13 @@ target_include_directories(protonlink_json PUBLIC ${cjson_SOURCE_DIR})
 add_executable(ProtonLinkDesktop desktop.c mock.c ../main/ui.c ../main/control.c ../main/catalog.c ../main/faces.c ../main/options.c ../main/telemetry.c
     ../main/fonts/pl_mono_12.c ../main/fonts/pl_mono_16.c
     ../main/fonts/pl_mono_24.c ../main/fonts/pl_mono_48.c)
-target_include_directories(ProtonLinkDesktop PRIVATE ../main)
+set(GPSTAR_STATUS_FIXTURE "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/fixtures/gpstar-v6.2.2-status.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GPSTAR_STATUS_FIXTURE}")
+file(READ "${GPSTAR_STATUS_FIXTURE}" fixture_hex HEX)
+string(REGEX REPLACE "(..)" "0x\\1, " fixture_bytes "${fixture_hex}")
+file(CONFIGURE OUTPUT gpstar_status_fixture.h
+    CONTENT "static const char gpstar_status_fixture[] = { @fixture_bytes@0 };
+" @ONLY)
+target_include_directories(ProtonLinkDesktop PRIVATE ../main "${CMAKE_CURRENT_BINARY_DIR}")
 target_compile_definitions(ProtonLinkDesktop PRIVATE PROTONLINK_DESKTOP=1 SDL_MAIN_HANDLED)
 target_link_libraries(ProtonLinkDesktop PRIVATE lvgl SDL2::SDL2-static protonlink_json)
