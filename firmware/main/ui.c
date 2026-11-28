@@ -1,6 +1,7 @@
 #include "lvgl.h"
 #include "fonts/watch_fonts.h"
 #include "control.h"
+#include "connection.h"
 #include "catalog.h"
 #include "faces.h"
 #include "options.h"
@@ -29,6 +30,7 @@ static const char *marquee_names[]={"AMBER","GREEN","BLUE","RED"};
 static lv_obj_t *field_progress, *dot_progress, *pack_progress[3], *leds[3][20], *library_track;
 static lv_obj_t *dot_button, *monitor_dots, *monitor_progress, *library_rows[7], *library_names[7], *library_prev, *library_next, *transport_light;
 static lv_obj_t *pack_info, *music_page, *mixer, *diagnostics, *readiness, *settings, *audio_presets, *field_layout;
+static lv_obj_t *connection_page, *connection_fields[3], *connection_keyboard, *connection_notice;
 static lv_obj_t *music_summary, *music_state, *menu_summary, *menu_indicator;
 static lv_obj_t *pack_values[4], *diagnostic_values[9], *readiness_values[5];
 
@@ -108,7 +110,12 @@ static void slider_event(lv_event_t *event)
     if (code==LV_EVENT_RELEASED && dragging[channel]) {
         dragging[channel]=false;
         int target=((int)lv_slider_get_value(levels[i])+2)/5*5;
-        if (!field_locked && ui_online && pl_is_unlocked()) { volume_target[channel]=target; volume_pending[channel]=true; volume_due[channel]=lv_tick_get(); }
+        if (!field_locked && ui_online && pl_is_unlocked()) {
+            lv_slider_set_value(levels[i], target, LV_ANIM_OFF);
+            volume_target[channel]=target;
+            volume_pending[channel]=true;
+            volume_due[channel]=lv_tick_get();
+        }
     }
 }
 static void command(lv_event_t *event)
@@ -125,7 +132,7 @@ static void update_leds(int channel,int value)
 static void show_page(lv_obj_t *page)
 {
     active_page=page; page_entered=lv_tick_get();
-    lv_obj_t *pages[]={quick,field,monitor,menu,library,pack_info,music_page,mixer,diagnostics,readiness,settings,audio_presets,field_layout,display_page,effects_page,era_page,stream_page,catalog_tools,catalog_editor,playlist_page,profile_page};
+    lv_obj_t *pages[]={quick,field,monitor,menu,library,pack_info,music_page,mixer,diagnostics,readiness,settings,audio_presets,field_layout,display_page,effects_page,era_page,stream_page,catalog_tools,catalog_editor,playlist_page,profile_page,connection_page};
     for(unsigned i=0;i<sizeof(pages)/sizeof(pages[0]);i++) {
         if(pages[i]==page) lv_obj_remove_flag(pages[i],LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(pages[i],LV_OBJ_FLAG_HIDDEN);
@@ -255,6 +262,18 @@ static void refresh(lv_timer_t *timer)
     update_song_sync(&s);
     bool armed = ui_online && pl_is_unlocked();
     bool busy=pl_busy();
+    static const char *const result_text[] = {
+        [PL_RESULT_BLOCKED] = "REQUEST BLOCKED",
+        [PL_RESULT_UNKNOWN] = "OUTCOME UNKNOWN",
+        [PL_RESULT_REJECTED] = "REQUEST REJECTED",
+        [PL_RESULT_ACKNOWLEDGED] = "ACKNOWLEDGED / CHECK STATE",
+        [PL_RESULT_CONFIRMED] = "CHANGE CONFIRMED",
+    };
+    pl_command_result_t result = pl_take_command_result();
+    if (result != PL_RESULT_NONE) {
+        notice = result_text[result];
+        notice_at = lv_tick_get();
+    }
     if(volume_inflight>=0 && !busy) {
         notice=pl_volume_value(&s,volume_inflight)==volume_inflight_target?"VOLUME MATCHED":"VOLUME STOPPED / CHECK LEVEL";
         notice_at=lv_tick_get();
@@ -1227,6 +1246,95 @@ static lv_obj_t *catalog_button(lv_obj_t *page, const char *text, int x, int y, 
     return button;
 }
 
+static void connection_focus(lv_event_t *event)
+{
+    lv_keyboard_set_textarea(connection_keyboard, lv_event_get_target(event));
+}
+
+static void close_connection_setup(void)
+{
+    lv_keyboard_set_textarea(connection_keyboard, NULL);
+    for (int i=0; i<3; ++i) lv_textarea_set_text(connection_fields[i], "");
+    engage_lock();
+}
+
+static void connection_setup(lv_event_t *event)
+{
+    (void)event;
+    pl_connection_t config;
+    pl_connection_load(&config);
+    engage_lock();
+    lv_textarea_set_text(connection_fields[0], config.ssid);
+    lv_textarea_set_text(connection_fields[1], "");
+    lv_textarea_set_text(connection_fields[2], config.status_url);
+    lv_label_set_text(connection_notice, "Re-enter the password for a secured network");
+    lv_keyboard_set_textarea(connection_keyboard, connection_fields[0]);
+    show_page(connection_page);
+}
+
+static void connection_action(lv_event_t *event)
+{
+    if (!lv_event_get_user_data(event)) {
+        close_connection_setup();
+        return;
+    }
+    pl_connection_t config = {0};
+    const char *ssid = lv_textarea_get_text(connection_fields[0]);
+    const char *password = lv_textarea_get_text(connection_fields[1]);
+    const char *url = lv_textarea_get_text(connection_fields[2]);
+    if (strlen(ssid)>=sizeof(config.ssid) || strlen(password)>=sizeof(config.password) ||
+        strlen(url)>=sizeof(config.status_url)) {
+        lv_label_set_text(connection_notice, "Connection settings are too long");
+        return;
+    }
+    strcpy(config.ssid,ssid);
+    strcpy(config.password,password);
+    strcpy(config.status_url,url);
+    if (!pl_connection_valid(&config)) {
+        lv_label_set_text(connection_notice, "Check Wi-Fi details and the http://…/status URL");
+        return;
+    }
+    if (!pl_connection_save(&config)) {
+        lv_label_set_text(connection_notice, "Could not save connection settings");
+        return;
+    }
+    close_connection_setup();
+    pl_connection_restart();
+}
+
+static void create_connection_page(lv_obj_t *root)
+{
+    connection_page = page_new(root, MENU_BG);
+    menu_panel(connection_page,0,0,410,48,MENU_BAR,0,false);
+    label_at(connection_page,"ATTENUATOR CONNECTION",24,18,MENU_TEXT);
+    const char *const labels[] = {"Wi-Fi network name", "Password (blank for open Wi-Fi)", "http://192.168.1.2/status"};
+    const int limits[] = {32, 63, 255};
+    for (int i=0; i<3; ++i) {
+        lv_obj_t *input = lv_textarea_create(connection_page);
+        connection_fields[i] = input;
+        lv_obj_set_pos(input,24,54+i*46);
+        lv_obj_set_size(input,362,42);
+        menu_surface(input,MENU_CARD,8,true);
+        lv_obj_set_style_text_color(input,lv_color_hex(MENU_TEXT),0);
+        lv_textarea_set_one_line(input,true);
+        lv_textarea_set_max_length(input,limits[i]);
+        lv_textarea_set_placeholder_text(input,labels[i]);
+        lv_obj_add_event_cb(input,connection_focus,LV_EVENT_CLICKED,NULL);
+    }
+    lv_textarea_set_password_mode(connection_fields[1],true);
+    lv_textarea_set_password_show_time(connection_fields[1],0);
+    catalog_button(connection_page,"BACK",24,194,140,connection_action,0);
+    catalog_button(connection_page,"SAVE & RESTART",179,194,207,connection_action,1);
+    connection_notice = label_at(connection_page,"",24,239,MENU_AMBER);
+    lv_obj_set_width(connection_notice,362);
+    lv_obj_set_style_text_font(connection_notice,&pl_mono_12,0);
+    connection_keyboard = lv_keyboard_create(connection_page);
+    lv_obj_set_size(connection_keyboard,410,235);
+    lv_obj_align(connection_keyboard,LV_ALIGN_BOTTOM_MID,0,0);
+    lv_obj_add_event_cb(connection_keyboard,connection_action,LV_EVENT_CANCEL,NULL);
+    catalog_button(field,"CONNECTION",243,8,143,connection_setup,0);
+}
+
 static void create_catalog_pages(lv_obj_t *root)
 {
     catalog_tools=subsystem_page(root,"TRACK TOOLS",library);
@@ -1512,6 +1620,7 @@ void protonlink_ui_create(void)
     lv_obj_add_event_cb(library_prev,library_event,LV_EVENT_CLICKED,(void *)(intptr_t)PREVIOUS_PAGE);
     lv_obj_add_event_cb(library_next,library_event,LV_EVENT_CLICKED,(void *)(intptr_t)NEXT_PAGE);
     create_catalog_pages(root);
+    create_connection_page(root);
     lv_obj_t *swipe_pages[]={quick,monitor,music_page,diagnostics};
     for(int i=0;i<4;i++) {
         lv_obj_remove_flag(swipe_pages[i],LV_OBJ_FLAG_GESTURE_BUBBLE);

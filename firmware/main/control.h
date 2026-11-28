@@ -13,6 +13,13 @@ int pl_volume_value(const protonlink_status_t *s, int channel);
 const char *pl_volume_step(const protonlink_status_t *s, int channel, int target);
 bool pl_request_volume(int channel, int target);
 bool pl_busy(void);
+typedef enum {
+    PL_RESULT_NONE, PL_RESULT_BLOCKED, PL_RESULT_UNKNOWN, PL_RESULT_REJECTED,
+    PL_RESULT_ACKNOWLEDGED, PL_RESULT_CONFIRMED
+} pl_command_result_t;
+pl_command_result_t pl_take_command_result(void);
+bool pl_command_confirmed(pl_action_t action, const protonlink_status_t *before,
+                          const protonlink_status_t *after);
 
 bool pl_track_allowed(const protonlink_status_t *s, int track);
 bool pl_request_track(int track);

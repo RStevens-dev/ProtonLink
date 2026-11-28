@@ -2,6 +2,7 @@
 #include "options.h"
 #include <string.h>
 #include <math.h>
+#include <stdio.h>
 #include "cJSON.h"
 #include "json_input.h"
 
@@ -27,6 +28,19 @@ static void read_text(cJSON *root, const char *key, char *out, size_t size)
     if (strlen(s) >= size) s = "Unknown";
     strcpy(out, s);
 }
+typedef struct { const char *reported, *canonical; } text_alias_t;
+
+static void normalize_text(char *value, const text_alias_t *aliases, size_t count)
+{
+    for (size_t i = 0; i < count; ++i) {
+        if (!strcmp(value, aliases[i].reported)) {
+            strcpy(value, aliases[i].canonical);
+            return;
+        }
+    }
+    strcpy(value, "Unknown");
+}
+
 bool protonlink_decode(const char *json, protonlink_status_t *out)
 {
     if (!json || !out || !pl_json_depth_ok(json)) return false;
@@ -55,8 +69,27 @@ bool protonlink_decode(const char *json, protonlink_status_t *out)
         if(cJSON_IsNumber(power) && power->valuedouble>=1 && power->valuedouble<=5 && power->valuedouble==power->valueint)
             s.power_level=power->valueint;
         read_text(root, "mode", s.mode, sizeof(s.mode));
+        static const text_alias_t themes[] = {
+            {"1984","1984"}, {"1989","1989"}, {"2021","2021"}, {"2024","2024"},
+            {"Afterlife","2021"}, {"Frozen Empire","2024"},
+        };
+        static const text_alias_t streams[] = {
+            {"Proton Stream","Proton Stream"}, {"Spectral Stream","Spectral Stream"},
+            {"Halloween","Halloween"}, {"Christmas","Christmas"},
+            {"Dark Matter Gen.","Stasis Stream"}, {"Stasis Stream","Stasis Stream"},
+            {"Plasm System","Slime Tether"}, {"Slime Tether","Slime Tether"}, {"Slime Stream","Slime Tether"},
+            {"Particle System","Meson Collider"}, {"Meson Collider","Meson Collider"},
+            {"Custom Stream","Custom Spectral"}, {"Custom Spectral","Custom Spectral"},
+        };
         read_text(root, "theme", s.theme, sizeof(s.theme));
+        const cJSON *theme = cJSON_GetObjectItemCaseSensitive(root, "theme");
+        if (cJSON_IsNumber(theme) && (theme->valuedouble == 1984 || theme->valuedouble == 1989 ||
+                                     theme->valuedouble == 2021 || theme->valuedouble == 2024)) {
+            snprintf(s.theme, sizeof(s.theme), "%d", theme->valueint);
+        }
+        normalize_text(s.theme, themes, sizeof(themes) / sizeof(themes[0]));
         read_text(root, "wandMode", s.stream, sizeof(s.stream));
+        normalize_text(s.stream, streams, sizeof(streams) / sizeof(streams[0]));
         read_text(root, "wand", s.wand, sizeof(s.wand));
         read_text(root, "wandPower", s.wand_power, sizeof(s.wand_power));
         read_text(root, "cable", s.cable, sizeof(s.cable));

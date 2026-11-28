@@ -18,7 +18,7 @@ class BridgeTest(unittest.TestCase):
         class Mock(BaseHTTPRequestHandler):
             def do_GET(self):
                 calls.append(self.path)
-                raw = json.dumps({"pack":"Idle","songList":"Theme","password":"secret","firing":"Idle","temperature":"Normal","cyclotron":"Normal","wandPower":"Idle"}).encode()
+                raw = json.dumps({"pack":"Idle","songList":"Theme","packConn":"Version Mismatch","wandMismatch":True,"password":"secret","firing":"Idle","temperature":"Normal","cyclotron":"Normal","wandPower":"Idle"}).encode()
                 self.send_response(200)
                 self.end_headers()
                 self.wfile.write(raw)
@@ -40,7 +40,7 @@ class BridgeTest(unittest.TestCase):
             s.server_close()
     def test_reads_and_redaction(self):
         self.assertEqual(json.load(urlopen(self.url+"/bridge/status"))["pack"],"Idle")
-        self.assertEqual(json.load(urlopen(self.url+"/bridge/config/device")),{"songList":"Theme"})
+        self.assertEqual(json.load(urlopen(self.url+"/bridge/config/device")),{"songList":"Theme","packConn":"Version Mismatch","wandMismatch":True})
         self.assertEqual(self.calls,["/status","/config/device"])
     def test_writes_and_other_routes_never_forwarded(self):
         for path,method,code in [("/bridge/status","PUT",405),("/bridge/pack/on","GET",404),("/bridge/status?x=1","GET",400)]:

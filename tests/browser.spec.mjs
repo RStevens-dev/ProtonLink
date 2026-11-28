@@ -8,6 +8,7 @@ test('boot, unlock, industrial transport and lock',async({page})=>{const errors=
 test('native hold, vent recovery, and drag-to-target volume behavior',async({page})=>{
  await page.setViewportSize({width:1500,height:900});
  await page.goto('http://127.0.0.1:8765/simulator/');
+ await expect(page.locator('#bootLayer')).toBeHidden();
  const r=await page.locator('#body').boundingBox();
  const hold=async(locator,ms)=>{
   const rect=await locator.boundingBox();
@@ -81,4 +82,27 @@ test('WebSocket reconnect updates equipment lights and stops on disconnect', asy
   await expect(page.locator('.discovered-outer').first()).toHaveAttribute('fill','#533033');
   await page.locator('#disconnectReal').click();
   await expect(page.locator('#connectionMode')).toHaveText('SIMULATION');
+});
+
+test('current GPStar telemetry recovers after Attenuator reports a pack version mismatch', async ({page}) => {
+  const {readFile} = await import('node:fs/promises');
+  const raw = JSON.parse(await readFile(new URL('./fixtures/gpstar-v6.2.2-status.json', import.meta.url)));
+  let packSynced = false;
+  await page.route('**/bridge/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/info')) return route.fulfill({json:{mode:'read-only'}});
+    if (path.endsWith('/status')) return route.fulfill({json:packSynced ? raw : {}});
+    if (path.endsWith('/config/device')) {
+      return route.fulfill({json:{packConn:packSynced ? 'Connected' : 'Version Mismatch'}});
+    }
+    return route.fulfill({status:404});
+  });
+  await page.goto('http://127.0.0.1:8765/simulator/');
+  await page.locator('[data-tab="connection"]').click();
+  await page.locator('#connectReal').click();
+  await expect(page.locator('#liveMessage')).toContainText('pack firmware version mismatch');
+  packSynced = true;
+  await page.locator('#liveReadNow').click();
+  await expect(page.locator('#liveRaw')).toContainText('Afterlife');
+  await expect(page.locator('#liveCapabilities')).toContainText('"packConnection": "Connected"');
 });

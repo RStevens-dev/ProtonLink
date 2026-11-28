@@ -4,9 +4,11 @@
 #include "ui.h"
 #include "mock.h"
 #include "control.h"
+#include "connection.h"
 #include "catalog.h"
 #include "faces.h"
 #include "options.h"
+#include "gpstar_status_fixture.h"
 #include <SDL.h>
 #include <stdbool.h>
 #include <string.h>
@@ -109,10 +111,10 @@ static bool check_volume_drag(void)
     touch(area.x1+width*72/100,y,true,90);
     touch(area.x1+width*72/100,y,false,250);
     int target=lv_slider_get_value(slider);
-    if(target<=original || target%5 || !protonlink_snapshot(&s) || s.master!=original) return false;
-    advance(850);
+    if(target<=original || target%5 || !protonlink_snapshot(&s) || s.master!=original) { fprintf(stderr,"Volume before settling: %d -> %d, reported %d\n",original,target,s.master); return false; }
+    advance(1000);
     if(!pl_busy() || !protonlink_snapshot(&s) || s.master<=original || s.master>=target ||
-       lv_slider_get_value(slider)!=target) return false;
+       lv_slider_get_value(slider)!=target) { fprintf(stderr,"Volume while settling: busy=%d reported=%d displayed=%d target=%d\n",pl_busy(),s.master,(int)lv_slider_get_value(slider),target); return false; }
     advance(4000);
     return !pl_busy() && protonlink_snapshot(&s) && s.master==target && lv_slider_get_value(slider)==target;
 }
@@ -198,6 +200,54 @@ static bool check_optional_telemetry(void)
            s.option_values==(1u<<PL_OPT_SHUFFLE) && !s.advertised_options;
 }
 
+static bool check_connection_settings(void)
+{
+    pl_connection_t settings = {
+        .ssid = "Bench",
+        .password = "test-password",
+        .status_url = "http://192.168.1.2:8080/status",
+    };
+    if (!pl_connection_save(&settings)) return false;
+    pl_connection_t restored;
+    pl_connection_load(&restored);
+    if (memcmp(&settings, &restored, sizeof(settings))) return false;
+    strcpy(settings.status_url, "http://user@192.168.1.2/status");
+    if (pl_connection_save(&settings)) return false;
+    pl_connection_load(&restored);
+    return !strcmp(restored.status_url, "http://192.168.1.2:8080/status");
+}
+
+static bool check_openapi_discovery(void)
+{
+    static char document[30000];
+    const char *prefix = "{\"info\":{\"description\":\"";
+    const char *suffix = "\"},\"paths\":{\"/volume/mute\":{\"put\":{}},"
+                         "\"/volume/unmute\":{\"put\":{}},"
+                         "\"/pack/stream/stasis\":{\"put\":{}},"
+                         "\"/music/loop/one\":{\"put\":{}}}}";
+    size_t padding = sizeof(document) - strlen(prefix) - strlen(suffix) - 1;
+    strcpy(document, prefix);
+    memset(document + strlen(prefix), 'x', padding);
+    strcpy(document + strlen(prefix) + padding, suffix);
+    return pl_options_from_openapi(document) == ((1u << PL_OPT_MUTE) | (1u << PL_OPT_STASIS));
+}
+
+static bool check_gpstar_status(void)
+{
+    protonlink_status_t status;
+    if (!protonlink_decode(gpstar_status_fixture, &status) ||
+        strcmp(status.theme, "2021") || strcmp(status.stream, "Stasis Stream") ||
+        status.master != 65 || !status.stream_change_reported) return false;
+
+    status.advertised_options = (1u << PL_OPT_STASIS) | (1u << PL_OPT_PROTON) |
+                                (1u << PL_OPT_2021) | (1u << PL_OPT_2024);
+    if (pl_option_path(PL_OPT_STASIS, &status) || !pl_option_path(PL_OPT_PROTON, &status)) return false;
+    status.pack_on = false;
+    status.modern_pack = true;
+    strcpy(status.wand_power, "Idle");
+    return !pl_option_path(PL_OPT_2021, &status) && pl_option_path(PL_OPT_2024, &status);
+}
+
 static bool check_option_guards(void)
 {
     protonlink_status_t s;
@@ -269,7 +319,7 @@ static int run_smoke(void)
     if (!display) return 1;
     lv_display_set_buffers(display, smoke_buffer, NULL, sizeof(smoke_buffer), LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, smoke_flush);
-    if(!check_track_formats() || !check_optional_telemetry() || !check_option_guards()) {
+    if(!check_track_formats() || !check_optional_telemetry() || !check_connection_settings() || !check_openapi_discovery() || !check_gpstar_status() || !check_option_guards()) {
         fprintf(stderr,"Track import or option guard regression failed\n");
         return 1;
     }
@@ -280,6 +330,11 @@ static int run_smoke(void)
     lv_indev_set_display(pointer,display);
     advance(100);
     if(pl_is_unlocked()) return 1;
+    if (!press_button("CONNECTION",100) || !find_visible_button(lv_screen_active(),"SAVE & RESTART") ||
+        !press_button("BACK",100) || pl_is_unlocked()) {
+        fprintf(stderr,"Connection setup did not return to Field Lock\n");
+        return 1;
+    }
     if(!centered_prompt("HOLD TO UNLOCK")) {
         fprintf(stderr,"Field Lock prompt is off-center\n");
         return 1;

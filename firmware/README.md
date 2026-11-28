@@ -1,6 +1,6 @@
 # ProtonLink native watch — hardware bring-up
 
-Target: Waveshare ESP32-S3-Touch-AMOLED-2.06 with a 410 × 502 CO5300 QSPI display, FT3168 touch and 8 MB octal PSRAM. The Waveshare BSP v2 initializes the panel and touch. ESP-IDF Component Manager installs it and LVGL 9.5.0. The vendor lists 32 MB flash and configures its LVGL demo for 16 MB. ProtonLink uses the same 16 MB flash setting and reserves space for a 4 MiB factory app and four local track-library profiles.
+Target: Waveshare ESP32-S3-Touch-AMOLED-2.06 with a 410 × 502 QSPI AMOLED and 8 MB octal PSRAM. The Waveshare BSP v2 initializes the panel and touch. BSP 2.0.1 probes CST820B- and FT5x06-compatible touch controllers. Record the detected controller from the boot log when validating a board revision. ESP-IDF Component Manager installs it and LVGL 9.5.0. The vendor lists 32 MB flash and configures its LVGL demo for 16 MB. ProtonLink uses the same 16 MB flash setting and reserves space for a 4 MiB factory app and four local track-library profiles.
 
 ## Build / flash
 
@@ -19,21 +19,23 @@ The [Native watch build workflow](https://github.com/RStevens-dev/ProtonLink/act
 
 Expected: native Industrial Control panel with three draggable volume sliders, music transport, pack controls and Field Lock. Without Wi-Fi the meters are unknown and commands disabled.
 
-## Direct telemetry (development only)
+## Direct telemetry
 
-Run `idf.py menuconfig` and open **ProtonLink connection** to enter the Attenuator Wi-Fi SSID, password and its actual `/status` HTTP URL. Leave SSID blank for offline display testing. Do not commit a generated sdkconfig or share firmware images containing real Wi-Fi credentials. This build-time configuration is temporary; production provisioning must use device-local storage. The watch polls every two seconds and expires stale readings; the default build never sends PUT requests. HTTP is unencrypted, so use a trusted isolated Attenuator network.
+From Field Lock, tap **Connection**. Enter the Attenuator Wi-Fi network name, password and HTTP status URL (for example, `http://192.168.1.2/status`). Leave the password blank for an open network. Tap **Save & Restart** to store the settings on the watch and reconnect. Existing passwords stay hidden and must be re-entered when saving a secured network. The desktop simulator exercises the setup screen with in-memory settings and simulated telemetry.
+
+The **ProtonLink connection** menu in `idf.py menuconfig` supplies defaults before on-watch settings have been saved. An empty default SSID starts the watch offline. The firmware polls every two seconds and expires stale readings. The default build uses read-only telemetry over HTTP.
 
 ## Experimental control (disabled by default)
 
-Enable **Enable experimental GPStar control** in menuconfig only on a controlled test rig. From Field Lock, hold the display for two seconds, release, then swipe left within five seconds. Hold the four cyclotron lights for 1.5 seconds to lock; tap them to toggle PKE Monitor. Hold START, STOP or VENT for one second to request a pack action. Drag a volume slider to the desired level and release. The target stays visible while the watch adjusts after 600 ms without another adjustment. The watch shows the reported level again when adjustment finishes or stops. The network task uses legacy volume step routes for all three channels, checking fresh reported volume after each successful HTTP request. It stops at the target, on overshoot, no observed progress, lock/link loss, rejection, or after 100 confirmed steps; the displayed value returns to reported telemetry. Only one request is active at a time. Music transport uses legacy routes. Commands run through a one-entry queue, fresh status check, and lock epoch; the next status sample is the authoritative display. A request already sent cannot be recalled. No automatic retries. Command acknowledgement and result display still need implementation; controls are not hardware validated. Do not enable experimental control for field use.
+Enable **Enable experimental GPStar control** in menuconfig only on a controlled test rig. From Field Lock, hold the display for two seconds, release, then swipe left within five seconds. Hold the four cyclotron lights for 1.5 seconds to lock; tap them to toggle PKE Monitor. Hold START, STOP or VENT for one second to request a pack action. Drag a volume slider to the desired level and release. The target stays visible while the watch adjusts after 600 ms without another adjustment. The watch shows the reported level again when adjustment finishes or stops. The network task uses legacy volume step routes for all three channels, checking fresh reported volume after each successful HTTP request. It stops at the target, on overshoot, no observed progress, lock/link loss, rejection, or after 100 confirmed steps; the displayed value returns to reported telemetry. Only one request is active at a time. Music transport uses legacy routes. Commands run through a one-entry queue, fresh status check, and lock epoch; the next status sample is the authoritative display. A request already sent cannot be recalled. No automatic retries. The watch distinguishes a blocked request, a transport outcome it could not determine, HTTP rejection, acknowledgement, and a change observed in the next status sample. Hardware verification is pending. Do not enable experimental control for field use.
 
 ## Merge gates and next steps
 
-- Flash on the actual Waveshare board and check boot, display, touch and reboot.
-- Verify direct read-only status and reconnect on hardware; replace build-time credentials with device-local provisioning.
-- Verify the native Industrial Control layout and touch gestures; add explicit command outcomes, on-device provisioning and test every command on GPStar V1.
+- Flash the actual Waveshare board and record its revision, detected touch controller, cold boot, host reboot, edge touch and Field Lock swipe results.
+- Verify direct read-only status and reconnect on hardware; verify setup, saved settings and reconnect after reboot.
+- Verify the native Industrial Control layout and touch gestures; verify command outcomes and test every supported command on GPStar V1.
 - Integrate battery/charging, dimming, sleep/wake and OTA only after board validation.
-- Record board revision and installed pack/wand/Attenuator firmware versions.
+- Record the installed pack, wand and Attenuator versions and verify each supported control against the resulting telemetry. Capture internal RAM and PSRAM during reconnect and track sync, then measure battery draw before tuning dimming or sleep.
 
 Reference: https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-2.06/tree/main/examples/esp-idf/02_lvgl_demo_v9
 
@@ -46,9 +48,9 @@ The status bar opens COMMAND with Pack Info, Music, Mixer, Diagnostics, and Sett
 
 Display Settings provides all eleven browser face variants using native LVGL drawing, plus optional automatic alarm, vent, and firing faces, PKE contact labels, reduced motion, marquee colors, and swipe navigation. Diagnostics and Music include pack and transport graphics. ESP32 display preferences are stored locally. The desktop simulator keeps settings in memory.
 
-Track Tools can edit the current track title, import TXT, CSV, JSON, and M3U/M3U8 text, or read device titles from `/config/device`. On desktop, paste into the import editor with Command+V or Control+V. Explicit IDs must be within the reported range, and device names retain positional mapping. Local titles take precedence. Search matches the displayed title or track ID. Playlists preserve order and can be edited by holding their row. Four named pack-library profiles group local titles, favorites, and playlists. The configured Attenuator endpoint continues to come from the firmware settings. The ESP32 saves local metadata when flash storage permits. Synced titles are cached for the session.
+Track Tools can edit the current track title, import TXT, CSV, JSON, and M3U/M3U8 text, or read device titles from `/config/device`. On desktop, paste into the import editor with Command+V or Control+V. Explicit IDs must be within the reported range, and device names retain positional mapping. Local titles take precedence. Search matches the displayed title or track ID. Playlists preserve order and can be edited by holding their row. Four named pack-library profiles group local titles, favorites, and playlists. The Attenuator endpoint comes from the watch connection settings. The ESP32 saves local metadata when flash storage permits. Synced titles are cached for the session.
 
-Music and Effects options use reported OpenAPI PUT routes and current compatible telemetry. Optional controls remain unavailable when the equipment lacks those routes or the relevant state. Era changes additionally require a reported modern pack with the pack and wand idle. Stream changes require an explicit telemetry window. The command queue rechecks the route and lock epoch before dispatch.
+Music and Effects options use reported OpenAPI PUT routes and current compatible telemetry. The watch reads OpenAPI into a bounded PSRAM buffer and checks the device’s reported stream modes when present. Optional controls remain unavailable when the equipment lacks those routes or the relevant state. Era changes additionally require a reported modern pack with the pack and wand idle. Stream changes require an explicit telemetry window. The command queue rechecks the route and lock epoch before dispatch.
 
 The native views use the same face concepts and telemetry, with independent LVGL layouts. Physical display and touch validation, hardware capability testing, and browser-only file pickers and configuration tools remain separate.
 

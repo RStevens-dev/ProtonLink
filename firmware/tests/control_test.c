@@ -41,5 +41,20 @@ int main(void) {
     assert(pl_track_allowed(&s,500)); assert(pl_track_allowed(&s,550));
     assert(!pl_track_allowed(&s,499)); assert(!pl_track_allowed(&s,551));
     s.online=false; assert(!pl_track_allowed(&s,500));
+    protonlink_status_t before = {.online=true,.music_known=true,.track=500};
+    protonlink_status_t after = before;
+    assert(!pl_command_confirmed(PL_START,&before,&after));
+    assert(!pl_command_confirmed(PL_NEXT,&before,&after));
+    assert(!pl_command_confirmed(PL_PLAY_STOP,&before,&after));
+    after.pack_on=true;
+    after.track=501;
+    after.playing=true;
+    assert(pl_command_confirmed(PL_START,&before,&after));
+    assert(pl_command_confirmed(PL_NEXT,&before,&after));
+    assert(pl_command_confirmed(PL_PLAY_STOP,&before,&after));
+    after.music_known=false;
+    assert(!pl_command_confirmed(PL_PLAY_STOP,&before,&after));
+    after.online=false;
+    assert(!pl_command_confirmed(PL_START,&before,&after));
     return 0;
 }

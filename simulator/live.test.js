@@ -1,3 +1,4 @@
+import {status as protocolStatus, serialCommand} from "./protocol.js";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {discover,configured,deviceTracks} from './discovery.js';
@@ -148,4 +149,47 @@ test('volume confirmation keeps stepping on observed progress toward the drag ta
  const lower={type:'volume',channel:'master',value:25,target:15};
  assert.equal(outcome(before,{online:true,master:22},lower),'CONFIRMED');
  assert.equal(outcome(before,{online:true,master:10},lower),'ACKNOWLEDGED / NOT CONFIRMED');
+});
+
+test('GPStar v6.2.2 telemetry preserves controls and normalizes era and stream names', () => {
+ const raw = JSON.parse(readFileSync(new URL('../tests/fixtures/gpstar-v6.2.2-status.json', import.meta.url)));
+ const status = decodeStatus(raw);
+ assert.equal(status.theme, '2021');
+ assert.equal(status.stream, 'Stasis');
+ assert.equal(commandPath(status, {type:'stream',value:'Stasis'}), null);
+ assert.equal(commandPath({...status,pack:false,wandPower:false}, {type:'theme',value:'2021'}), null);
+ for (const [wandMode, stream] of [['Plasm System','Slime'],['Particle System','Meson'],['Custom Stream','Custom']]) {
+  assert.equal(decodeStatus({...raw,wandMode}).stream, stream);
+ }
+ const unfamiliar = decodeStatus({...raw,theme:'Future era',wandMode:'Future stream',safety:'Unknown'});
+ assert.equal(unfamiliar.theme, 'Unknown');
+ assert.equal(unfamiliar.stream, 'Unknown');
+ assert.equal(unfamiliar.barrel, null);
+ assert.equal(unfamiliar.master, 65);
+ assert.throws(() => commandPath(unfamiliar, {type:'stream',value:'Proton'}));
+ assert.equal(decodeStatus({...raw,theme:'Frozen Empire'}).theme, '2024');
+});
+
+test('protocol trace matches current symbolic commands and round-trips status', () => {
+ const s = {...initial(),theme:'2024',stream:'Custom',lockout:true,packTempC:31};
+ const raw = protocolStatus(s);
+ assert.equal(raw.theme, 'Frozen Empire');
+ assert.equal(raw.themeID, 5);
+ assert.equal(raw.wandMode, 'Custom Stream');
+ assert.equal(raw.lockout, true);
+ assert.equal(decodeStatus(raw).packTempC, 31);
+ assert.equal(decodeStatus(raw).theme, s.theme);
+ assert.deepEqual(serialCommand(s, {type:'volume',channel:'master',value:80,incremental:true}), {name:'A_VOLUME_INCREASE'});
+ assert.deepEqual(serialCommand(s, {type:'stream',value:'Custom'}), {name:'A_SET_STREAM_MODE',data:7});
+ assert.deepEqual(serialCommand(s, {type:'vibration'}), {name:'A_TOGGLE_VIBRATION',data:1});
+});
+
+test('all channels clamp at volume limits and stop before an unreachable target', () => {
+ for (const channel of ['master','effects','music']) {
+  assert.equal(nextVolumeIntent(channel, 0, 0, true), null);
+  assert.equal(nextVolumeIntent(channel, 100, 100, true), null);
+  assert.equal(nextVolumeIntent(channel, 98, 100, true).value, 100);
+  assert.equal(nextVolumeIntent(channel, 2, 0, true).value, 0);
+  assert.equal(nextVolumeIntent(channel, 53, 55, true), null);
+ }
 });

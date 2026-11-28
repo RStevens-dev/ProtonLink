@@ -12,3 +12,7 @@ const char *pl_option_candidate(pl_option_t option, bool second);
 const char *pl_option_path(pl_option_t option, const protonlink_status_t *status);
 const char *pl_option_label(pl_option_t option, const protonlink_status_t *status);
 bool pl_request_option(pl_option_t option);
+
+bool pl_option_confirmed(pl_option_t option, const protonlink_status_t *before,
+                         const protonlink_status_t *after);
+uint32_t pl_options_from_openapi(const char *json);
