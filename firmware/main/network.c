@@ -37,7 +37,8 @@ static atomic_bool busy;
 static atomic_int command_result;
 typedef struct { pl_action_t action; int channel; int target; bool volume; bool select_track; bool option; pl_option_t option_id; unsigned epoch; protonlink_status_t before; } command_request_t;
 static char response[MAX_STATUS + 1];
-static char status_url[256];
+static char status_url[sizeof(((pl_connection_t *)0)->status_url)];
+#define ENDPOINT_SIZE (sizeof(status_url) + 32)
 static EXT_RAM_BSS_ATTR char song_response[PL_SONG_LIST_SIZE+2048], songs[PL_SONG_LIST_SIZE];
 static pl_sync_state_t song_state;
 static int song_first, song_last;
@@ -49,13 +50,13 @@ static enum { PROBE_ROUTES, PROBE_DEVICE, PROBE_REQUEST_PACK, PROBE_READ_PACK, P
 static unsigned probe_attempts;
 static unsigned received_generation;
 
-static bool endpoint_url(const char *path, char url[256])
+static bool endpoint_url(const char *path, char url[ENDPOINT_SIZE])
 {
     const char *base=status_url;
     size_t length=strlen(base);
     if(length<7 || strcmp(base+length-7,"/status") || strncmp(base,"http://",7) ||
-       length-7+strlen(path)>=256) return false;
-    snprintf(url,256,"%.*s%s",(int)(length-7),base,path);
+       length-7+strlen(path)>=ENDPOINT_SIZE) return false;
+    snprintf(url,ENDPOINT_SIZE,"%.*s%s",(int)(length-7),base,path);
     return true;
 }
 
@@ -116,7 +117,7 @@ pl_sync_state_t protonlink_song_list(char *out, size_t capacity, int *first, int
 
 static void sync_songs(const protonlink_status_t *sample)
 {
-    char url[256];
+    char url[ENDPOINT_SIZE];
     unsigned generation=atomic_load(&connection_generation);
     cJSON *root=NULL;
     if(pl_catalog_range(sample->track_first,sample->track_last) &&
@@ -145,7 +146,7 @@ static void probe_capabilities(void)
         modern_pack=false;
         probe_phase=PROBE_ROUTES;
     }
-    char url[256];
+    char url[ENDPOINT_SIZE];
     switch(probe_phase) {
     case PROBE_ROUTES: {
         char *api = heap_caps_malloc(MAX_OPENAPI, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -273,7 +274,7 @@ static pl_command_result_t send_path(command_request_t *req,const char *path)
 {
     if (!path || !pl_is_unlocked() || req->epoch != atomic_load(&lock_epoch) || !connected)
         return PL_RESULT_BLOCKED;
-    char url[256];
+    char url[ENDPOINT_SIZE];
     if (!endpoint_url(path,url)) return PL_RESULT_BLOCKED;
     esp_http_client_config_t cfg = {.url=url,.timeout_ms=2500,.disable_auto_redirect=true,.method=HTTP_METHOD_PUT};
     esp_http_client_handle_t client=esp_http_client_init(&cfg);
