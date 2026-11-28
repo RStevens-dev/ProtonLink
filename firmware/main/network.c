@@ -1,5 +1,6 @@
 #include "telemetry.h"
 #include "control.h"
+#include "connection.h"
 #include "catalog.h"
 #include "options.h"
 #include "cJSON.h"
@@ -36,6 +37,7 @@ static atomic_bool busy;
 static atomic_int command_result;
 typedef struct { pl_action_t action; int channel; int target; bool volume; bool select_track; bool option; pl_option_t option_id; unsigned epoch; protonlink_status_t before; } command_request_t;
 static char response[MAX_STATUS + 1];
+static char status_url[256];
 static EXT_RAM_BSS_ATTR char song_response[PL_SONG_LIST_SIZE+2048], songs[PL_SONG_LIST_SIZE];
 static pl_sync_state_t song_state;
 static int song_first, song_last;
@@ -49,7 +51,7 @@ static unsigned received_generation;
 
 static bool endpoint_url(const char *path, char url[256])
 {
-    const char *base=CONFIG_PROTONLINK_STATUS_URL;
+    const char *base=status_url;
     size_t length=strlen(base);
     if(length<7 || strcmp(base+length-7,"/status") || strncmp(base,"http://",7) ||
        length-7+strlen(path)>=256) return false;
@@ -134,12 +136,6 @@ static void sync_songs(const protonlink_status_t *sample)
     cJSON_Delete(root);
 }
 
-static bool has_put(const cJSON *paths,const char *path)
-{
-    const cJSON *route=cJSON_GetObjectItemCaseSensitive(paths,path);
-    return cJSON_IsObject(cJSON_GetObjectItemCaseSensitive(route,"put"));
-}
-
 static void probe_capabilities(void)
 {
     unsigned generation=atomic_load(&connection_generation);
@@ -153,15 +149,8 @@ static void probe_capabilities(void)
     switch(probe_phase) {
     case PROBE_ROUTES: {
         char *api = heap_caps_malloc(MAX_OPENAPI, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-        if (api && endpoint_url("/openapi.json",url) && fetch_json(url,api,MAX_OPENAPI)) {
-            cJSON *root=pl_json_depth_ok(api)?cJSON_ParseWithOpts(api,NULL,true):NULL;
-            const cJSON *paths=cJSON_GetObjectItemCaseSensitive(root,"paths");
-            for(int i=0;i<PL_OPT_COUNT;i++) {
-                const char *first=pl_option_candidate(i,false), *second=pl_option_candidate(i,true);
-                if(has_put(paths,first) && (!second || has_put(paths,second))) advertised_options|=1u<<i;
-            }
-            cJSON_Delete(root);
-        }
+        if (api && endpoint_url("/openapi.json",url) && fetch_json(url,api,MAX_OPENAPI))
+            advertised_options = pl_options_from_openapi(api);
         free(api);
         if (!advertised_options) ESP_LOGI(TAG, "No compatible optional routes discovered");
         probe_phase=advertised_options?PROBE_DEVICE:PROBE_COMPLETE;
@@ -221,7 +210,7 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 static bool fetch_status(protonlink_status_t *out)
 {
     unsigned generation=atomic_load(&connection_generation);
-    if(!fetch_json(CONFIG_PROTONLINK_STATUS_URL,response,sizeof(response)) || !protonlink_decode(response,out) ||
+    if(!fetch_json(status_url,response,sizeof(response)) || !protonlink_decode(response,out) ||
        !connected || generation!=atomic_load(&connection_generation)) return false;
     if(probe_phase==PROBE_COMPLETE && capabilities_generation==generation) {
         out->advertised_options=advertised_options;
@@ -425,7 +414,9 @@ bool protonlink_snapshot(protonlink_status_t *out)
 }
 void protonlink_network_start(void)
 {
-    if (!strlen(CONFIG_PROTONLINK_WIFI_SSID)) {
+    pl_connection_t config;
+    pl_connection_load(&config);
+    if (!config.ssid[0]) {
         ESP_LOGI(TAG, "Wi-Fi not configured; staying offline");
         return;
     }
@@ -441,13 +432,9 @@ void protonlink_network_start(void)
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
     wifi_config_t wifi = {0};
-    if (strlen(CONFIG_PROTONLINK_WIFI_SSID) >= sizeof(wifi.sta.ssid) ||
-        strlen(CONFIG_PROTONLINK_WIFI_PASSWORD) >= sizeof(wifi.sta.password)) {
-        ESP_LOGE(TAG, "Wi-Fi configuration too long");
-        return;
-    }
-    strcpy((char *)wifi.sta.ssid, CONFIG_PROTONLINK_WIFI_SSID);
-    strcpy((char *)wifi.sta.password, CONFIG_PROTONLINK_WIFI_PASSWORD);
+    memcpy(wifi.sta.ssid, config.ssid, strlen(config.ssid));
+    memcpy(wifi.sta.password, config.password, strlen(config.password));
+    strcpy(status_url, config.status_url);
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi));
     ESP_ERROR_CHECK(esp_wifi_start());

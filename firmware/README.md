@@ -19,9 +19,11 @@ The [Native watch build workflow](https://github.com/RStevens-dev/ProtonLink/act
 
 Expected: native Industrial Control panel with three draggable volume sliders, music transport, pack controls and Field Lock. Without Wi-Fi the meters are unknown and commands disabled.
 
-## Direct telemetry (development only)
+## Direct telemetry
 
-Run `idf.py menuconfig` and open **ProtonLink connection** to enter the Attenuator Wi-Fi SSID, password and its actual `/status` HTTP URL. Leave SSID blank for offline display testing. Do not commit a generated sdkconfig or share firmware images containing real Wi-Fi credentials. This build-time configuration is temporary; production provisioning must use device-local storage. The watch polls every two seconds and expires stale readings; the default build never sends PUT requests. HTTP is unencrypted, so use a trusted isolated Attenuator network.
+From Field Lock, tap **Connection**. Enter the Attenuator Wi-Fi network name, password and HTTP status URL (for example, `http://192.168.1.2/status`). Leave the password blank for an open network. Tap **Save & Restart** to store the settings on the watch and reconnect. Existing passwords stay hidden and must be re-entered when saving a secured network. The desktop simulator exercises the setup screen with in-memory settings and simulated telemetry.
+
+The **ProtonLink connection** menu in `idf.py menuconfig` supplies defaults before on-watch settings have been saved. An empty default SSID starts the watch offline. The firmware polls every two seconds and expires stale readings. The default build uses read-only telemetry over HTTP.
 
 ## Experimental control (disabled by default)
 
@@ -30,8 +32,8 @@ Enable **Enable experimental GPStar control** in menuconfig only on a controlled
 ## Merge gates and next steps
 
 - Flash the actual Waveshare board and record its revision, detected touch controller, cold boot, host reboot, edge touch and Field Lock swipe results.
-- Verify direct read-only status and reconnect on hardware; replace build-time credentials with device-local provisioning.
-- Verify the native Industrial Control layout and touch gestures; add explicit command outcomes, on-device provisioning and test every command on GPStar V1.
+- Verify direct read-only status and reconnect on hardware; verify setup, saved settings and reconnect after reboot.
+- Verify the native Industrial Control layout and touch gestures; verify command outcomes and test every supported command on GPStar V1.
 - Integrate battery/charging, dimming, sleep/wake and OTA only after board validation.
 - Record the installed pack, wand and Attenuator versions and verify each supported control against the resulting telemetry. Capture internal RAM and PSRAM during reconnect and track sync, then measure battery draw before tuning dimming or sleep.
 
@@ -46,7 +48,7 @@ The status bar opens COMMAND with Pack Info, Music, Mixer, Diagnostics, and Sett
 
 Display Settings provides all eleven browser face variants using native LVGL drawing, plus optional automatic alarm, vent, and firing faces, PKE contact labels, reduced motion, marquee colors, and swipe navigation. Diagnostics and Music include pack and transport graphics. ESP32 display preferences are stored locally. The desktop simulator keeps settings in memory.
 
-Track Tools can edit the current track title, import TXT, CSV, JSON, and M3U/M3U8 text, or read device titles from `/config/device`. On desktop, paste into the import editor with Command+V or Control+V. Explicit IDs must be within the reported range, and device names retain positional mapping. Local titles take precedence. Search matches the displayed title or track ID. Playlists preserve order and can be edited by holding their row. Four named pack-library profiles group local titles, favorites, and playlists. The configured Attenuator endpoint continues to come from the firmware settings. The ESP32 saves local metadata when flash storage permits. Synced titles are cached for the session.
+Track Tools can edit the current track title, import TXT, CSV, JSON, and M3U/M3U8 text, or read device titles from `/config/device`. On desktop, paste into the import editor with Command+V or Control+V. Explicit IDs must be within the reported range, and device names retain positional mapping. Local titles take precedence. Search matches the displayed title or track ID. Playlists preserve order and can be edited by holding their row. Four named pack-library profiles group local titles, favorites, and playlists. The Attenuator endpoint comes from the watch connection settings. The ESP32 saves local metadata when flash storage permits. Synced titles are cached for the session.
 
 Music and Effects options use reported OpenAPI PUT routes and current compatible telemetry. The watch reads OpenAPI into a bounded PSRAM buffer and checks the device’s reported stream modes when present. Optional controls remain unavailable when the equipment lacks those routes or the relevant state. Era changes additionally require a reported modern pack with the pack and wand idle. Stream changes require an explicit telemetry window. The command queue rechecks the route and lock epoch before dispatch.
 

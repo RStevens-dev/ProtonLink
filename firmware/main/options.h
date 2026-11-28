@@ -15,3 +15,4 @@ bool pl_request_option(pl_option_t option);
 
 bool pl_option_confirmed(pl_option_t option, const protonlink_status_t *before,
                          const protonlink_status_t *after);
+uint32_t pl_options_from_openapi(const char *json);

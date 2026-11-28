@@ -1,4 +1,6 @@
 #include "options.h"
+#include "cJSON.h"
+#include "json_input.h"
 #include <string.h>
 
 typedef struct { const char *path, *alternate, *label, *alternate_label, *value; } option_t;
@@ -69,4 +71,24 @@ bool pl_option_confirmed(pl_option_t option, const protonlink_status_t *before,
     }
     const char *value = option <= PL_OPT_2024 ? after->theme : after->stream;
     return !strcmp(value, options[option].value);
+}
+
+static bool has_put(const cJSON *paths, const char *path)
+{
+    const cJSON *route = cJSON_GetObjectItemCaseSensitive(paths, path);
+    return cJSON_IsObject(cJSON_GetObjectItemCaseSensitive(route, "put"));
+}
+
+uint32_t pl_options_from_openapi(const char *json)
+{
+    cJSON *document = pl_json_depth_ok(json) ? cJSON_ParseWithOpts(json, NULL, true) : NULL;
+    const cJSON *paths = cJSON_GetObjectItemCaseSensitive(document, "paths");
+    uint32_t supported = 0;
+    for (int i = 0; i < PL_OPT_COUNT; ++i) {
+        const option_t *option = &options[i];
+        if (has_put(paths, option->path) && (!option->alternate || has_put(paths, option->alternate)))
+            supported |= 1u << i;
+    }
+    cJSON_Delete(document);
+    return supported;
 }
