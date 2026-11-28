@@ -2,11 +2,18 @@
 
 [![Regression tests](https://github.com/RStevens-dev/ProtonLink/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/RStevens-dev/ProtonLink/actions/workflows/pages.yml)
 
-ProtonLink is a wrist-sized controller for GPStar prop electronics. Its **Industrial Control** panel puts pack power, manual vent, three volume faders and music playback on one screen. Today it runs in a browser. A local bridge connects it to a real Wi-Fi Attenuator. Native firmware for the Waveshare ESP32-S3 Touch AMOLED 2.06 is planned.
+ProtonLink is a wrist-sized controller for GPStar prop electronics. The primary target is the **Waveshare ESP32-S3-Touch-AMOLED-2.06** (ESP32-S3R8, 410 × 502 AMOLED), using ESP-IDF, Waveshare's board support package and LVGL 9.5. The Industrial Control panel includes three volume faders, music transport and guarded pack controls.
 
-**Try it without a pack:** [Open the browser simulator](https://rstevens-dev.github.io/ProtonLink/).
+| To do this | Start here |
+| --- | --- |
+| Build and flash the Waveshare watch | [Firmware setup and hardware checks](firmware/README.md#build--flash) |
+| Try the watch UI on a Mac | [Native LVGL simulator](firmware/README.md#native-macos-simulator) |
+| Try the watch and bench in a browser | [Open the browser simulator](https://rstevens-dev.github.io/ProtonLink/) |
+| Connect the browser to an Attenuator | [Local bridge setup](#connect-the-browser-to-your-pack) |
 
-## Start with your pack
+For an offline browser session from this checkout, run `python3 -m http.server 8080 --bind 127.0.0.1` at the repository root and open [the local simulator](http://127.0.0.1:8080/simulator/). Hold the watch face for two seconds, release, then swipe left within five seconds. The native simulator uses the same gesture.
+
+## Connect the browser to your pack
 
 Download and extract the [current source](https://github.com/RStevens-dev/ProtonLink/archive/refs/heads/main.zip), or use your existing checkout. Connect your computer to the Attenuator’s network. Open a terminal in the ProtonLink folder and run this command with Python 3 installed. Replace the example address if your Attenuator uses a different one.
 
@@ -37,9 +44,12 @@ The reference rig is **GPStar I (Gen 1)** with a non-motion Neutrona wand and a 
 | Movie era and stream | Read-only in Pack Info. The owner reports that stream selection and all four year changes are unavailable on the reference rig. |
 | Smoke and vibration | Dedicated toggles are unavailable on this rig. Manual Vent is a separate command. |
 | Equipment settings | Available pack, wand and smoke preferences can be read. Lighting previews and local presets do not write persistent equipment settings. |
-| Native watch and GPStar II motion | Planned or outside current live support. This repository does not provide flashable watch firmware. |
+| Native watch | Flashable LVGL firmware targets the Waveshare 2.06. The default build supports offline UI and optional read-only telemetry. Live watch commands are experimental and await validation on the reference rig. |
+| GPStar II motion | Outside current live support. |
 
 ### Supporting a later revision
+
+The current GPStar Attenuator source exposes `GET /status`, `GET /config/device` and `GET /openapi.json`, as well as the legacy pack, volume-step and music routes. Use the installed Attenuator's reported capabilities to enable optional controls. [Upstream Attenuator routes](https://github.com/GPStarTechnologies/GPStar-Core-Source/blob/1a5601b7aaacd6839ed4423051ddc08680303b44/source/Attenuator/include/Webrouting.h)
 
 Record the **pack and wand board revisions**, their firmware releases and the **Attenuator build** separately. Start read-only and capture sanitized status, preferences and advertised API paths. Compare missing fields, units and types with the Gen 1 fixture before enabling controls.
 

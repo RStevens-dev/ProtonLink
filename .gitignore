@@ -5,3 +5,9 @@ node_modules/
 .pio/
 build/
 __pycache__/
+/firmware/sdkconfig
+/firmware/sdkconfig.old
+/firmware/managed_components/
+/firmware/build-control/
+/build-desktop/
+/build-bounded/

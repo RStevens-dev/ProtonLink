@@ -1,5 +1,7 @@
 name: Native desktop simulator
 on:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - 'firmware/**'
@@ -51,6 +53,7 @@ jobs:
           cp build-desktop/ProtonLinkDesktop dist/
           cp build-desktop/_deps/sdl2-src/LICENSE.txt dist/SDL2-LICENSE.txt
           cp build-desktop/_deps/cjson-src/LICENSE dist/cJSON-LICENSE
+          cp build-desktop/_deps/lvgl-src/LICENCE.txt dist/LVGL-LICENSE.txt
           cp firmware/main/fonts/OFL.txt dist/IBM-Plex-OFL.txt
           otool -L dist/ProtonLinkDesktop
           if otool -L dist/ProtonLinkDesktop | grep -E 'libSDL2|/opt/homebrew/|/usr/local/'; then
