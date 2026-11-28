@@ -58,3 +58,15 @@ const char *pl_option_path(pl_option_t o,const protonlink_status_t *s)
     }
     return entry->path;
 }
+
+bool pl_option_confirmed(pl_option_t option, const protonlink_status_t *before,
+                         const protonlink_status_t *after)
+{
+    if (!after->online || option < 0 || option >= PL_OPT_COUNT) return false;
+    if (option <= PL_OPT_DIRECTION) {
+        const uint32_t bit = 1u << option;
+        return (after->known_options & bit) && ((before->option_values ^ after->option_values) & bit);
+    }
+    const char *value = option <= PL_OPT_2024 ? after->theme : after->stream;
+    return !strcmp(value, options[option].value);
+}

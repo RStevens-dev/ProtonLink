@@ -33,6 +33,7 @@ static atomic_bool unlocked;
 static QueueHandle_t requests;
 static atomic_uint lock_epoch;
 static atomic_bool busy;
+static atomic_int command_result;
 typedef struct { pl_action_t action; int channel; int target; bool volume; bool select_track; bool option; pl_option_t option_id; unsigned epoch; protonlink_status_t before; } command_request_t;
 static char response[MAX_STATUS + 1];
 static EXT_RAM_BSS_ATTR char song_response[PL_SONG_LIST_SIZE+2048], songs[PL_SONG_LIST_SIZE];
@@ -274,19 +275,31 @@ bool pl_request_option(pl_option_t option)
     return enqueue(&req);
 }
 
-static bool send_path(command_request_t *req,const char *path)
+pl_command_result_t pl_take_command_result(void)
 {
-    if (!path || !pl_is_unlocked() || req->epoch != atomic_load(&lock_epoch) || !connected) return false;
+    return atomic_exchange(&command_result, PL_RESULT_NONE);
+}
+
+static pl_command_result_t send_path(command_request_t *req,const char *path)
+{
+    if (!path || !pl_is_unlocked() || req->epoch != atomic_load(&lock_epoch) || !connected)
+        return PL_RESULT_BLOCKED;
     char url[256];
-    if(!endpoint_url(path,url)) return false;
+    if (!endpoint_url(path,url)) return PL_RESULT_BLOCKED;
     esp_http_client_config_t cfg = {.url=url,.timeout_ms=2500,.disable_auto_redirect=true,.method=HTTP_METHOD_PUT};
     esp_http_client_handle_t client=esp_http_client_init(&cfg);
-    if (!client) return false;
-    bool ok=false;
-    if (pl_is_unlocked() && connected && req->epoch == atomic_load(&lock_epoch))
-        ok=esp_http_client_perform(client)==ESP_OK && esp_http_client_get_status_code(client)==200;
+    if (!client) return PL_RESULT_BLOCKED;
+
+    pl_command_result_t result = PL_RESULT_BLOCKED;
+    if (pl_is_unlocked() && connected && req->epoch == atomic_load(&lock_epoch)) {
+        result = PL_RESULT_UNKNOWN;
+        if (esp_http_client_perform(client) == ESP_OK) {
+            int status = esp_http_client_get_status_code(client);
+            result = status == 200 ? PL_RESULT_ACKNOWLEDGED : PL_RESULT_REJECTED;
+        }
+    }
     esp_http_client_cleanup(client);
-    return ok;
+    return result;
 }
 static void publish(const protonlink_status_t *sample, unsigned generation)
 {
@@ -296,37 +309,60 @@ static void publish(const protonlink_status_t *sample, unsigned generation)
     received_generation=generation;
     xSemaphoreGive(mutex);
 }
+static const char *request_path(const command_request_t *req, const protonlink_status_t *fresh,
+                                char track_path[48])
+{
+    if (req->option) {
+        const char *before = pl_option_path(req->option_id, &req->before);
+        const char *path = pl_option_path(req->option_id, fresh);
+        return before && path && !strcmp(before, path) ? path : NULL;
+    }
+    if (req->select_track) {
+        if (!pl_track_allowed(fresh, req->target)) return NULL;
+        snprintf(track_path, 48, "/music/select?track=%d", req->target);
+        return track_path;
+    }
+    if ((req->action == PL_PLAY_STOP || req->action == PL_PAUSE_RESUME) &&
+        (fresh->playing != req->before.playing || fresh->paused != req->before.paused)) return NULL;
+    return pl_command_path(req->action, fresh);
+}
+
+static bool request_confirmed(const command_request_t *req, const protonlink_status_t *before,
+                              const protonlink_status_t *after)
+{
+    if (req->option) return pl_option_confirmed(req->option_id, before, after);
+    if (req->select_track) return after->track == req->target;
+    return pl_command_confirmed(req->action, before, after);
+}
+
 static void execute_request(command_request_t *req)
 {
     protonlink_status_t fresh;
     unsigned generation=atomic_load(&connection_generation);
-    if (!pl_is_unlocked() || req->epoch!=atomic_load(&lock_epoch) || !fetch_status(&fresh)) return;
+    if (!pl_is_unlocked() || req->epoch!=atomic_load(&lock_epoch) || !fetch_status(&fresh)) {
+        if (!req->volume) atomic_store(&command_result, PL_RESULT_BLOCKED);
+        return;
+    }
     publish(&fresh,generation);
-    if(req->option) {
-        const char *before=pl_option_path(req->option_id,&req->before);
-        const char *path=pl_option_path(req->option_id,&fresh);
-        if(before && path && !strcmp(before,path)) send_path(req,path);
-        return;
-    }
-    if (req->select_track) {
-        char path[48];
-        if (!pl_track_allowed(&fresh,req->target)) return;
-        snprintf(path,sizeof(path),"/music/select?track=%d",req->target);
-        send_path(req,path);
-        return;
-    }
     if (!req->volume) {
-        const char *path=pl_command_path(req->action,&fresh);
-        if ((req->action==PL_PLAY_STOP || req->action==PL_PAUSE_RESUME) &&
-            (fresh.playing!=req->before.playing || fresh.paused!=req->before.paused)) return;
-        send_path(req,path);
+        char track_path[48];
+        pl_command_result_t result = send_path(req, request_path(req, &fresh, track_path));
+        if (result == PL_RESULT_ACKNOWLEDGED) {
+            protonlink_status_t observed;
+            vTaskDelay(pdMS_TO_TICKS(200));
+            if (generation == atomic_load(&connection_generation) && fetch_status(&observed)) {
+                publish(&observed, generation);
+                if (request_confirmed(req, &fresh, &observed)) result = PL_RESULT_CONFIRMED;
+            }
+        }
+        atomic_store(&command_result, result);
         return;
     }
     /* Each confirmed step changes the integer percentage toward the target. */
     for (int step=0;step<100;step++) {
         int prior=pl_volume_value(&fresh,req->channel);
         const char *path=pl_volume_step(&fresh,req->channel,req->target);
-        if (!path || !send_path(req,path)) break;
+        if (send_path(req,path) != PL_RESULT_ACKNOWLEDGED) break;
         bool advanced=false;
         for (int attempt=0;attempt<4;attempt++) {
             vTaskDelay(pdMS_TO_TICKS(200));
@@ -349,7 +385,10 @@ static void poll_task(void *arg)
     for (;;) {
         if (!connected) {
             command_request_t abandoned;
-            if (requests && xQueueReceive(requests,&abandoned,0)==pdTRUE) atomic_store(&busy,false);
+            if (requests && xQueueReceive(requests,&abandoned,0)==pdTRUE) {
+                if (!abandoned.volume) atomic_store(&command_result, PL_RESULT_BLOCKED);
+                atomic_store(&busy,false);
+            }
             xSemaphoreTake(mutex,portMAX_DELAY);
             if(song_state==PL_SYNC_PENDING || song_state==PL_SYNC_READY) song_state=PL_SYNC_UNAVAILABLE;
             xSemaphoreGive(mutex);

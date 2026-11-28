@@ -255,6 +255,18 @@ static void refresh(lv_timer_t *timer)
     update_song_sync(&s);
     bool armed = ui_online && pl_is_unlocked();
     bool busy=pl_busy();
+    static const char *const result_text[] = {
+        [PL_RESULT_BLOCKED] = "REQUEST BLOCKED",
+        [PL_RESULT_UNKNOWN] = "OUTCOME UNKNOWN",
+        [PL_RESULT_REJECTED] = "REQUEST REJECTED",
+        [PL_RESULT_ACKNOWLEDGED] = "ACKNOWLEDGED / CHECK STATE",
+        [PL_RESULT_CONFIRMED] = "CHANGE CONFIRMED",
+    };
+    pl_command_result_t result = pl_take_command_result();
+    if (result != PL_RESULT_NONE) {
+        notice = result_text[result];
+        notice_at = lv_tick_get();
+    }
     if(volume_inflight>=0 && !busy) {
         notice=pl_volume_value(&s,volume_inflight)==volume_inflight_target?"VOLUME MATCHED":"VOLUME STOPPED / CHECK LEVEL";
         notice_at=lv_tick_get();

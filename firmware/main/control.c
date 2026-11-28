@@ -43,3 +43,19 @@ bool pl_track_allowed(const protonlink_status_t *s, int track)
 {
     return s && s->online && s->music_known && s->track_first>=500 && s->track_last<=4595 && track>=s->track_first && track<=s->track_last;
 }
+
+bool pl_command_confirmed(pl_action_t action, const protonlink_status_t *before,
+                          const protonlink_status_t *after)
+{
+    if (!after->online) return false;
+    switch (action) {
+    case PL_START: return after->pack_on;
+    case PL_STOP: return !after->pack_on;
+    case PL_VENT: return !strcmp(after->temperature, "Venting");
+    case PL_PLAY_STOP: return after->music_known && after->playing != before->playing;
+    case PL_PAUSE_RESUME: return after->music_known && after->paused != before->paused;
+    case PL_PREVIOUS:
+    case PL_NEXT: return after->track >= 500 && after->track != before->track;
+    default: return false;
+    }
+}

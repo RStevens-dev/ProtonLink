@@ -35,6 +35,13 @@ bool pl_request_volume(int channel,int target){
     volume_at=lv_tick_get();
     return true;
 }
+static pl_command_result_t command_result;
+pl_command_result_t pl_take_command_result(void)
+{
+    pl_command_result_t previous = command_result;
+    command_result = PL_RESULT_NONE;
+    return previous;
+}
 bool pl_request(pl_action_t a){
     if(!unlocked || pl_busy() || !pl_command_path(a,&state))return false;
     switch(a){
@@ -46,7 +53,9 @@ bool pl_request(pl_action_t a){
         case PL_PREVIOUS:if(state.track>500)state.track--;break;
         case PL_NEXT:if(state.track<550)state.track++;break;
         default:return false;
-    }return true;
+    }
+    command_result = PL_RESULT_CONFIRMED;
+    return true;
 }
 void mock_scenario(int scenario){
     state.online=scenario!=0;state.firing=scenario==2;state.lockout=scenario==3;
@@ -57,7 +66,9 @@ void mock_scenario(int scenario){
 
 bool pl_request_track(int track) {
     if(!unlocked || pl_busy() || !pl_track_allowed(&state,track)) return false;
-    state.track=track; return true;
+    state.track=track;
+    command_result = PL_RESULT_CONFIRMED;
+    return true;
 }
 
 static bool sync_requested;
@@ -89,5 +100,6 @@ bool pl_request_option(pl_option_t option)
     if(option<=PL_OPT_DIRECTION) state.option_values^=1u<<option;
     else if(option<=PL_OPT_2024) strcpy(state.theme,themes[option-PL_OPT_1984]);
     else strcpy(state.stream,streams[option-PL_OPT_PROTON]);
+    command_result = PL_RESULT_CONFIRMED;
     return true;
 }
