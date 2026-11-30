@@ -200,13 +200,15 @@ function supportsControl(type,value){
   if(!liveMode)return cfg.profile!=="legacy";
   if(!themes.includes(s.theme)||livePrefs.pack?.prefsAvailable!==true||typeof livePrefs.pack.esp32Pack!=="boolean")return false;
   const path=route(s,{type,value});
-  return Boolean(livePrefs.routes?.[path]?.put)&&!missingLiveRoutes.has(path);
+  return value!==s.theme && !s.pack && !s.wandPower && s.ramping===false &&
+    Boolean(livePrefs.routes?.[path]?.put)&&!missingLiveRoutes.has(path);
  }
- if(type==="stream")return (!liveMode || (livePrefs.pack?.prefsAvailable===true && typeof livePrefs.pack.esp32Pack==="boolean")) && availableStreams().includes(value);
+ if(type==="stream")return (!liveMode || (livePrefs.pack?.prefsAvailable===true && typeof livePrefs.pack.esp32Pack==="boolean")) && availableStreams().includes(value) && (!liveMode || (liveStreamAllowed(s) && value!==s.stream));
  if(!liveMode)return !["smoke","vibration","direction"].includes(type)||cfg.profile!=="legacy";
  if(["cable","attenuate","lockout","restart"].includes(type))return false;
  if(["smoke","vibration","direction"].includes(type) &&
-   (livePrefs.pack?.prefsAvailable!==true || typeof livePrefs.pack.esp32Pack!=="boolean"))return false;
+   (livePrefs.pack?.prefsAvailable!==true || typeof livePrefs.pack.esp32Pack!=="boolean" ||
+    s.ramping!==false || s.firing || s.lockout!==false || s.temperature!=="Normal"))return false;
  const routes=optionRoutes(type);
  return !routes.length || (typeof s[commandedField({type})]==="boolean" &&
    routes.every(path=>livePrefs.routes?.[path]?.put&&!missingLiveRoutes.has(path)));
@@ -217,12 +219,12 @@ function capabilityLock(type,value){
  if(livePrefs.pack?.prefsAvailable!==true || typeof livePrefs.pack.esp32Pack!=="boolean")return "PACK UNKNOWN";
  if(type==="stream"){
   if(!availableStreams().includes(value))return "NO API / WAND";
-  return "STREAM LOCK";
+  return value===s.stream?"ALREADY SET":"STREAM LOCK";
  }
  if(type==="theme"){
   if(!themes.includes(s.theme))return "NO THEME";
   if(!livePrefs.routes?.[route(s,{type,value})]?.put)return "NO API";
-  return "MUST BE IDLE";
+  return value===s.theme?"ALREADY SET":"MUST BE IDLE";
  }
  return "NO API / STATUS";
 }
