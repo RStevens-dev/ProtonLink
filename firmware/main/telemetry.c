@@ -3,6 +3,8 @@
 #include <string.h>
 #include <math.h>
 #include <stdio.h>
+#include <errno.h>
+#include <stdlib.h>
 #include "cJSON.h"
 #include "json_input.h"
 
@@ -31,8 +33,19 @@ static void read_text(cJSON *root, const char *key, char *out, size_t size)
 static void read_measurement(cJSON *root, const char *key, double *value, bool *known)
 {
     const cJSON *item=cJSON_GetObjectItemCaseSensitive(root,key);
-    *known=cJSON_IsNumber(item) && isfinite(item->valuedouble);
-    if(*known) *value=item->valuedouble;
+    *known=false;
+    if(cJSON_IsNumber(item) && isfinite(item->valuedouble)) {
+        *value=item->valuedouble;
+        *known=true;
+    } else if(cJSON_IsString(item) && item->valuestring && item->valuestring[0]) {
+        char *end=NULL;
+        errno=0;
+        double parsed=strtod(item->valuestring,&end);
+        if(!errno && end!=item->valuestring && !*end && isfinite(parsed)) {
+            *value=parsed;
+            *known=true;
+        }
+    }
 }
 typedef struct { const char *reported, *canonical; } text_alias_t;
 
