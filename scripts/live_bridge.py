@@ -150,7 +150,7 @@ def handler_for(target, port, allowed_hosts, commands=False):
                         return self.error_json(503, "Fresh pack status unavailable")
                     finally:
                         check.close()
-                conn = http.client.HTTPConnection(target, port, timeout=3)
+                conn = http.client.HTTPConnection(resolve_target(target, port), port, timeout=3)
                 try:
                     conn.request("PUT", path + ("?" + url.query if url.query else ""), headers={"Connection":"close"})
                     res = conn.getresponse()
