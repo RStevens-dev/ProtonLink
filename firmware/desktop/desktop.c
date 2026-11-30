@@ -232,7 +232,14 @@ static bool check_openapi_discovery(void)
     strcpy(document, prefix);
     memset(document + strlen(prefix), 'x', padding);
     strcpy(document + strlen(prefix) + padding, suffix);
-    return pl_options_from_openapi(document) == ((1u << PL_OPT_MUTE) | (1u << PL_OPT_STASIS));
+    const uint32_t flags=pl_options_from_openapi(document);
+    if(flags!=((1u<<PL_OPT_MUTE)|(1u<<PL_OPT_STASIS))) return false;
+    const char *allowed="{\"streamModes\":[{\"value\":\"stasis\"}]}";
+    const char *disabled="{\"streamModes\":[{\"value\":\"proton\"}]}";
+    if(pl_options_filter_device(allowed,flags)!=flags) return false;
+    if(pl_options_filter_device(disabled,flags)!=(1u<<PL_OPT_MUTE)) return false;
+    if(pl_options_filter_device("{}",flags)!=flags) return false;
+    return true;
 }
 
 static bool check_gpstar_status(void)
