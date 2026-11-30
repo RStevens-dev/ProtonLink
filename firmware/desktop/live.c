@@ -214,35 +214,38 @@ static int worker(void *unused)
     }
     /* New Attenuator firmware does not prove the pack uses an ESP32.
        Discover pack type independently before offering pack-side optional writes. */
-    char *pack = NULL;
-    if (request("/bridge/settings/pack",false,4096,&pack)) free(pack);
-    SDL_Delay(250);
-    if (request("/bridge/config/pack",false,65536,&pack)) {
-        cJSON *config = cJSON_Parse(pack);
-        const cJSON *prefs=cJSON_GetObjectItemCaseSensitive(config,"prefsAvailable");
-        const cJSON *modern=cJSON_GetObjectItemCaseSensitive(config,"esp32Pack");
-        SDL_LockMutex(mutex);
-        pack_generation_known=cJSON_IsTrue(prefs) && cJSON_IsBool(modern);
-        modern_pack_supported=pack_generation_known && cJSON_IsTrue(modern);
-        SDL_UnlockMutex(mutex);
-        cJSON_Delete(config);
-        free(pack);
-    }
-
-    /* Wand firmware and its own Wi-Fi hardware are independent of pack type. */
-    char *wand = NULL;
-    if(request("/bridge/settings/wand",false,4096,&wand)) free(wand);
-    SDL_Delay(250);
-    if(request("/bridge/config/wand",false,65536,&wand)) {
-        cJSON *config=cJSON_Parse(wand);
-        const cJSON *prefs=cJSON_GetObjectItemCaseSensitive(config,"prefsAvailable");
-        const cJSON *modern=cJSON_GetObjectItemCaseSensitive(config,"esp32Wand");
-        SDL_LockMutex(mutex);
-        wand_generation_known=cJSON_IsTrue(prefs) && cJSON_IsBool(modern);
-        modern_wand_supported=wand_generation_known && cJSON_IsTrue(modern);
-        SDL_UnlockMutex(mutex);
-        cJSON_Delete(config);
-        free(wand);
+    /* Preference reads may arrive after the Attenuator acknowledges the
+       settings request. Retry the read but never guess a hardware version. */
+    const char *kind[] = {"pack","wand"};
+    for(int device=0;device<2 && !stopped();device++) {
+        char route[64], *response=NULL;
+        snprintf(route,sizeof(route),"/bridge/settings/%s",kind[device]);
+        if(request(route,false,4096,&response)) free(response);
+        snprintf(route,sizeof(route),"/bridge/config/%s",kind[device]);
+        for(int attempt=0;attempt<4 && !stopped();attempt++) {
+            SDL_Delay(350);
+            response=NULL;
+            if(!request(route,false,65536,&response)) continue;
+            cJSON *config=cJSON_Parse(response);
+            const cJSON *prefs=cJSON_GetObjectItemCaseSensitive(config,"prefsAvailable");
+            const cJSON *modern=cJSON_GetObjectItemCaseSensitive(config,
+                device==0?"esp32Pack":"esp32Wand");
+            bool known=cJSON_IsTrue(prefs) && cJSON_IsBool(modern);
+            if(known) {
+                SDL_LockMutex(mutex);
+                if(device==0) {
+                    pack_generation_known=true;
+                    modern_pack_supported=cJSON_IsTrue(modern);
+                } else {
+                    wand_generation_known=true;
+                    modern_wand_supported=cJSON_IsTrue(modern);
+                }
+                SDL_UnlockMutex(mutex);
+            }
+            cJSON_Delete(config);
+            free(response);
+            if(known) break;
+        }
     }
 
     while (!stopped()) {
