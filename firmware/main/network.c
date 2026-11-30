@@ -162,23 +162,7 @@ static void probe_capabilities(void)
     case PROBE_DEVICE:
         if (endpoint_url("/config/device",url) && fetch_json(url,song_response,sizeof(song_response))) {
             cJSON *root=pl_json_depth_ok(song_response)?cJSON_ParseWithOpts(song_response,NULL,true):NULL;
-            const cJSON *modes=cJSON_GetObjectItemCaseSensitive(root,"streamModes");
-            if (cJSON_IsArray(modes)) {
-                const char prefix[] = "/pack/stream/";
-                for (int i=PL_OPT_PROTON; i<PL_OPT_COUNT; ++i) {
-                    const char *mode = pl_option_candidate(i,false) + sizeof(prefix) - 1;
-                    const cJSON *entry;
-                    bool found = false;
-                    cJSON_ArrayForEach(entry,modes) {
-                        const char *value = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(entry,"value"));
-                        if (value && !strcmp(value,mode)) {
-                            found = true;
-                            break;
-                        }
-                    }
-                    if (!found) advertised_options &= ~(1u<<i);
-                }
-            }
+            if(root) advertised_options=pl_options_filter_device(song_response,advertised_options);
             cJSON_Delete(root);
         }
         probe_phase=PROBE_REQUEST_PACK;
