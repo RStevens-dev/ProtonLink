@@ -46,6 +46,7 @@ static atomic_uint connection_generation;
 static unsigned capabilities_generation;
 static uint32_t advertised_options;
 static bool modern_pack;
+static bool pack_generation_known;
 static enum { PROBE_ROUTES, PROBE_DEVICE, PROBE_REQUEST_PACK, PROBE_READ_PACK, PROBE_COMPLETE } probe_phase;
 static unsigned probe_attempts;
 static unsigned received_generation;
@@ -144,6 +145,7 @@ static void probe_capabilities(void)
         capabilities_generation=generation;
         advertised_options=0;
         modern_pack=false;
+        pack_generation_known=false;
         probe_phase=PROBE_ROUTES;
     }
     char url[ENDPOINT_SIZE];
@@ -191,8 +193,10 @@ static void probe_capabilities(void)
             cJSON *root=pl_json_depth_ok(song_response)?cJSON_ParseWithOpts(song_response,NULL,true):NULL;
             if(cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root,"prefsAvailable"))) {
                 const cJSON *esp32=cJSON_GetObjectItemCaseSensitive(root,"esp32Pack");
-                if(cJSON_IsFalse(esp32)) advertised_options=0;
-                modern_pack=cJSON_IsTrue(esp32);
+                if(cJSON_IsBool(esp32)) {
+                    pack_generation_known=true;
+                    modern_pack=cJSON_IsTrue(esp32);
+                }
                 probe_phase=PROBE_COMPLETE;
             }
             cJSON_Delete(root);
@@ -216,6 +220,7 @@ static bool fetch_status(protonlink_status_t *out)
     if(probe_phase==PROBE_COMPLETE && capabilities_generation==generation) {
         out->advertised_options=advertised_options;
         out->modern_pack=modern_pack;
+        out->pack_generation_known=pack_generation_known;
     }
     return true;
 }
