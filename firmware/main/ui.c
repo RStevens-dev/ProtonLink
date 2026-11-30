@@ -2,6 +2,9 @@
 #include "fonts/watch_fonts.h"
 #include "control.h"
 #include "connection.h"
+#ifdef PROTONLINK_DESKTOP
+#include "../desktop/live.h"
+#endif
 #include "catalog.h"
 #include "faces.h"
 #include "options.h"
@@ -1281,6 +1284,13 @@ static void close_connection_setup(void)
 static void connection_setup(lv_event_t *event)
 {
     (void)event;
+#ifdef PROTONLINK_DESKTOP
+    if(live_active()) {
+        notice="LIVE MAC: CONNECTION IS MANAGED BY LOCAL BRIDGE";
+        notice_at=lv_tick_get();
+        return;
+    }
+#endif
     pl_connection_t config;
     pl_connection_load(&config);
     engage_lock();
