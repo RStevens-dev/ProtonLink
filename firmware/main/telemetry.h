@@ -15,6 +15,10 @@ typedef struct {
     bool legacy_superhero;
     bool modern_pack;
     bool stream_change_reported;
+    bool stream_change_known;
+    bool crossed_streams;
+    bool crossed_streams_known;
+    bool lockout_known;
     bool vg_mode;
     uint32_t advertised_options;
     uint32_t known_options;
@@ -26,6 +30,14 @@ typedef struct {
     int master;
     int effects;
     int music;
+    double battery_voltage;
+    double pack_temp_c;
+    double pack_temp_f;
+    double wand_amps;
+    bool battery_voltage_known;
+    bool pack_temp_c_known;
+    bool pack_temp_f_known;
+    bool wand_amps_known;
     bool lid_known;
     bool lid_fitted;
     char mode[24];
