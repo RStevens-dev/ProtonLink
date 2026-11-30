@@ -6,7 +6,7 @@
 #include "nvs.h"
 #include "sdkconfig.h"
 #else
-static pl_connection_t desktop_config = {.status_url = "http://192.168.1.2/status"};
+static pl_connection_t desktop_config = {.status_url = "http://protonpack_ryan.local/status"};
 #endif
 
 bool pl_connection_valid(const pl_connection_t *config)
