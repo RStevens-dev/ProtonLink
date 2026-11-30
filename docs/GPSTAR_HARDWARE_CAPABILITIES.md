@@ -12,8 +12,10 @@ GPStar II hardware.
 - Missing/stale preferences = **Unknown**, never silently treated as either generation
 - The Attenuator version, its own Wi-Fi support, hostname, `/status`, and
   `/openapi.json` do **not** identify the connected pack hardware
-- The wand has its own `esp32Wand` value in `/config/wand`; do not infer
-  wand generation from pack generation
+- The wand has its own `esp32Wand` value in `/config/wand`. Require
+  `prefsAvailable:true` and boolean `esp32Wand` to classify it. GPStar I
+  wands do **not** gain built-in Wi-Fi from a newer Attenuator.
+  Do not infer wand generation from pack generation
 
 ## Control matrix
 
@@ -53,11 +55,12 @@ suffix such as `[NO API]`, `[PACK UNKNOWN]`, `[PACK BUSY]`,
 `[MUST BE IDLE]`, `[STREAM LOCK]`, `[MODE LOCK]` or `[ALREADY SET]`.
 A greyed-out button never sends a request.
 
-**Pack Info → Live Sensors** displays hardware classification and Wi-Fi
-capability. For GPStar I the built-in pack Wi-Fi capability is locked by
-hardware; the external Attenuator remains supported. GPStar II has a
-built-in radio but native Wi-Fi configuration/flashing is outside
-ProtonLink's present command surface.
+**Pack Info → Live Sensors** displays the pack **and wand** classifications
+independently, as well as separate Wi-Fi hardware capability fields. For
+GPStar I the built-in Wi-Fi capability is marked `LOCK: GPStar II`;
+external Attenuator control remains supported. GPStar II has built-in
+radio hardware but native Wi-Fi configuration/flashing is outside
+ProtonLink's current command surface.
 
 The browser simulator has its own UI and should not be used as evidence that
 native hardware controls have been validated.
