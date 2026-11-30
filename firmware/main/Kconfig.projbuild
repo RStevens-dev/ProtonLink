@@ -1,7 +1,7 @@
 menu "ProtonLink connection"
 config PROTONLINK_WIFI_SSID
     string "Attenuator Wi-Fi SSID"
-    default "protonpack_ryan.local"
+    default "ProtonPack_Ryan"
 config PROTONLINK_WIFI_PASSWORD
     string "Attenuator Wi-Fi password"
     default ""
