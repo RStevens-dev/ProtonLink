@@ -21,9 +21,9 @@ Expected: native Industrial Control panel with three draggable volume sliders, m
 
 ## Direct telemetry
 
-From Field Lock, tap **Connection**. Enter the Attenuator Wi-Fi network name, password and HTTP status URL (for example, `http://192.168.1.2/status`). Leave the password blank for an open network. Tap **Save & Restart** to store the settings on the watch and reconnect. Existing passwords stay hidden and must be re-entered when saving a secured network. The desktop simulator exercises the setup screen with in-memory settings and simulated telemetry.
+From Field Lock, tap **Connection**. Your reference rig defaults to Wi-Fi SSID `ProtonPack_Ryan` and status URL `http://protonpack_ryan.local/status`. These are intentionally different: the first is the Wi-Fi network name, and the second is the mDNS hostname used for HTTP requests. The `.local` hostname follows DHCP address changes. The status URL is editable if another firmware advertises a different hostname. Enter the actual Attenuator Wi-Fi password, or leave it blank for an open network. Tap **Save & Restart** to store the settings on the watch and reconnect. Existing passwords stay hidden and must be re-entered when saving a secured network. In **live desktop mode**, the Mac's Wi-Fi is managed by macOS and the connection comes from the local bridge; the watch's Connection setup does not change desktop connectivity. In simulator mode, this screen uses in-memory settings and simulated telemetry.
 
-The **ProtonLink connection** menu in `idf.py menuconfig` supplies defaults before on-watch settings have been saved. An empty default SSID starts the watch offline. The firmware polls every two seconds and expires stale readings. The default build uses read-only telemetry over HTTP.
+The **ProtonLink connection** menu in `idf.py menuconfig` supplies defaults before on-watch settings have been saved. The default SSID is `ProtonPack_Ryan`, but the password is blank; change the defaults if your network differs. Existing saved settings take precedence. The firmware polls every two seconds and expires stale readings. The default build uses read-only telemetry over HTTP.
 
 ## Experimental control (disabled by default)
 
@@ -53,6 +53,28 @@ Track Tools can edit the current track title, import TXT, CSV, JSON, and M3U/M3U
 Music and Effects options use reported OpenAPI PUT routes and current compatible telemetry. The watch reads OpenAPI into a bounded PSRAM buffer and checks the device’s reported stream modes when present. Optional controls remain unavailable when the equipment lacks those routes or the relevant state. Era changes additionally require a reported modern pack with the pack and wand idle. Stream changes require an explicit telemetry window. The command queue rechecks the route and lock epoch before dispatch.
 
 The native views use the same face concepts and telemetry, with independent LVGL layouts. Physical display and touch validation, hardware capability testing, and browser-only file pickers and configuration tools remain separate.
+
+## Native desktop live equipment testing
+
+The native Mac executable can now connect to the **local ProtonLink bridge** and send real GPStar commands. This is opt-in. The existing plain `./ProtonLinkDesktop` command still uses simulated telemetry and never reaches hardware.
+
+Connect the Mac to the Attenuator's Wi-Fi. In a Terminal inside the ProtonLink source checkout start the bridge **with command support**:
+
+```sh
+python3 scripts/live_bridge.py --enable-commands
+```
+
+The bridge defaults to `protonpack_ryan.local` and resolves its current private IP for each request, so a DHCP address change does not require editing ProtonLink. If your Attenuator advertises a different `.local` hostname, supply `--host DEVICE.local`. The `.local` hostname is **not** your Wi-Fi SSID; the Mac must already be connected to a network that can reach the Attenuator. In a second Terminal, from the directory containing the native Mac executable:
+
+```sh
+./ProtonLinkDesktop --live-control
+```
+
+The app shows **LIVE GPSTAR CONTROL** in its window title. On macOS, **No Internet Connection** while joined to `ProtonPack_Ryan` is expected for an isolated pack network. You must still start the Python bridge separately. The watch's Connection screen is not used to connect the live Mac app. For telemetry-only native desktop testing, use `--live` and omit `--enable-commands` on the bridge. The desktop connects only to `127.0.0.1` and port `8080` by default; use `--bridge-port 8081` with a bridge started with `--port 8081` if port 8080 is occupied. It does not connect directly to the Attenuator and does not store the equipment password. The `Connection` screen is used by the physical watch, not by this native desktop bridge mode.
+
+Live telemetry polls every two seconds; lost or stale telemetry locks the controls. Commands require the Field Lock unlock gesture, the existing command eligibility checks, a new fresh status check before submission and a bridge started with `--enable-commands`. START, STOP and VENT still require their one-second holds. Volume requests advance only after checking each reported step; no blind retries are made. Explicitly check the pack after any unknown or merely acknowledged outcome. Optional controls are enabled only when advertised in OpenAPI and permitted by telemetry; unavailable routes remain disabled. The desktop remains a development controller, not a field-ready safety device.
+
+The live transport uses libcurl and the local Python bridge. A regular desktop run remains fully simulated; its 0–3 scenario keys are ignored in live mode.
 
 ## Native macOS simulator
 

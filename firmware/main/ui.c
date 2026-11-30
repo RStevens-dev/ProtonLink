@@ -2,6 +2,9 @@
 #include "fonts/watch_fonts.h"
 #include "control.h"
 #include "connection.h"
+#ifdef PROTONLINK_DESKTOP
+#include "../desktop/live.h"
+#endif
 #include "catalog.h"
 #include "faces.h"
 #include "options.h"
@@ -31,6 +34,7 @@ static lv_obj_t *field_progress, *dot_progress, *pack_progress[3], *leds[3][20],
 static lv_obj_t *dot_button, *monitor_dots, *monitor_progress, *library_rows[7], *library_names[7], *library_prev, *library_next, *transport_light;
 static lv_obj_t *pack_info, *music_page, *mixer, *diagnostics, *readiness, *settings, *audio_presets, *field_layout;
 static lv_obj_t *connection_page, *connection_fields[3], *connection_keyboard, *connection_notice;
+static char connection_last_auto_url[256];
 static lv_obj_t *music_summary, *music_state, *menu_summary, *menu_indicator;
 static lv_obj_t *pack_values[4], *diagnostic_values[9], *readiness_values[5];
 
@@ -1246,6 +1250,25 @@ static lv_obj_t *catalog_button(lv_obj_t *page, const char *text, int x, int y, 
     return button;
 }
 
+static void connection_ssid_changed(lv_event_t *event)
+{
+    (void)event;
+    const char *ssid=lv_textarea_get_text(connection_fields[0]);
+    const char *url=lv_textarea_get_text(connection_fields[2]);
+    /* Never replace an explicitly entered address. Only track the hostname
+       while the URL still matches the previous SSID-derived suggestion. */
+    if (strcmp(url, connection_last_auto_url) && url[0]) return;
+    size_t length=strlen(ssid);
+    if (length<7 || strcmp(ssid+length-6,".local") || length>32) return;
+    for(size_t i=0;i<length;i++) {
+        char ch=ssid[i];
+        if(!((ch>='a'&&ch<='z')||(ch>='A'&&ch<='Z')||
+             (ch>='0'&&ch<='9')||ch=='-'||ch=='_'||ch=='.')) return;
+    }
+    snprintf(connection_last_auto_url,sizeof(connection_last_auto_url),"http://%s/status",ssid);
+    lv_textarea_set_text(connection_fields[2],connection_last_auto_url);
+}
+
 static void connection_focus(lv_event_t *event)
 {
     lv_keyboard_set_textarea(connection_keyboard, lv_event_get_target(event));
@@ -1261,12 +1284,20 @@ static void close_connection_setup(void)
 static void connection_setup(lv_event_t *event)
 {
     (void)event;
+#ifdef PROTONLINK_DESKTOP
+    if(live_active()) {
+        notice="LIVE MAC: CONNECTION IS MANAGED BY LOCAL BRIDGE";
+        notice_at=lv_tick_get();
+        return;
+    }
+#endif
     pl_connection_t config;
     pl_connection_load(&config);
     engage_lock();
     lv_textarea_set_text(connection_fields[0], config.ssid);
     lv_textarea_set_text(connection_fields[1], "");
     lv_textarea_set_text(connection_fields[2], config.status_url);
+    snprintf(connection_last_auto_url,sizeof(connection_last_auto_url),"http://%s/status",config.ssid);
     lv_label_set_text(connection_notice, "Re-enter the password for a secured network");
     lv_keyboard_set_textarea(connection_keyboard, connection_fields[0]);
     show_page(connection_page);
@@ -1307,7 +1338,7 @@ static void create_connection_page(lv_obj_t *root)
     connection_page = page_new(root, MENU_BG);
     menu_panel(connection_page,0,0,410,48,MENU_BAR,0,false);
     label_at(connection_page,"ATTENUATOR CONNECTION",24,18,MENU_TEXT);
-    const char *const labels[] = {"Wi-Fi network name", "Password (blank for open Wi-Fi)", "http://192.168.1.2/status"};
+    const char *const labels[] = {"Wi-Fi network name", "Password (blank for open Wi-Fi)", "http://protonpack_ryan.local/status"};
     const int limits[] = {32, 63, 255};
     for (int i=0; i<3; ++i) {
         lv_obj_t *input = lv_textarea_create(connection_page);
@@ -1320,6 +1351,7 @@ static void create_connection_page(lv_obj_t *root)
         lv_textarea_set_max_length(input,limits[i]);
         lv_textarea_set_placeholder_text(input,labels[i]);
         lv_obj_add_event_cb(input,connection_focus,LV_EVENT_CLICKED,NULL);
+        if(i==0)lv_obj_add_event_cb(input,connection_ssid_changed,LV_EVENT_VALUE_CHANGED,NULL);
     }
     lv_textarea_set_password_mode(connection_fields[1],true);
     lv_textarea_set_password_show_time(connection_fields[1],0);

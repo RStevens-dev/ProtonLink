@@ -74,7 +74,7 @@ def handler_for(target, port, allowed_hosts, commands=False):
             if url.query or url.fragment or url.netloc or url.scheme:
                 return self.error_json(400, "Queries and absolute URLs not accepted")
             if url.path in ("/bridge/settings/pack", "/bridge/settings/wand", "/bridge/settings/smoke"):
-                conn = http.client.HTTPConnection(target, port, timeout=3)
+                conn = http.client.HTTPConnection(resolve_target(target, port), port, timeout=3)
                 try:
                     conn.request("GET", url.path[len("/bridge"):], headers={"Connection":"close"})
                     res = conn.getresponse()
@@ -84,7 +84,7 @@ def handler_for(target, port, allowed_hosts, commands=False):
                 finally:
                     conn.close()
             if url.path in ROUTES:
-                conn = http.client.HTTPConnection(target, port, timeout=3)
+                conn = http.client.HTTPConnection(resolve_target(target, port), port, timeout=3)
                 try:
                     conn.request("GET", ROUTES[url.path], headers={"Accept": "application/json", "Connection": "close"})
                     res = conn.getresponse()
@@ -136,7 +136,7 @@ def handler_for(target, port, allowed_hosts, commands=False):
                 return self.error_json(403, "Command not allowlisted")
             with command_lock:
                 if needs_pack_guard(path):
-                    check = http.client.HTTPConnection(target, port, timeout=3)
+                    check = http.client.HTTPConnection(resolve_target(target, port), port, timeout=3)
                     try:
                         check.request("GET", "/status", headers={"Accept":"application/json", "Connection":"close"})
                         result = check.getresponse()
@@ -150,7 +150,7 @@ def handler_for(target, port, allowed_hosts, commands=False):
                         return self.error_json(503, "Fresh pack status unavailable")
                     finally:
                         check.close()
-                conn = http.client.HTTPConnection(target, port, timeout=3)
+                conn = http.client.HTTPConnection(resolve_target(target, port), port, timeout=3)
                 try:
                     conn.request("PUT", path + ("?" + url.query if url.query else ""), headers={"Connection":"close"})
                     res = conn.getresponse()
@@ -175,7 +175,7 @@ def handler_for(target, port, allowed_hosts, commands=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", required=True, help="Attenuator hostname or local IPv4 address")
+    parser.add_argument("--host", default="protonpack_ryan.local", help="Attenuator hostname or local IPv4 address (default: protonpack_ryan.local)")
     parser.add_argument("--port", type=int, default=8080, help="Loopback UI port")
     parser.add_argument("--upstream-port", type=int, default=80)
     parser.add_argument("--enable-commands", action="store_true", help="Enable local allowlisted PUT commands")
@@ -185,7 +185,7 @@ def main():
     except (OSError, ValueError) as exc:
         parser.error("Cannot resolve equipment: " + str(exc))
     allowed = {f"127.0.0.1:{args.port}", f"localhost:{args.port}"}
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(target, args.upstream_port, allowed, args.enable_commands))
+    server = ThreadingHTTPServer(("127.0.0.1", args.port), handler_for(args.host, args.upstream_port, allowed, args.enable_commands))
     print(f"ProtonLink ({'control' if args.enable_commands else 'read-only'}): http://127.0.0.1:{args.port}/simulator/", flush=True)
     try:
         server.serve_forever()
