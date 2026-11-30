@@ -36,7 +36,7 @@ static lv_obj_t *pack_info, *music_page, *mixer, *diagnostics, *sensors, *readin
 static lv_obj_t *connection_page, *connection_fields[3], *connection_keyboard, *connection_notice;
 static char connection_last_auto_url[256];
 static lv_obj_t *music_summary, *music_state, *menu_summary, *menu_indicator;
-static lv_obj_t *pack_values[4], *diagnostic_values[9], *sensor_values[8], *readiness_values[5];
+static lv_obj_t *pack_values[4], *diagnostic_values[9], *sensor_values[10], *readiness_values[5];
 
 enum {
     MENU_BG=0x030607, MENU_BAR=0x0d161a, MENU_CARD=0x0e171a, MENU_EDGE=0x334348,
@@ -676,8 +676,10 @@ static void update_subsystems(const protonlink_status_t *s, bool armed, bool bus
     const char *sensor_data[]={battery,temp_c,temp_f,amps,
         !s->stream_change_known?"Unknown":s->stream_change_reported?"Allowed":"Blocked",
         !s->crossed_streams_known?"Unknown":s->crossed_streams?"YES":"No",
-        !s->lockout_known?"Unknown":s->lockout?"ACTIVE":"Clear",route_count};
-    for(int i=0;i<8;i++) {
+        !s->lockout_known?"Unknown":s->lockout?"ACTIVE":"Clear",route_count,
+        !s->pack_generation_known?"Unknown":s->modern_pack?"GPStar II":"GPStar I",
+        !s->pack_generation_known?"Unknown":s->modern_pack?"Built-in capable":"Attenuator only"};
+    for(int i=0;i<10;i++) {
         lv_label_set_text(sensor_values[i],ui_online?sensor_data[i]:"—");
         bool warning=(i==5 && s->crossed_streams)||(i==6 && s->lockout);
         lv_obj_set_style_text_color(sensor_values[i],lv_color_hex(!ui_online?MENU_MUTED:warning?MENU_ALERT:MENU_ACTIVE),0);
@@ -699,13 +701,15 @@ static void update_subsystems(const protonlink_status_t *s, bool armed, bool bus
     lv_label_set_text(music_play,ui_online && s->playing?"STOP":"START");
     lv_label_set_text(music_pause,ui_online && s->paused?"RESUME":"PAUSE");
     for(int i=0;i<PL_OPT_COUNT;i++) {
-        bool reported=(s->advertised_options & (1u<<i))!=0;
-        lv_obj_set_state(option_buttons[i],LV_STATE_DISABLED,!armed || busy || !pl_option_path(i,s));
+        const char *reason=pl_option_lock_reason(i,s);
+        bool unavailable=reason!=NULL;
+        lv_obj_set_state(option_buttons[i],LV_STATE_DISABLED,!armed || busy || unavailable);
         lv_obj_t *label=lv_obj_get_child(option_buttons[i],0);
-        const char *text=pl_option_label(i,s);
+        char text[96];
+        if(unavailable) snprintf(text,sizeof(text),"%s [%.16s]",pl_option_label(i,s),reason);
+        else snprintf(text,sizeof(text),"%s",pl_option_label(i,s));
         if(strcmp(lv_label_get_text(label),text)) lv_label_set_text(label,text);
-        if(reported) lv_obj_remove_flag(option_buttons[i],LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(option_buttons[i],LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(option_buttons[i],LV_OBJ_FLAG_HIDDEN);
     }
     bool pending=volume_pending[0] || volume_pending[1] || volume_pending[2];
     for(int i=0;i<5;i++) lv_obj_set_state(preset_buttons[i],LV_STATE_DISABLED,!armed || busy || pending);
@@ -972,9 +976,10 @@ static void create_subsystems(lv_obj_t *root)
         lv_obj_set_style_text_font(readiness_values[i],&pl_mono_12,0);
     }
     static const char *sensor_keys[]={"BATTERY","PACK TEMP C","PACK TEMP F","WAND CURRENT",
-                                     "STREAM WINDOW","CROSSED STREAMS","LOCKOUT","API CONTROLS"};
-    for(int i=0;i<8;i++)
-        sensor_values[i]=menu_value(sensors,sensor_keys[i],24+(i%2)*184,80+(i/2)*92,178,76);
+                                     "STREAM WINDOW","CROSSED STREAMS","LOCKOUT","API CONTROLS",
+                                     "PACK HARDWARE","WIFI HARDWARE"};
+    for(int i=0;i<10;i++)
+        sensor_values[i]=menu_value(sensors,sensor_keys[i],24+(i%2)*184,80+(i/2)*72,178,65);
     label_at(sensors,"Live read-only equipment status.",24,463,MENU_MUTED);
     diagnostics_art=pl_face_create(diagnostics,72,120);
     static const char *diag_keys[]={"PACK","WAND","RIBBON","LID","WAND POWER","BARREL","CYCLOTRON","VENT STATE","FIRING"};
