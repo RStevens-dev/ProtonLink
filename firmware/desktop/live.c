@@ -19,6 +19,7 @@ static bool active, stopping, control_allowed, unlocked, busy;
 static bool has_status;
 static uint32_t last_status, available_options;
 static bool modern_pack_supported, pack_generation_known;
+static bool modern_wand_supported, wand_generation_known;
 static protonlink_status_t current;
 static job_t pending;
 static pl_command_result_t outcome = PL_RESULT_NONE;
@@ -99,6 +100,8 @@ static bool status_read(protonlink_status_t *out)
         out->advertised_options = available_options;
         out->modern_pack = modern_pack_supported;
         out->pack_generation_known = pack_generation_known;
+        out->modern_wand = modern_wand_supported;
+        out->wand_generation_known = wand_generation_known;
         current = *out;
         has_status = true;
         last_status = SDL_GetTicks();
