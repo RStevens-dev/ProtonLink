@@ -3,6 +3,7 @@
 #include "src/drivers/sdl/lv_sdl_mouse.h"
 #include "ui.h"
 #include "mock.h"
+#include "live.h"
 #include "control.h"
 #include "connection.h"
 #include "catalog.h"
@@ -415,11 +416,29 @@ static int watch_events(void *data,SDL_Event *event){
 }
 int main(int argc,char **argv){
     if (argc > 1 && !strcmp(argv[1], "--smoke")) return run_smoke();
+    bool live=false, enable_commands=false;
+    int port=8080;
+    for(int i=1;i<argc;i++) {
+        if(!strcmp(argv[i],"--live")) live=true;
+        else if(!strcmp(argv[i],"--live-control")) {live=true;enable_commands=true;}
+        else if(!strcmp(argv[i],"--bridge-port") && i+1<argc) {
+            char extra;
+            if(sscanf(argv[++i],"%d%c",&port,&extra)!=1 || port<1 || port>65535) {
+                fprintf(stderr,"Invalid bridge port\\n");return 2;
+            }
+        } else {
+            fprintf(stderr,"Usage: %s [--live | --live-control] [--bridge-port 8080]\\n",argv[0]);
+            return 2;
+        }
+    }
     SDL_SetMainReady();
+    if(live && !live_start(port,enable_commands)) {
+        fprintf(stderr,"Could not start ProtonLink live transport\\n");return 1;
+    }
     lv_init();
     lv_display_t *display=lv_sdl_window_create(410,502);
     if(!display)return 1;
-    lv_sdl_window_set_title(display,"ProtonLink - SIMULATION ONLY");
+    lv_sdl_window_set_title(display,live ? (enable_commands ? "ProtonLink - LIVE GPSTAR CONTROL" : "ProtonLink - LIVE READ ONLY") : "ProtonLink - SIMULATION ONLY");
     lv_indev_t *mouse=lv_sdl_mouse_create();
     if(!mouse)return 1;
     lv_indev_set_display(mouse,display);
@@ -435,5 +454,6 @@ int main(int argc,char **argv){
         SDL_Delay(5);
     }
     SDL_DelEventWatch(watch_events,NULL);
+    if(live)live_stop();
     return 0;
 }
