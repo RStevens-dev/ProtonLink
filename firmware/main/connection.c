@@ -6,7 +6,7 @@
 #include "nvs.h"
 #include "sdkconfig.h"
 #else
-static pl_connection_t desktop_config = {.ssid = "protonpack_ryan.local", .status_url = "http://protonpack_ryan.local/status"};
+static pl_connection_t desktop_config = {.ssid = "ProtonPack_Ryan", .status_url = "http://protonpack_ryan.local/status"};
 #endif
 
 bool pl_connection_valid(const pl_connection_t *config)
