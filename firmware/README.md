@@ -21,9 +21,9 @@ Expected: native Industrial Control panel with three draggable volume sliders, m
 
 ## Direct telemetry
 
-From Field Lock, tap **Connection**. Enter the Attenuator Wi-Fi network name, password and HTTP status URL (for example, `http://192.168.1.2/status`). Leave the password blank for an open network. Tap **Save & Restart** to store the settings on the watch and reconnect. Existing passwords stay hidden and must be re-entered when saving a secured network. The desktop simulator exercises the setup screen with in-memory settings and simulated telemetry.
+From Field Lock, tap **Connection**. Your reference rig defaults to SSID `protonpack_ryan.local` and status URL `http://protonpack_ryan.local/status`. The `.local` address follows the hostname even when its numeric IP changes. For this rig, the SSID and hostname happen to match; other rigs can have different names. When changing an SSID ending in `.local`, the URL suggestion updates while it has not been manually customized. Enter the actual Attenuator Wi-Fi password, or leave it blank for an open network. Tap **Save & Restart** to store the settings on the watch and reconnect. Existing passwords stay hidden and must be re-entered when saving a secured network. The desktop simulator exercises the setup screen with in-memory settings and simulated telemetry.
 
-The **ProtonLink connection** menu in `idf.py menuconfig` supplies defaults before on-watch settings have been saved. An empty default SSID starts the watch offline. The firmware polls every two seconds and expires stale readings. The default build uses read-only telemetry over HTTP.
+The **ProtonLink connection** menu in `idf.py menuconfig` supplies defaults before on-watch settings have been saved. The default SSID is `protonpack_ryan.local`, but the password is blank; change the defaults if your network differs. Existing saved settings take precedence. The firmware polls every two seconds and expires stale readings. The default build uses read-only telemetry over HTTP.
 
 ## Experimental control (disabled by default)
 
