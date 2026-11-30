@@ -213,7 +213,7 @@ static int worker(void *unused)
         free(device);
     }
     /* New Attenuator firmware does not prove the pack uses an ESP32.
-       Discover pack type independently before offering movie-era writes. */
+       Discover pack type independently before offering pack-side optional writes. */
     char *pack = NULL;
     if (request("/bridge/settings/pack",false,4096,&pack)) free(pack);
     SDL_Delay(250);
@@ -227,6 +227,22 @@ static int worker(void *unused)
         SDL_UnlockMutex(mutex);
         cJSON_Delete(config);
         free(pack);
+    }
+
+    /* Wand firmware and its own Wi-Fi hardware are independent of pack type. */
+    char *wand = NULL;
+    if(request("/bridge/settings/wand",false,4096,&wand)) free(wand);
+    SDL_Delay(250);
+    if(request("/bridge/config/wand",false,65536,&wand)) {
+        cJSON *config=cJSON_Parse(wand);
+        const cJSON *prefs=cJSON_GetObjectItemCaseSensitive(config,"prefsAvailable");
+        const cJSON *modern=cJSON_GetObjectItemCaseSensitive(config,"esp32Wand");
+        SDL_LockMutex(mutex);
+        wand_generation_known=cJSON_IsTrue(prefs) && cJSON_IsBool(modern);
+        modern_wand_supported=wand_generation_known && cJSON_IsTrue(modern);
+        SDL_UnlockMutex(mutex);
+        cJSON_Delete(config);
+        free(wand);
     }
 
     while (!stopped()) {
