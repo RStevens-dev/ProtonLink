@@ -100,6 +100,30 @@ static bool has_put(const cJSON *paths, const char *path)
     return cJSON_IsObject(cJSON_GetObjectItemCaseSensitive(route, "put"));
 }
 
+uint32_t pl_options_filter_device(const char *json, uint32_t advertised)
+{
+    cJSON *root = json && pl_json_depth_ok(json) ? cJSON_ParseWithOpts(json,NULL,true) : NULL;
+    const cJSON *modes=cJSON_GetObjectItemCaseSensitive(root,"streamModes");
+    if(cJSON_IsArray(modes)) {
+        for(int i=PL_OPT_PROTON;i<PL_OPT_COUNT;i++) {
+            const char *path=pl_option_candidate((pl_option_t)i,false);
+            const char *mode=path+strlen("/pack/stream/");
+            bool found=false;
+            const cJSON *item=NULL;
+            cJSON_ArrayForEach(item,modes) {
+                const cJSON *value=cJSON_GetObjectItemCaseSensitive(item,"value");
+                if(cJSON_IsString(value) && !strcmp(value->valuestring,mode)) {
+                    found=true;
+                    break;
+                }
+            }
+            if(!found) advertised &= ~(1u<<i);
+        }
+    }
+    cJSON_Delete(root);
+    return advertised;
+}
+
 uint32_t pl_options_from_openapi(const char *json)
 {
     cJSON *document = pl_json_depth_ok(json) ? cJSON_ParseWithOpts(json, NULL, true) : NULL;
