@@ -18,7 +18,7 @@ static SDL_Thread *thread;
 static bool active, stopping, control_allowed, unlocked, busy;
 static bool has_status;
 static uint32_t last_status, available_options;
-static bool modern_pack_supported;
+static bool modern_pack_supported, pack_generation_known;
 static protonlink_status_t current;
 static job_t pending;
 static pl_command_result_t outcome = PL_RESULT_NONE;
@@ -98,6 +98,7 @@ static bool status_read(protonlink_status_t *out)
         SDL_LockMutex(mutex);
         out->advertised_options = available_options;
         out->modern_pack = modern_pack_supported;
+        out->pack_generation_known = pack_generation_known;
         current = *out;
         has_status = true;
         last_status = SDL_GetTicks();
@@ -211,7 +212,8 @@ static int worker(void *unused)
         const cJSON *prefs=cJSON_GetObjectItemCaseSensitive(config,"prefsAvailable");
         const cJSON *modern=cJSON_GetObjectItemCaseSensitive(config,"esp32Pack");
         SDL_LockMutex(mutex);
-        modern_pack_supported=cJSON_IsTrue(prefs) && cJSON_IsTrue(modern);
+        pack_generation_known=cJSON_IsTrue(prefs) && cJSON_IsBool(modern);
+        modern_pack_supported=pack_generation_known && cJSON_IsTrue(modern);
         SDL_UnlockMutex(mutex);
         cJSON_Delete(config);
         free(pack);
