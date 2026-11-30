@@ -15,6 +15,8 @@ typedef struct {
     bool legacy_superhero;
     bool modern_pack;
     bool pack_generation_known;
+    bool modern_wand;
+    bool wand_generation_known;
     bool stream_change_reported;
     bool stream_change_known;
     bool crossed_streams;
