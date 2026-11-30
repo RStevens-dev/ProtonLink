@@ -253,8 +253,31 @@ static bool check_gpstar_status(void)
     if (pl_option_path(PL_OPT_STASIS, &status) || !pl_option_path(PL_OPT_PROTON, &status)) return false;
     status.pack_on = false;
     status.modern_pack = true;
+    status.pack_generation_known = true;
     strcpy(status.wand_power, "Idle");
-    return !pl_option_path(PL_OPT_2021, &status) && pl_option_path(PL_OPT_2024, &status);
+    if(pl_option_path(PL_OPT_2021,&status) || !pl_option_path(PL_OPT_2024,&status)) return false;
+    /* GPStar I has shared era routes; do not mislabel them II-only. */
+    status.modern_pack = false;
+    if(!pl_option_path(PL_OPT_2024,&status)) return false;
+    /* Unknown hardware must fail closed, even if Attenuator API advertises it. */
+    status.pack_generation_known = false;
+    if(pl_option_path(PL_OPT_2024,&status) ||
+       strcmp(pl_option_lock_reason(PL_OPT_2024,&status),"PACK UNKNOWN")) return false;
+    status.pack_generation_known = true;
+    status.advertised_options &= ~(1u << PL_OPT_2024);
+    if(pl_option_path(PL_OPT_2024,&status) ||
+       strcmp(pl_option_lock_reason(PL_OPT_2024,&status),"NO API")) return false;
+    status.advertised_options |= 1u << PL_OPT_2024;
+    status.pack_on = true;
+    if(pl_option_path(PL_OPT_2024,&status) ||
+       strcmp(pl_option_lock_reason(PL_OPT_2024,&status),"MUST BE IDLE")) return false;
+    status.pack_on = false;
+    status.advertised_options |= 1u << PL_OPT_SMOKE;
+    status.known_options |= 1u << PL_OPT_SMOKE;
+    if(!pl_option_path(PL_OPT_SMOKE,&status)) return false;
+    status.ramping = true;
+    return !pl_option_path(PL_OPT_SMOKE,&status) &&
+           !strcmp(pl_option_lock_reason(PL_OPT_SMOKE,&status),"PACK BUSY");
 }
 
 static bool check_option_guards(void)
