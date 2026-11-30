@@ -61,10 +61,10 @@ The native Mac executable can now connect to the **local ProtonLink bridge** and
 Connect the Mac to the Attenuator's Wi-Fi. In a Terminal inside the ProtonLink source checkout start the bridge **with command support**:
 
 ```sh
-python3 scripts/live_bridge.py --host 192.168.1.2 --enable-commands
+python3 scripts/live_bridge.py --enable-commands
 ```
 
-Use the real Attenuator address if it is not `192.168.1.2`. In a second Terminal, from the directory containing the native Mac executable:
+The bridge defaults to `protonpack_ryan.local` and resolves its current private IP for each request, so a DHCP address change does not require editing ProtonLink. If your Attenuator advertises a different `.local` hostname, supply `--host DEVICE.local`. The `.local` hostname is **not** your Wi-Fi SSID; the Mac must already be connected to a network that can reach the Attenuator. In a second Terminal, from the directory containing the native Mac executable:
 
 ```sh
 ./ProtonLinkDesktop --live-control
