@@ -18,6 +18,7 @@ static SDL_Thread *thread;
 static bool active, stopping, control_allowed, unlocked, busy;
 static bool has_status;
 static uint32_t last_status, available_options;
+static bool modern_pack_supported;
 static protonlink_status_t current;
 static job_t pending;
 static pl_command_result_t outcome = PL_RESULT_NONE;
@@ -96,6 +97,7 @@ static bool status_read(protonlink_status_t *out)
     if (ok) {
         SDL_LockMutex(mutex);
         out->advertised_options = available_options;
+        out->modern_pack = modern_pack_supported;
         current = *out;
         has_status = true;
         last_status = SDL_GetTicks();
@@ -199,6 +201,21 @@ static int worker(void *unused)
         SDL_UnlockMutex(mutex);
     }
     free(spec);
+    /* New Attenuator firmware does not prove the pack uses an ESP32.
+       Discover pack type independently before offering movie-era writes. */
+    char *pack = NULL;
+    if (request("/bridge/settings/pack",false,4096,&pack)) free(pack);
+    SDL_Delay(250);
+    if (request("/bridge/config/pack",false,65536,&pack)) {
+        cJSON *config = cJSON_Parse(pack);
+        const cJSON *prefs=cJSON_GetObjectItemCaseSensitive(config,"prefsAvailable");
+        const cJSON *modern=cJSON_GetObjectItemCaseSensitive(config,"esp32Pack");
+        SDL_LockMutex(mutex);
+        modern_pack_supported=cJSON_IsTrue(prefs) && cJSON_IsTrue(modern);
+        SDL_UnlockMutex(mutex);
+        cJSON_Delete(config);
+        free(pack);
+    }
 
     while (!stopped()) {
         protonlink_status_t status;
