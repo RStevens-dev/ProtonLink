@@ -196,6 +196,7 @@ function availableStreams(){
  });
 }
 function supportsControl(type,value){
+ if(liveMode&&!liveControl)return false;
  if(type==="theme"){
   if(!liveMode)return cfg.profile!=="legacy";
   if(!themes.includes(s.theme)||livePrefs.pack?.prefsAvailable!==true||typeof livePrefs.pack.esp32Pack!=="boolean")return false;
@@ -215,6 +216,7 @@ function supportsControl(type,value){
 }
 function capabilityLock(type,value){
  if(supportsControl(type,value))return "";
+ if(liveMode&&!liveControl)return "READ ONLY";
  if(!liveMode)return "UNSUPPORTED";
  if(livePrefs.pack?.prefsAvailable!==true || typeof livePrefs.pack.esp32Pack!=="boolean")return "PACK UNKNOWN";
  if(type==="stream"){
