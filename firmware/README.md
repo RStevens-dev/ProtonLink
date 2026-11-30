@@ -34,18 +34,21 @@ are displayed as **Unknown** instead of an assumed zero or a safe state.
 The **API Controls** count reports the optional PUT controls advertised
 by the currently connected device.
 
-The Effects, Movie Era, and Stream Mode screens continue to check both the
-reported OpenAPI routes and the current equipment status. Smoke/vibration
-and direction are displayed only when corresponding telemetry and routes
-are available. A stream route existing in OpenAPI does **not** override
-`canChangeStream: false`; stream controls remain blocked until the
-equipment reports a permitted window.
+The Effects, Movie Era, and Stream Mode pages check both the
+reported OpenAPI routes and the current equipment status. Every optional
+control stays visible and is disabled with a reason when unavailable
+(`NO API`, `PACK UNKNOWN`, `PACK BUSY`, `STREAM LOCK`, etc.).
+This includes smoke, vibration and direction when their requirements
+are missing. A stream route in OpenAPI does **not** override
+`canChangeStream: false`, nor a mode disabled in `/config/device.streamModes`.
 
-The native desktop bridge mode now checks `/settings/pack` and
-`/config/pack` to identify a supported ESP32 pack before showing
-movie-era writes, instead of assuming a new Attenuator means a new pack.
-A GPStar I pack updated to recent firmware may still lack pack-side
-features that require GPStar II hardware.
+Both generations have shared movie-era routes. The native desktop and watch
+query `/settings/pack` and `/config/pack`, requiring fresh
+`prefsAvailable: true` and a boolean `esp32Pack` to classify GPStar I
+versus GPStar II; missing information leaves pack-side optional commands
+locked. GPStar I has no built-in pack Wi-Fi, but can use an external
+Attenuator. See [hardware capability matrix](../docs/GPSTAR_HARDWARE_CAPABILITIES.md)
+for the generation comparison and test cases.
 
 These capabilities are **not automatically hardware-verified** merely
 because the tests pass. Validate each newly available PUT command on the
