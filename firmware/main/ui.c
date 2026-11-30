@@ -36,7 +36,7 @@ static lv_obj_t *pack_info, *music_page, *mixer, *diagnostics, *sensors, *readin
 static lv_obj_t *connection_page, *connection_fields[3], *connection_keyboard, *connection_notice;
 static char connection_last_auto_url[256];
 static lv_obj_t *music_summary, *music_state, *menu_summary, *menu_indicator;
-static lv_obj_t *pack_values[4], *diagnostic_values[9], *sensor_values[10], *readiness_values[5];
+static lv_obj_t *pack_values[4], *diagnostic_values[9], *sensor_values[12], *readiness_values[5];
 
 enum {
     MENU_BG=0x030607, MENU_BAR=0x0d161a, MENU_CARD=0x0e171a, MENU_EDGE=0x334348,
@@ -678,8 +678,10 @@ static void update_subsystems(const protonlink_status_t *s, bool armed, bool bus
         !s->crossed_streams_known?"Unknown":s->crossed_streams?"YES":"No",
         !s->lockout_known?"Unknown":s->lockout?"ACTIVE":"Clear",route_count,
         !s->pack_generation_known?"Unknown":s->modern_pack?"GPStar II":"GPStar I",
-        !s->pack_generation_known?"Unknown":s->modern_pack?"Built-in capable":"Attenuator only"};
-    for(int i=0;i<10;i++) {
+        !s->pack_generation_known?"Unknown":s->modern_pack?"Available":"LOCK: GPStar II",
+        !s->wand_generation_known?"Unknown":s->modern_wand?"GPStar II":"GPStar I",
+        !s->wand_generation_known?"Unknown":s->modern_wand?"Available":"LOCK: GPStar II"};
+    for(int i=0;i<12;i++) {
         lv_label_set_text(sensor_values[i],ui_online?sensor_data[i]:"—");
         bool warning=(i==5 && s->crossed_streams)||(i==6 && s->lockout);
         lv_obj_set_style_text_color(sensor_values[i],lv_color_hex(!ui_online?MENU_MUTED:warning?MENU_ALERT:MENU_ACTIVE),0);
@@ -977,9 +979,10 @@ static void create_subsystems(lv_obj_t *root)
     }
     static const char *sensor_keys[]={"BATTERY","PACK TEMP C","PACK TEMP F","WAND CURRENT",
                                      "STREAM WINDOW","CROSSED STREAMS","LOCKOUT","API CONTROLS",
-                                     "PACK HARDWARE","WIFI HARDWARE"};
-    for(int i=0;i<10;i++)
-        sensor_values[i]=menu_value(sensors,sensor_keys[i],24+(i%2)*184,80+(i/2)*72,178,65);
+                                     "PACK HARDWARE","PACK WIFI",
+                                     "WAND HARDWARE","WAND WIFI"};
+    for(int i=0;i<12;i++)
+        sensor_values[i]=menu_value(sensors,sensor_keys[i],24+(i%2)*184,78+(i/2)*62,178,55);
     label_at(sensors,"Live read-only equipment status.",24,463,MENU_MUTED);
     diagnostics_art=pl_face_create(diagnostics,72,120);
     static const char *diag_keys[]={"PACK","WAND","RIBBON","LID","WAND POWER","BARREL","CYCLOTRON","VENT STATE","FIRING"};
