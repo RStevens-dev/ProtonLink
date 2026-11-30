@@ -54,6 +54,28 @@ Music and Effects options use reported OpenAPI PUT routes and current compatible
 
 The native views use the same face concepts and telemetry, with independent LVGL layouts. Physical display and touch validation, hardware capability testing, and browser-only file pickers and configuration tools remain separate.
 
+## Native desktop live equipment testing
+
+The native Mac executable can now connect to the **local ProtonLink bridge** and send real GPStar commands. This is opt-in. The existing plain `./ProtonLinkDesktop` command still uses simulated telemetry and never reaches hardware.
+
+Connect the Mac to the Attenuator's Wi-Fi. In a Terminal inside the ProtonLink source checkout start the bridge **with command support**:
+
+```sh
+python3 scripts/live_bridge.py --host 192.168.1.2 --enable-commands
+```
+
+Use the real Attenuator address if it is not `192.168.1.2`. In a second Terminal, from the directory containing the native Mac executable:
+
+```sh
+./ProtonLinkDesktop --live-control
+```
+
+The app shows **LIVE GPSTAR CONTROL** in its window title. For telemetry-only native desktop testing, use `--live` and omit `--enable-commands` on the bridge. The desktop connects only to `127.0.0.1` and port `8080` by default; use `--bridge-port 8081` with a bridge started with `--port 8081` if port 8080 is occupied. It does not connect directly to the Attenuator and does not store the equipment password. The `Connection` screen is used by the physical watch, not by this native desktop bridge mode.
+
+Live telemetry polls every two seconds; lost or stale telemetry locks the controls. Commands require the Field Lock unlock gesture, the existing command eligibility checks, a new fresh status check before submission and a bridge started with `--enable-commands`. START, STOP and VENT still require their one-second holds. Volume requests advance only after checking each reported step; no blind retries are made. Explicitly check the pack after any unknown or merely acknowledged outcome. Optional controls are enabled only when advertised in OpenAPI and permitted by telemetry; unavailable routes remain disabled. The desktop remains a development controller, not a field-ready safety device.
+
+The live transport uses libcurl and the local Python bridge. A regular desktop run remains fully simulated; its 0–3 scenario keys are ignored in live mode.
+
 ## Native macOS simulator
 
 The desktop target compiles the same watch UI and control sources as the ESP32, using LVGL 9.5 and SDL2 in a 410 × 502 window with simulated telemetry. It never connects to equipment. Download the appropriate Apple Silicon (arm64) or Intel (x86_64) artifact from the Native desktop simulator GitHub Actions workflow after it passes. Extract both ZIP layers if necessary, keep the executable in the extracted folder, and run from Terminal:
