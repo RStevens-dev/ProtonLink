@@ -240,6 +240,12 @@ static bool check_gpstar_status(void)
         strcmp(status.theme, "2021") || strcmp(status.stream, "Stasis Stream") ||
         status.master != 65 || !status.stream_change_reported) return false;
 
+    if(!status.battery_voltage_known || status.battery_voltage<5 ||
+       !status.pack_temp_c_known || status.pack_temp_c!=31 ||
+       !status.pack_temp_f_known || !status.wand_amps_known ||
+       !status.stream_change_known || !status.crossed_streams_known ||
+       status.crossed_streams || !status.lockout_known || status.lockout)
+        return false;
     status.advertised_options = (1u << PL_OPT_STASIS) | (1u << PL_OPT_PROTON) |
                                 (1u << PL_OPT_2021) | (1u << PL_OPT_2024);
     if (pl_option_path(PL_OPT_STASIS, &status) || !pl_option_path(PL_OPT_PROTON, &status)) return false;
