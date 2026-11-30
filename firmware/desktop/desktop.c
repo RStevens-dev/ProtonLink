@@ -195,8 +195,10 @@ static bool check_optional_telemetry(void)
     protonlink_status_t s;
     const char *status="{\"pack\":\"Idle\",\"firing\":\"Idle\",\"volMaster\":20,\"volEffects\":25,\"volMusic\":15,"
                        "\"power\":\"4\",\"musicLooping\":false,\"musicShuffled\":true,\"vgMode\":true,"
-                       "\"canChangeStream\":true,\"theme\":\"1984\"}";
-    if(!protonlink_decode(status,&s) || s.power_level!=4 || !s.vg_mode || !s.stream_change_reported) return false;
+                       "\"canChangeStream\":true,\"battVoltage\":\"5.21\",\"packTempC\":\"0\",\"theme\":\"1984\"}";
+    if(!protonlink_decode(status,&s) || s.power_level!=4 || !s.vg_mode || !s.stream_change_reported ||
+       !s.battery_voltage_known || s.battery_voltage!=5.21 ||
+       !s.pack_temp_c_known || s.pack_temp_c!=0 || s.pack_temp_f_known) return false;
     return s.known_options==((1u<<PL_OPT_REPEAT)|(1u<<PL_OPT_SHUFFLE)) &&
            s.option_values==(1u<<PL_OPT_SHUFFLE) && !s.advertised_options;
 }
