@@ -202,6 +202,13 @@ static int worker(void *unused)
         SDL_UnlockMutex(mutex);
     }
     free(spec);
+    char *device = NULL;
+    if(request("/bridge/config/device",false,65536,&device)) {
+        SDL_LockMutex(mutex);
+        available_options=pl_options_filter_device(device,available_options);
+        SDL_UnlockMutex(mutex);
+        free(device);
+    }
     /* New Attenuator firmware does not prove the pack uses an ESP32.
        Discover pack type independently before offering movie-era writes. */
     char *pack = NULL;
