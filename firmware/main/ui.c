@@ -1,4 +1,5 @@
 #include "lvgl.h"
+#include "generated/pl_pack_assets.h"
 #include "fonts/watch_fonts.h"
 #include "control.h"
 #include "connection.h"
@@ -11,6 +12,7 @@
 #include <stdio.h>
 #ifndef PROTONLINK_DESKTOP
 #include "sdkconfig.h"
+#include "power.h"
 #include "esp_attr.h"
 #include "nvs.h"
 #define PL_EXTERNAL_BSS EXT_RAM_BSS_ATTR
@@ -67,6 +69,8 @@ static lv_color_filter_dsc_t disabled_filter;
 static bool reduced_motion, command_home, audio_reduced, favorites_only;
 static lv_obj_t *v2_pack, *v2_default, *v2_play, *v2_stop, *v2_status, *v2_pack_buttons[3], *v2_pack_bars[3], *v2_home_buttons[5];
 static lv_obj_t *v2_stream_bars[8], *v2_stream_art[8], *v2_headers[5];
+static lv_obj_t *pack_watch_status, *pack_command_images[3];
+static int pack_image_state[3]={-1,-1,-1};
 static unsigned v2_home=2;
 static int v2_hold=-1;
 static uint32_t v2_hold_start;
@@ -1807,6 +1811,60 @@ static void v2_glyph(lv_obj_t *p,int i)
         for(int j=0;j<5;j++) v2_shape(p,23+j*18,24+(j%2)*13,27,7,2,j%2?0xf7cb81:c,j%2?-450:450);
     }
 }
+/* The graphics are exported from the visual editor, not recreated here.
+ * LVGL buttons provide independent, authoritative hit testing and safety. */
+static void pack_image_state_set(int i,int state)
+{
+    if(pack_image_state[i]==state) return;
+    lv_image_set_src(pack_command_images[i],pl_pack_command_images[i][state]);
+    pack_image_state[i]=state;
+}
+static void pack_visual_event(lv_event_t *e)
+{
+    int i=(int)(intptr_t)lv_event_get_user_data(e);
+    lv_event_code_t code=lv_event_get_code(e);
+    if(code!=LV_EVENT_PRESSED && code!=LV_EVENT_RELEASED && code!=LV_EVENT_PRESS_LOST) return;
+    pack_image_state_set(i,lv_obj_has_state(v2_pack_buttons[i],LV_STATE_DISABLED)?2:
+                           code==LV_EVENT_PRESSED?1:0);
+}
+static lv_obj_t *pack_hit(lv_obj_t *page,pl_pack_rect_t rect,const char *name)
+{
+    lv_obj_t *b=lv_button_create(page);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_pos(b,rect.x,rect.y);
+    lv_obj_set_size(b,rect.w,rect.h);
+    lv_obj_set_style_pad_all(b,0,0);
+    lv_obj_remove_flag(b,LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_GESTURE_BUBBLE);
+    /* Keep a semantic label for the existing pointer test harness. Artwork
+       already contains the visible lettering. */
+    lv_obj_t *label=lv_label_create(b);
+    lv_label_set_text(label,name);
+    lv_obj_set_style_opa(label,LV_OPA_TRANSP,0);
+    lv_obj_remove_flag(label,LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_center(label);
+    return b;
+}
+static void pack_live_text(lv_obj_t *label,const char *value)
+{
+    if(strcmp(lv_label_get_text(label),value)) lv_label_set_text(label,value);
+}
+static void pack_watch_refresh(void)
+{
+    char wifi[32]="WI-FI --",power[24]="BAT --",line[68];
+#ifndef PROTONLINK_DESKTOP
+    int dbm;
+    if(pl_wifi_signal(&dbm)) snprintf(wifi,sizeof(wifi),"%d dBm",dbm);
+    pl_power_t p=pl_power_snapshot();
+    if(p.valid && p.present && p.percent>=0 && p.percent<=100)
+        snprintf(power,sizeof(power),"%s %d%%",p.charging?"CHG":"BAT",p.percent);
+    else if(p.valid && p.usb && !p.present) snprintf(power,sizeof(power),"USB");
+#else
+    snprintf(wifi,sizeof(wifi),ui_online?"SIM LINK":"SIM OFF");
+    snprintf(power,sizeof(power),"SIM BAT 78%%");
+#endif
+    snprintf(line,sizeof(line),"%s  |  %s",wifi,power);
+    pack_live_text(pack_watch_status,line);
+}
 static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
 {
     if(!v2_pack) return;
@@ -1821,9 +1879,22 @@ static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
         alarm?"CHECK EQUIPMENT":s->firing?"FIRING":busy?"SYNCING":notice && lv_tick_elaps(notice_at)<2500?notice:armed?"LINKED":"READ ONLY");
         lv_obj_set_style_text_color(v2_headers[i],lv_color_hex(alarm?MENU_ALERT:MENU_MUTED),0);
     }
-    lv_label_set_text(v2_status,!ui_online?"LINK LOST":alarm?"CHECK EQUIPMENT":s->firing?"FIRING":s->pack_on?"PACK ACTIVE":"PACK STANDBY");
-    lv_obj_set_style_text_color(v2_status,lv_color_hex(alarm?MENU_ALERT:MENU_ACTIVE),0);
-    for(int i=0;i<3;i++) lv_obj_set_state(v2_pack_buttons[i],LV_STATE_DISABLED,!armed || busy || !pl_command_path(i,s));
+    if(active_page==v2_pack) {
+        const char *status=!ui_online?"LINK LOST":alarm?"CHECK EQUIPMENT":
+                          s->firing?"FIRING":s->pack_on?"PACK ACTIVE":"PACK STANDBY";
+        char readout[64];
+        if(ui_online && s->power_level>=1 && s->power_level<=5)
+            snprintf(readout,sizeof(readout),"%s\nPOWER LEVEL %d",status,s->power_level);
+        else snprintf(readout,sizeof(readout),"%s",status);
+        pack_live_text(v2_status,readout);
+        lv_obj_set_style_text_color(v2_status,lv_color_hex(alarm?MENU_ALERT:0x91f59a),0);
+        pack_watch_refresh();
+    }
+    for(int i=0;i<3;i++) {
+        bool disabled=!armed || busy || !pl_command_path(i,s);
+        lv_obj_set_state(v2_pack_buttons[i],LV_STATE_DISABLED,disabled);
+        pack_image_state_set(i,disabled?2:lv_obj_has_state(v2_pack_buttons[i],LV_STATE_PRESSED)?1:0);
+    }
     lv_label_set_text(lv_obj_get_child(v2_play,0),s->playing&&!s->paused?"PAUSE":"PLAY");
     lv_obj_set_state(v2_play,LV_STATE_DISABLED,!armed || busy || !pl_command_path(s->playing?PL_PAUSE_RESUME:PL_PLAY_STOP,s));
     lv_obj_set_state(v2_stop,LV_STATE_DISABLED,!armed || busy || !s->playing || !pl_command_path(PL_PLAY_STOP,s));
@@ -1841,16 +1912,45 @@ static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
 }
 static void v2_create(lv_obj_t *root)
 {
-    v2_pack=subsystem_page(root,"PACK",menu);
-    v2_status=label_at(v2_pack,"PACK STANDBY",20,100,MENU_ACTIVE);
+    v2_pack=page_new(root,0x000000);
+    lv_obj_t *background=lv_image_create(v2_pack);
+    lv_image_set_src(background,&pl_pack_background);
+    lv_obj_set_pos(background,0,0);
+    lv_obj_remove_flag(background,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+    pl_pack_rect_t header=pl_pack_live_rects[0], status=pl_pack_live_rects[1];
+    pack_watch_status=label_at(v2_pack,"",header.x,header.y+3,0x91f59a);
+    lv_obj_set_width(pack_watch_status,header.w);
+    lv_obj_set_style_text_font(pack_watch_status,&pl_mono_12,0);
+    lv_obj_set_style_text_align(pack_watch_status,LV_TEXT_ALIGN_CENTER,0);
+    v2_status=label_at(v2_pack,"PACK STANDBY",status.x+6,status.y+(status.h>46?(status.h-46)/2:0),0x91f59a);
+    lv_obj_set_width(v2_status,status.w-12);
     lv_obj_set_style_text_font(v2_status,&pl_mono_24,0);
+    lv_obj_set_style_text_align(v2_status,LV_TEXT_ALIGN_CENTER,0);
+    lv_label_set_long_mode(v2_status,LV_LABEL_LONG_DOT);
+    /* Small live authorization/command-result strip between CRT and controls. */
+    v2_headers[0]=label_at(v2_pack,"",status.x,status.y+status.h+2,MENU_MUTED);
+    lv_obj_set_width(v2_headers[0],status.w);
+    lv_obj_set_style_text_font(v2_headers[0],&pl_mono_12,0);
+    lv_obj_set_style_text_align(v2_headers[0],LV_TEXT_ALIGN_CENTER,0);
+    lv_label_set_long_mode(v2_headers[0],LV_LABEL_LONG_DOT);
     for(int i=0;i<3;i++) {
-        lv_obj_t *b=v2_pack_buttons[i]=menu_button(v2_pack,(const char *[]){"START","STOP","VENT"}[i],i==2?378:184,i==2?90:140,NULL);
-        lv_obj_set_pos(b,i==2?16:16+i*194,i==2?340:185);
-        lv_obj_set_style_text_font(b,&lv_font_montserrat_24,0);
-        lv_obj_set_style_text_color(b,lv_color_hex(switch_color[i]),0);
-        v2_pack_bars[i]=progress_at(b,i==2?350:160,-6,switch_color[i]);
+        pl_pack_rect_t rect=pl_pack_command_rects[i];
+        lv_obj_t *b=v2_pack_buttons[i]=pack_hit(v2_pack,rect,(const char *[]){"START","STOP","VENT"}[i]);
+        pack_command_images[i]=lv_image_create(b);
+        lv_obj_set_pos(pack_command_images[i],0,0);
+        lv_obj_remove_flag(pack_command_images[i],LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_state(b,LV_STATE_DISABLED);
+        pack_image_state_set(i,2);
+        v2_pack_bars[i]=progress_at(b,rect.w-20,-6,0xedc261);
+        lv_obj_set_height(v2_pack_bars[i],5);
         lv_obj_add_event_cb(b,v2_hold_event,LV_EVENT_ALL,(void *)(intptr_t)(8+i));
+        lv_obj_add_event_cb(b,pack_visual_event,LV_EVENT_ALL,(void *)(intptr_t)i);
+    }
+    lv_obj_t *pack_destinations[]={v2_pack,mixer,music_page,menu};
+    static const char *pack_nav_names[]={"PACK","AUDIO","MUSIC","MORE"};
+    for(int i=0;i<4;i++) {
+        lv_obj_t *b=pack_hit(v2_pack,pl_pack_nav_rects[i],pack_nav_names[i]);
+        lv_obj_add_event_cb(b,nav_event,LV_EVENT_CLICKED,pack_destinations[i]);
     }
     lv_obj_add_flag(aux_buttons[PL_PLAY_STOP],LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(aux_buttons[PL_PAUSE_RESUME],LV_OBJ_FLAG_HIDDEN);
@@ -1881,7 +1981,7 @@ static void v2_create(lv_obj_t *root)
         lv_obj_add_event_cb(v2_home_buttons[i],v2_home_event,LV_EVENT_CLICKED,(void *)(intptr_t)i);
     }
     lv_obj_t *pages[]={v2_pack,mixer,music_page,stream_page,menu};
-    for(int i=0;i<5;i++) v2_footer(pages[i],i);
+    for(int i=1;i<5;i++) v2_footer(pages[i],i);
 }
 
 void protonlink_ui_create(void)
