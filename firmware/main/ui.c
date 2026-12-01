@@ -23,6 +23,17 @@
 #include <time.h>
 #include <math.h>
 
+static void label_changed(lv_obj_t *label,const char *text)
+{
+    if(strcmp(lv_label_get_text(label),text)) lv_label_set_text(label,text);
+}
+#define lv_label_set_text(label,text) label_changed((label),(text))
+static void state_changed(lv_obj_t *obj,lv_state_t state,bool enable)
+{
+    if(lv_obj_has_state(obj,state)!=enable) lv_obj_set_state(obj,state,enable);
+}
+#define lv_obj_set_state(obj,state,enable) state_changed((obj),(state),(enable))
+
 static lv_obj_t *status_label, *telemetry_label, *lock_label;
 static lv_obj_t *quick, *field, *monitor, *menu, *library, *clock_label, *field_face, *monitor_face, *diagnostics_art, *music_art, *display_page;
 static pl_face_t selected_face=PL_FACE_PKE;
@@ -99,8 +110,9 @@ static int volume_inflight=-1, volume_inflight_target;
 static uint32_t notice_at;
 static const char *notice;
 static void update_library(void);
-static bool field_locked=true, unlock_armed, released, gesture_active, gesture_done;
-static uint32_t gesture_start, armed_at;
+static bool field_locked=true, gesture_active, gesture_done;
+static lv_obj_t *unlock_ring, *rearm_buttons[5];
+static uint32_t gesture_start;
 static lv_point_t gesture_origin;
 static lv_obj_t *gesture_target;
 static int gesture_action;
@@ -164,13 +176,14 @@ static void show_page(lv_obj_t *page)
 }
 static void engage_lock(void)
 {
-    pl_set_unlocked(false); field_locked=true; unlock_armed=false; released=false;
+    pl_set_unlocked(false); field_locked=true;
     gesture_active=false; gesture_done=true;
     audio_reduced=false;
     lv_label_set_text(reduction_label,"TEMPORARY 50% AUDIO REDUCTION");
     volume_inflight=-1;
     for(int i=0;i<3;i++) { volume_pending[i]=false; dragging[i]=false; }
     lv_bar_set_value(field_progress,0,LV_ANIM_OFF);
+    if(unlock_ring) lv_arc_set_value(unlock_ring,0);
     lv_label_set_text(lock_label,"HOLD TO UNLOCK");
     show_page(field);
 }
@@ -218,17 +231,12 @@ static void gesture_event(lv_event_t *e)
         gesture_start=lv_tick_get(); gesture_origin=point;
     } else if(gesture_active && gesture_target==lv_event_get_target(e)) {
         int dx=point.x-gesture_origin.x,dy=point.y-gesture_origin.y;
-        if(code==LV_EVENT_PRESSING && !(action==G_FIELD && unlock_armed && released) &&
+        if(code==LV_EVENT_PRESSING &&
            (dx*dx+dy*dy>18*18)) gesture_active=false;
         if(code==LV_EVENT_PRESS_LOST) { gesture_active=false; if(action==G_FIELD) engage_lock(); }
         if(code==LV_EVENT_RELEASED) {
             gesture_active=false;
-            if(action==G_FIELD && unlock_armed) {
-                if(released && dx < -45 && dy > -65 && dy < 65) {
-                    field_locked=false; unlock_armed=false; released=false;
-                    pl_set_unlocked(ui_online); show_page(v2_landing());
-                } else released=true;
-            } else if(!gesture_done && (action==G_DOTS || action==G_MONITOR))
+            if(!gesture_done && (action==G_DOTS || action==G_MONITOR))
                 show_page(action==G_DOTS?monitor:quick);
         }
     }
@@ -240,9 +248,8 @@ static void gesture_tick(lv_timer_t *timer)
     if(!field_locked && active_page!=quick && active_page!=monitor && active_page!=v2_pack && active_page!=mixer && active_page!=music_page && active_page!=stream_page && active_page!=menu && active_page!=connection_page && active_page!=scan_page && lv_tick_elaps(page_entered)>=30000) {
         show_page(v2_landing());
     }
-    if(unlock_armed && lv_tick_elaps(armed_at)>=5000) engage_lock();
     if(!gesture_active) {
-        if(!unlock_armed) lv_bar_set_value(field_progress,0,LV_ANIM_OFF);
+        if(active_page==field) { lv_bar_set_value(field_progress,0,LV_ANIM_OFF); lv_arc_set_value(unlock_ring,0); }
         lv_bar_set_value(dot_progress,0,LV_ANIM_OFF);
         lv_bar_set_value(monitor_progress,0,LV_ANIM_OFF);
         for(int i=0;i<3;i++) lv_bar_set_value(pack_progress[i],0,LV_ANIM_OFF);
@@ -253,7 +260,7 @@ static void gesture_tick(lv_timer_t *timer)
     int a=gesture_action;
     unsigned threshold=a==G_FIELD?2000:a<0?1500:1000;
     int progress=elapsed>=threshold?100:(int)(elapsed*100/threshold);
-    if(a==G_FIELD && !unlock_armed) lv_bar_set_value(field_progress,progress,LV_ANIM_OFF);
+    if(a==G_FIELD) { lv_bar_set_value(field_progress,progress,LV_ANIM_OFF); lv_arc_set_value(unlock_ring,progress); }
     else if(a==G_DOTS) lv_bar_set_value(dot_progress,progress,LV_ANIM_OFF);
     else if(a==G_MONITOR) lv_bar_set_value(monitor_progress,progress,LV_ANIM_OFF);
     else if(a>=0) lv_bar_set_value(gesture_progress,progress,LV_ANIM_OFF);
@@ -265,7 +272,8 @@ static void gesture_tick(lv_timer_t *timer)
     if(gesture_done || elapsed<threshold) return;
     gesture_done=true;
     if(a==G_FIELD) {
-        if(!unlock_armed) { unlock_armed=true; released=false; armed_at=lv_tick_get(); lv_label_set_text(lock_label,"RELEASE, THEN SWIPE LEFT"); }
+        gesture_active=false; gesture_target=NULL;
+        field_locked=false; pl_set_unlocked(ui_online); show_page(v2_landing());
     } else if(a<0) engage_lock();
     else {
         /* A successful request can disable its own button before LVGL sends
@@ -439,6 +447,12 @@ static lv_obj_t *make_button(lv_obj_t *parent,const char *text,int width,int hei
     lv_obj_set_style_radius(b,4,0);
     lv_obj_set_style_shadow_width(b,0,0);
     add_disabled_style(b,LV_PART_MAIN);
+    lv_obj_set_style_bg_color(b,lv_color_hex(0x355449),LV_STATE_PRESSED);
+    lv_obj_set_style_border_color(b,lv_color_hex(0xa2e4b4),LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(b,lv_color_hex(0x151b1e),LV_STATE_DISABLED);
+    lv_obj_set_style_bg_grad_dir(b,LV_GRAD_DIR_NONE,LV_STATE_DISABLED);
+    lv_obj_set_style_text_color(b,lv_color_hex(0x68767a),LV_STATE_DISABLED);
+    lv_obj_set_style_border_color(b,lv_color_hex(0x39454a),LV_STATE_DISABLED);
     lv_obj_t *label=lv_label_create(b);
     lv_label_set_text(label,text);
     lv_obj_center(label);
@@ -561,7 +575,7 @@ static lv_obj_t *label_at(lv_obj_t *parent,const char *str,int x,int y,uint32_t 
 }
 static lv_obj_t *progress_at(lv_obj_t *parent,int w,int y,uint32_t color)
 {
-    lv_obj_t *b=lv_bar_create(parent); lv_obj_set_size(b,w,3); lv_obj_align(b,LV_ALIGN_BOTTOM_MID,0,y);
+    lv_obj_t *b=lv_bar_create(parent); lv_obj_set_size(b,w,8); lv_obj_align(b,LV_ALIGN_BOTTOM_MID,0,y);
     lv_obj_set_style_bg_color(b,lv_color_hex(0x20312b),0);
     lv_obj_set_style_bg_color(b,lv_color_hex(color),LV_PART_INDICATOR);
     lv_obj_remove_flag(b,LV_OBJ_FLAG_CLICKABLE); return b;
@@ -747,8 +761,16 @@ static void update_subsystems(const protonlink_status_t *s, bool armed, bool bus
         !s->pack_generation_known?"Unknown":s->modern_pack?"Available":"LOCK: GPStar II",
         !s->wand_generation_known?"Unknown":s->modern_wand?"GPStar II":"GPStar I",
         !s->wand_generation_known?"Unknown":s->modern_wand?"Available":"LOCK: GPStar II"};
+    bool reported[]={s->battery_voltage_known,s->pack_temp_c_known,s->pack_temp_f_known,s->wand_amps_known,
+        s->stream_change_known,s->crossed_streams_known,s->lockout_known,true,
+        s->pack_generation_known,s->pack_generation_known,s->wand_generation_known,s->wand_generation_known};
+    unsigned slot=0;
     for(int i=0;i<12;i++) {
-        lv_label_set_text(sensor_values[i],ui_online?sensor_data[i]:"—");
+        lv_obj_t *card=lv_obj_get_parent(sensor_values[i]);
+        if(!ui_online || !reported[i]) { lv_obj_add_flag(card,LV_OBJ_FLAG_HIDDEN); continue; }
+        lv_obj_remove_flag(card,LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_pos(card,24+(slot%2)*184,78+(slot/2)*62); slot++;
+        lv_label_set_text(sensor_values[i],sensor_data[i]);
         bool warning=(i==5 && s->crossed_streams)||(i==6 && s->lockout);
         lv_obj_set_style_text_color(sensor_values[i],lv_color_hex(!ui_online?MENU_MUTED:warning?MENU_ALERT:MENU_ACTIVE),0);
     }
@@ -1753,6 +1775,13 @@ static void v2_home_event(lv_event_t *e)
     v2_home=(unsigned)(intptr_t)lv_event_get_user_data(e);
     save_preferences(); page_entered=lv_tick_get();
 }
+static void rearm_event(lv_event_t *e)
+{
+    (void)e;
+    if(field_locked || !ui_online || pl_busy()) return;
+    pl_set_unlocked(true);
+    notice=pl_is_unlocked()?"CONTROLS ARMED":"REARM BLOCKED"; notice_at=lv_tick_get();
+}
 static void v2_footer(lv_obj_t *page,int selected)
 {
     lv_obj_t *pages[]={v2_pack,mixer,music_page,stream_page,menu};
@@ -1761,6 +1790,11 @@ static void v2_footer(lv_obj_t *page,int selected)
     lv_obj_set_style_text_font(v2_headers[selected],&pl_mono_12,0);
     lv_obj_set_style_text_align(v2_headers[selected],LV_TEXT_ALIGN_CENTER,0);
     lv_label_set_long_mode(v2_headers[selected],LV_LABEL_LONG_DOT);
+    rearm_buttons[selected]=menu_button(page,"REARM CONTROLS",210,38,NULL);
+    lv_obj_set_pos(rearm_buttons[selected],100,60);
+    lv_obj_add_event_cb(rearm_buttons[selected],rearm_event,LV_EVENT_LONG_PRESSED,NULL);
+    lv_label_set_text(lv_obj_get_child(rearm_buttons[selected],0),"HOLD TO REARM");
+    lv_obj_add_flag(rearm_buttons[selected],LV_OBJ_FLAG_HIDDEN);
     menu_panel(page,0,434,410,68,MENU_BG,0,false);
     for(int i=0;i<5;i++) {
         lv_obj_t *b=navigation(page,v2_names[i],35+i*69,434,64,pages[i]);
@@ -1818,7 +1852,9 @@ static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
 #else
         "LINK LOST":
 #endif
-        alarm?"CHECK EQUIPMENT":s->firing?"FIRING":busy?"SYNCING":notice && lv_tick_elaps(notice_at)<2500?notice:armed?"LINKED":"READ ONLY");
+        alarm?"CHECK EQUIPMENT":s->firing?"FIRING":busy?"SYNCING":notice && lv_tick_elaps(notice_at)<2500?notice:armed?"LINKED":"DISARMED");
+        if(ui_online && !armed && !busy && !field_locked) { lv_obj_remove_flag(rearm_buttons[i],LV_OBJ_FLAG_HIDDEN); lv_obj_move_foreground(rearm_buttons[i]); }
+        else lv_obj_add_flag(rearm_buttons[i],LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_style_text_color(v2_headers[i],lv_color_hex(alarm?MENU_ALERT:MENU_MUTED),0);
     }
     lv_label_set_text(v2_status,!ui_online?"LINK LOST":alarm?"CHECK EQUIPMENT":s->firing?"FIRING":s->pack_on?"PACK ACTIVE":"PACK STANDBY");
@@ -1849,7 +1885,9 @@ static void v2_create(lv_obj_t *root)
         lv_obj_set_pos(b,i==2?16:16+i*194,i==2?340:185);
         lv_obj_set_style_text_font(b,&lv_font_montserrat_24,0);
         lv_obj_set_style_text_color(b,lv_color_hex(switch_color[i]),0);
-        v2_pack_bars[i]=progress_at(b,i==2?350:160,-6,switch_color[i]);
+        v2_pack_bars[i]=progress_at(b,i==2?350:160,-8,switch_color[i]);
+        lv_obj_set_height(v2_pack_bars[i],12);
+        lv_obj_t *hint=label_at(b,"HOLD 1 SEC",0,0,MENU_MUTED); lv_obj_align(hint,LV_ALIGN_BOTTOM_MID,0,-26);
         lv_obj_add_event_cb(b,v2_hold_event,LV_EVENT_ALL,(void *)(intptr_t)(8+i));
     }
     lv_obj_add_flag(aux_buttons[PL_PLAY_STOP],LV_OBJ_FLAG_HIDDEN);
@@ -1872,7 +1910,7 @@ static void v2_create(lv_obj_t *root)
         lv_obj_set_style_bg_opa(v2_stream_art[i],LV_OPA_TRANSP,0);
         lv_obj_align(v2_stream_art[i],LV_ALIGN_CENTER,0,-2);
         v2_glyph(v2_stream_art[i],i);
-        v2_stream_bars[i]=progress_at(b,160,-3,v2_colors[i]);
+        v2_stream_bars[i]=progress_at(b,160,-4,v2_colors[i]); lv_obj_set_height(v2_stream_bars[i],9);
         lv_obj_add_event_cb(b,v2_hold_event,LV_EVENT_ALL,(void *)(intptr_t)i);
     }
     for(int i=0;i<5;i++) {
@@ -2072,7 +2110,17 @@ void protonlink_ui_create(void)
     lv_obj_set_style_text_align(lock_label,LV_TEXT_ALIGN_CENTER,0);
     lv_obj_set_style_text_letter_space(lock_label,1,0);
     lv_obj_align(lock_label,LV_ALIGN_BOTTOM_MID,0,-22);
-    field_progress=progress_at(field,370,-8,0x85e7aa);
+    field_progress=progress_at(field,310,-30,0x85e7aa);
+    unlock_ring=lv_arc_create(field);
+    lv_obj_set_size(unlock_ring,314,314); lv_obj_align(unlock_ring,LV_ALIGN_CENTER,0,-5);
+    lv_arc_set_bg_angles(unlock_ring,0,360); lv_arc_set_rotation(unlock_ring,270);
+    lv_arc_set_range(unlock_ring,0,100); lv_arc_set_value(unlock_ring,0);
+    lv_obj_set_style_arc_width(unlock_ring,7,LV_PART_MAIN);
+    lv_obj_set_style_arc_color(unlock_ring,lv_color_hex(0x253c32),LV_PART_MAIN);
+    lv_obj_set_style_arc_width(unlock_ring,9,LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(unlock_ring,lv_color_hex(0x85e7aa),LV_PART_INDICATOR);
+    lv_obj_remove_style(unlock_ring,NULL,LV_PART_KNOB);
+    lv_obj_remove_flag(unlock_ring,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(field,LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(field,gesture_event,LV_EVENT_ALL,(void *)(intptr_t)G_FIELD);
     label_at(monitor,"PROTONLINK",44,35,0xd2d6cd);
