@@ -413,6 +413,8 @@ bool protonlink_snapshot(protonlink_status_t *out)
     xSemaphoreGive(mutex);
     return fresh;
 }
+/* A network startup failure must leave Field Lock alive, not reboot the display. */
+#define PL_NET_TRY(expr) do { esp_err_t e=(expr); if(e!=ESP_OK) { ESP_LOGE(TAG, "%s failed: %s; remaining offline", #expr, esp_err_to_name(e)); pl_set_unlocked(false); return; } } while(0)
 void protonlink_network_start(void)
 {
     pl_connection_t config;
@@ -424,21 +426,24 @@ void protonlink_network_start(void)
     mutex = xSemaphoreCreateMutex();
     if (!mutex) return;
     requests = xQueueCreate(1,sizeof(command_request_t));
-    ESP_ERROR_CHECK(esp_netif_init());
-    ESP_ERROR_CHECK(esp_event_loop_create_default());
-    esp_netif_create_default_wifi_sta();
+    if(!requests) { ESP_LOGE(TAG, "Command queue allocation failed; remaining offline"); return; }
+    PL_NET_TRY(esp_netif_init());
+    PL_NET_TRY(esp_event_loop_create_default());
+    if(!esp_netif_create_default_wifi_sta()) { ESP_LOGE(TAG, "STA allocation failed; remaining offline"); return; }
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK(esp_wifi_init(&init));
-    ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
-    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL));
-    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
+    PL_NET_TRY(esp_wifi_init(&init));
+    PL_NET_TRY(esp_wifi_set_storage(WIFI_STORAGE_RAM));
+    PL_NET_TRY(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL));
+    PL_NET_TRY(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
     wifi_config_t wifi = {0};
     memcpy(wifi.sta.ssid, config.ssid, strlen(config.ssid));
     memcpy(wifi.sta.password, config.password, strlen(config.password));
     strcpy(status_url, config.status_url);
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi));
-    ESP_ERROR_CHECK(esp_wifi_start());
+    PL_NET_TRY(esp_wifi_set_mode(WIFI_MODE_STA));
+    PL_NET_TRY(esp_wifi_set_config(WIFI_IF_STA, &wifi));
+    PL_NET_TRY(esp_wifi_start());
     if (xTaskCreate(poll_task, "gpstar_poll", 6144, NULL, 4, NULL) != pdPASS)
         ESP_LOGE(TAG, "Unable to start telemetry task");
 }
+
+#undef PL_NET_TRY
