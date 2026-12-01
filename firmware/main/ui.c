@@ -929,7 +929,7 @@ static void create_subsystems(lv_obj_t *root)
     lv_label_set_long_mode(menu_summary,LV_LABEL_LONG_MODE_DOTS);
     lv_obj_align(menu_summary,LV_ALIGN_LEFT_MID,14,0);
 
-    static const char *captions[]={"PACK","MUSIC","MIXER","EFFECTS","STATUS","SETUP"};
+    static const char *captions[]={"PACK INFO","MUSIC","MIXER","EFFECTS","STATUS","SETUP"};
     static const char *icons[]={LV_SYMBOL_POWER,LV_SYMBOL_AUDIO,LV_SYMBOL_VOLUME_MID,
                                 LV_SYMBOL_CHARGE,LV_SYMBOL_BARS,LV_SYMBOL_SETTINGS};
     lv_obj_t *destinations[]={pack_info,music_page,mixer,effects_page,diagnostics,settings};
@@ -1604,6 +1604,8 @@ static void v2_create(lv_obj_t *root)
     }
     lv_obj_add_flag(aux_buttons[PL_PLAY_STOP],LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(aux_buttons[PL_PAUSE_RESUME],LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_width(aux_buttons[PL_PREVIOUS],178);
+    lv_obj_set_width(aux_buttons[PL_NEXT],178);
     v2_play=menu_button(music_page,"PLAY",178,68,NULL); lv_obj_set_pos(v2_play,24,307);
     v2_stop=menu_button(music_page,"STOP",178,68,NULL); lv_obj_set_pos(v2_stop,208,307);
     lv_obj_add_event_cb(v2_play,v2_play_event,LV_EVENT_CLICKED,NULL);
