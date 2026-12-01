@@ -620,6 +620,14 @@ void protonlink_network_start(void)
     wifi_config_t wifi = {0};
     memcpy(wifi.sta.ssid, config.ssid, strlen(config.ssid));
     memcpy(wifi.sta.password, config.password, strlen(config.password));
+    /* Scan every 2.4 GHz channel; do not pin a BSSID or channel. */
+    wifi.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+    wifi.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+    wifi.sta.threshold.rssi = -127;
+    wifi.sta.threshold.authmode = config.password[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    wifi.sta.pmf_cfg.capable = true;
+    wifi.sta.pmf_cfg.required = false;
+    ESP_LOGI(TAG,"Configured SSID: [%s]; security: %s; all-channel scan",config.ssid,config.password[0]?"WPA2-Personal minimum":"open");
     strcpy(status_url, config.status_url);
     PL_NET_TRY(esp_wifi_set_mode(WIFI_MODE_STA));
     if(wifi_configured) PL_NET_TRY(esp_wifi_set_config(WIFI_IF_STA, &wifi));
