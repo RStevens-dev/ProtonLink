@@ -50,6 +50,13 @@ static bool pack_generation_known, modern_wand, wand_generation_known;
 static enum { PROBE_ROUTES, PROBE_DEVICE, PROBE_REQUEST_PACK, PROBE_READ_PACK, PROBE_REQUEST_WAND, PROBE_READ_WAND, PROBE_COMPLETE } probe_phase;
 static unsigned probe_attempts;
 static unsigned received_generation;
+static atomic_bool scan_pending, scan_running, wifi_ready;
+static pl_wifi_scan_t scan_result;
+static esp_netif_t *station_netif;
+static atomic_bool discovery_pending;
+static char discovered_url[256];
+static atomic_int discovery_state;
+
 
 static bool endpoint_url(const char *path, char url[ENDPOINT_SIZE])
 {
@@ -382,10 +389,100 @@ static void execute_request(command_request_t *req)
         if (!advanced) break;
     }
 }
+bool pl_wifi_scan_request(void)
+{
+    if(!atomic_load(&wifi_ready) || !mutex || pl_busy() || atomic_load(&scan_running)) return false;
+    pl_set_unlocked(false);
+    atomic_store(&scan_pending,true);
+    return true;
+}
+bool pl_wifi_scan_snapshot(pl_wifi_scan_t *out)
+{
+    if(!mutex || !out) return false;
+    xSemaphoreTake(mutex,portMAX_DELAY);
+    *out=scan_result;
+    xSemaphoreGive(mutex);
+    out->running=atomic_load(&scan_pending)||atomic_load(&scan_running);
+    return true;
+}
+static void perform_scan(void)
+{
+    atomic_store(&scan_running,true);
+    pl_wifi_scan_t result={0};
+    wifi_scan_config_t config={.show_hidden=false};
+    esp_err_t err=esp_wifi_scan_start(&config,true);
+    if(err==ESP_OK) {
+        wifi_ap_record_t *aps=calloc(16,sizeof(*aps));
+        uint16_t count=16;
+        if(aps && esp_wifi_scan_get_ap_records(&count,aps)==ESP_OK) {
+            for(unsigned i=0;i<count && result.count<PL_WIFI_SCAN_MAX;i++) {
+                if(!aps[i].ssid[0]) continue;
+                bool duplicate=false;
+                for(unsigned j=0;j<result.count;j++) if(!strcmp(result.entries[j].ssid,(char *)aps[i].ssid)) duplicate=true;
+                if(duplicate) continue;
+                pl_wifi_entry_t *entry=&result.entries[result.count++];
+                snprintf(entry->ssid,sizeof(entry->ssid),"%.*s",32,(char *)aps[i].ssid);
+                entry->rssi=aps[i].rssi;
+                entry->secured=aps[i].authmode!=WIFI_AUTH_OPEN;
+            }
+            result.ok=true;
+        }
+        esp_wifi_clear_ap_list();
+        free(aps);
+    }
+    xSemaphoreTake(mutex,portMAX_DELAY);
+    result.generation=scan_result.generation+1;
+    scan_result=result;
+    xSemaphoreGive(mutex);
+    atomic_store(&scan_running,false);
+}
+bool pl_discovery_request(void)
+{
+    if(!mutex || !connected || pl_busy()) return false;
+    pl_set_unlocked(false);
+    atomic_store(&discovery_state,1);
+    atomic_store(&discovery_pending,true);
+    return true;
+}
+int pl_discovery_snapshot(char *out,size_t cap)
+{
+    int state=atomic_load(&discovery_state);
+    if(state==2 && mutex && out && cap) {
+        xSemaphoreTake(mutex,portMAX_DELAY);
+        snprintf(out,cap,"%s",discovered_url);
+        xSemaphoreGive(mutex);
+    }
+    return state;
+}
+static void discover_equipment(void)
+{
+    unsigned generation=atomic_load(&connection_generation);
+    esp_netif_ip_info_t ip={0};
+    char candidate[256];
+    protonlink_status_t status={0};
+    bool ok=false;
+    /* First try the configured endpoint; then the DHCP gateway, often the
+       Attenuator itself in AP mode. No subnet sweep or control requests. */
+    snprintf(candidate,sizeof(candidate),"%s",status_url);
+    if(fetch_json(candidate,response,sizeof(response)) && protonlink_decode(response,&status)) ok=true;
+    if(!ok && station_netif && esp_netif_get_ip_info(station_netif,&ip)==ESP_OK && ip.gw.addr) {
+        snprintf(candidate,sizeof(candidate),"http://" IPSTR "/status",IP2STR(&ip.gw));
+        ok=fetch_json(candidate,response,sizeof(response)) && protonlink_decode(response,&status);
+    }
+    if(!connected || generation!=atomic_load(&connection_generation)) ok=false;
+    if(ok) {
+        xSemaphoreTake(mutex,portMAX_DELAY);
+        snprintf(discovered_url,sizeof(discovered_url),"%s",candidate);
+        xSemaphoreGive(mutex);
+    }
+    atomic_store(&discovery_state,ok?2:3);
+}
 static void poll_task(void *arg)
 {
     (void)arg;
     for (;;) {
+        if(atomic_exchange(&scan_pending,false)) perform_scan();
+        if(atomic_exchange(&discovery_pending,false)) discover_equipment();
         if (!connected) {
             command_request_t abandoned;
             if (requests && xQueueReceive(requests,&abandoned,0)==pdTRUE) {
@@ -432,17 +529,14 @@ void protonlink_network_start(void)
 {
     pl_connection_t config;
     pl_connection_load(&config);
-    if (!config.ssid[0]) {
-        ESP_LOGI(TAG, "Wi-Fi not configured; staying offline");
-        return;
-    }
+    if (!config.ssid[0]) ESP_LOGI(TAG, "Wi-Fi not configured; starting discovery-capable station");
     mutex = xSemaphoreCreateMutex();
     if (!mutex) return;
     requests = xQueueCreate(1,sizeof(command_request_t));
     if(!requests) { ESP_LOGE(TAG, "Command queue allocation failed; remaining offline"); return; }
     PL_NET_TRY(esp_netif_init());
     PL_NET_TRY(esp_event_loop_create_default());
-    if(!esp_netif_create_default_wifi_sta()) { ESP_LOGE(TAG, "STA allocation failed; remaining offline"); return; }
+    if(!(station_netif=esp_netif_create_default_wifi_sta())) { ESP_LOGE(TAG, "STA allocation failed; remaining offline"); return; }
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     PL_NET_TRY(esp_wifi_init(&init));
     PL_NET_TRY(esp_wifi_set_storage(WIFI_STORAGE_RAM));
@@ -455,6 +549,7 @@ void protonlink_network_start(void)
     PL_NET_TRY(esp_wifi_set_mode(WIFI_MODE_STA));
     PL_NET_TRY(esp_wifi_set_config(WIFI_IF_STA, &wifi));
     PL_NET_TRY(esp_wifi_start());
+    atomic_store(&wifi_ready,true);
     if (xTaskCreate(poll_task, "gpstar_poll", 6144, NULL, 4, NULL) != pdPASS)
         ESP_LOGE(TAG, "Unable to start telemetry task");
 }
