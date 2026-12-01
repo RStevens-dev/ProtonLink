@@ -6,6 +6,7 @@
 #include "bsp/display.h"
 #include "telemetry.h"
 #include "ui.h"
+#include "power.h"
 void pl_usb_config_start(void);
 static void report_memory(const char *stage)
 {
@@ -34,5 +35,6 @@ void app_main(void)
     protonlink_network_start();
     report_memory("After network start");
     pl_usb_config_start();
+    pl_power_start();
     report_memory("After USB config start");
 }
