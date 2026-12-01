@@ -36,7 +36,7 @@ static void state_changed(lv_obj_t *obj,lv_state_t state,bool enable)
 #define lv_obj_set_state(obj,state,enable) state_changed((obj),(state),(enable))
 
 static lv_obj_t *status_label, *telemetry_label, *lock_label;
-static lv_obj_t *watch_status;
+static lv_obj_t *watch_status, *watch_wifi_bars[4], *watch_battery_fill, *watch_battery_outline;
 static void update_watch_status(void);
 static lv_obj_t *quick, *field, *monitor, *menu, *library, *clock_label, *field_face, *monitor_face, *diagnostics_art, *music_art, *display_page;
 static pl_face_t selected_face=PL_FACE_PKE;
@@ -60,6 +60,8 @@ static void refresh_connection_tools(void);
 static void connection_setup(lv_event_t *event);
 static lv_obj_t *music_summary, *music_state, *menu_summary, *menu_indicator;
 static lv_obj_t *pack_values[4], *diagnostic_values[9], *sensor_values[12], *readiness_values[5];
+static unsigned sensor_page_index;
+static lv_obj_t *sensor_page_label;
 
 enum {
     MENU_BG=0x030503, MENU_BAR=0x171915, MENU_CARD=0x141913, MENU_EDGE=0x67685e,
@@ -708,7 +710,7 @@ static void menu_title(lv_obj_t *page,const char *title,int height)
     lv_obj_set_style_text_font(heading,&pl_mono_16,0);
     lv_obj_set_style_text_letter_space(heading,0,0);
     if(height==60) { lv_obj_set_width(heading,184); lv_label_set_long_mode(heading,LV_LABEL_LONG_DOT); lv_obj_set_style_text_align(heading,LV_TEXT_ALIGN_CENTER,0); lv_obj_set_style_text_font(heading,&pl_mono_12,0); }
-    lv_obj_align(heading,LV_ALIGN_TOP_MID,0,height==60?14:(height-16)/2);
+    lv_obj_align(heading,LV_ALIGN_TOP_MID,0,height==60?22:(height-16)/2);
 }
 
 static lv_obj_t *navigation(lv_obj_t *page, const char *text, int x, int y, int width, lv_obj_t *dest)
@@ -785,12 +787,19 @@ static void update_subsystems(const protonlink_status_t *s, bool armed, bool bus
     bool reported[]={s->battery_voltage_known,s->pack_temp_c_known,s->pack_temp_f_known,s->wand_amps_known,
         s->stream_change_known,s->crossed_streams_known,s->lockout_known,true,
         s->pack_generation_known,s->pack_generation_known,s->wand_generation_known,s->wand_generation_known};
+    unsigned count=0;
+    for(int i=0;i<12;i++) if(ui_online && reported[i]) count++;
+    unsigned pages=count?(count+3)/4:1;
+    if(sensor_page_index>=pages) sensor_page_index=pages-1;
+    lv_label_set_text_fmt(sensor_page_label,"EQUIPMENT %u / %u",sensor_page_index+1,pages);
     unsigned slot=0;
     for(int i=0;i<12;i++) {
         lv_obj_t *card=lv_obj_get_parent(sensor_values[i]);
         if(!ui_online || !reported[i]) { lv_obj_add_flag(card,LV_OBJ_FLAG_HIDDEN); continue; }
+        unsigned at=slot++;
+        if(at/4!=sensor_page_index) { lv_obj_add_flag(card,LV_OBJ_FLAG_HIDDEN); continue; }
         lv_obj_remove_flag(card,LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_pos(card,24+(slot%2)*184,78+(slot/2)*62); slot++;
+        lv_obj_set_pos(card,32+(at%2)*180,112+((at%4)/2)*88);
         lv_label_set_text(sensor_values[i],sensor_data[i]);
         bool warning=(i==5 && s->crossed_streams)||(i==6 && s->lockout);
         lv_obj_set_style_text_color(sensor_values[i],lv_color_hex(!ui_online?MENU_MUTED:warning?MENU_ALERT:MENU_ACTIVE),0);
@@ -1021,6 +1030,11 @@ static void option_button(lv_obj_t *parent, pl_option_t option, int x, int y, in
     if(option<PL_OPT_PROTON) lv_obj_add_event_cb(button,option_event,LV_EVENT_CLICKED,(void *)(intptr_t)option);
 }
 
+static void sensor_page_event(lv_event_t *e)
+{
+    if((intptr_t)lv_event_get_user_data(e)<0) { if(sensor_page_index) sensor_page_index--; }
+    else if(sensor_page_index<2) sensor_page_index++;
+}
 static void create_subsystems(lv_obj_t *root)
 {
     pack_info=subsystem_page(root,"PACK INFO",menu);
@@ -1094,7 +1108,15 @@ static void create_subsystems(lv_obj_t *root)
                                      "PACK HARDWARE","PACK WIFI",
                                      "WAND HARDWARE","WAND WIFI"};
     for(int i=0;i<12;i++)
-        sensor_values[i]=menu_value(sensors,sensor_keys[i],24+(i%2)*184,78+(i/2)*62,178,55);
+        sensor_values[i]=menu_value(sensors,sensor_keys[i],32+(i%2)*180,112+((i%4)/2)*88,166,78);
+    sensor_page_label=label_at(sensors,"EQUIPMENT",32,78,MENU_ACTIVE);
+    lv_obj_t *prev=menu_button(sensors,"PREVIOUS",166,60,NULL);
+    lv_obj_t *next=menu_button(sensors,"NEXT",166,60,NULL);
+    lv_obj_set_pos(prev,32,292); lv_obj_set_pos(next,212,292);
+    lv_obj_add_event_cb(prev,sensor_page_event,LV_EVENT_CLICKED,(void *)(intptr_t)-1);
+    lv_obj_add_event_cb(next,sensor_page_event,LV_EVENT_CLICKED,(void *)(intptr_t)1);
+    lv_obj_set_height(navigation(sensors,"PACK INFO / CHECKS",32,364,346,pack_info),54);
+    lv_obj_set_height(navigation(sensors,"DIAGNOSTICS",32,424,346,diagnostics),54);
 
     diagnostics_art=pl_face_create(diagnostics,72,120);
     static const char *diag_keys[]={"PACK","WAND","RIBBON","LID","WAND POWER","BARREL","CYCLOTRON","VENT STATE","FIRING"};
@@ -1733,7 +1755,7 @@ static void create_catalog_pages(lv_obj_t *root)
 
 
 /* V2 uses the same command queue; visual selection follows telemetry only. */
-static const char *v2_names[]={"PACK","AUDIO","MUSIC","STREAM","SYS"};
+static const char *v2_names[]={"PACK","AUDIO","MUSIC","STREAM","MORE"};
 static const char *v2_stream_names[]={"Proton Stream","Stasis Stream","Slime Tether","Meson Collider","Spectral Stream","Halloween","Christmas","Custom Spectral"};
 static const uint32_t v2_colors[]={0xf18b53,0x65cfff,0x80dd70,0xe9c558,0xb49af3,0xf8a14a,0xff6256,0xef9bd8};
 static lv_obj_t *v2_landing(void)
@@ -1975,21 +1997,31 @@ static void update_watch_status(void)
     if(!watch_status) return;
     bool visible=active_page==field || active_page==v2_pack || active_page==mixer ||
         active_page==music_page || active_page==stream_page || active_page==menu;
-    if(!visible) { lv_obj_add_flag(watch_status,LV_OBJ_FLAG_HIDDEN); return; }
+    if(!visible) { lv_obj_add_flag(watch_status,LV_OBJ_FLAG_HIDDEN); for(int i=0;i<4;i++) lv_obj_add_flag(watch_wifi_bars[i],LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(watch_battery_outline,LV_OBJ_FLAG_HIDDEN); return; }
     lv_obj_remove_flag(watch_status,LV_OBJ_FLAG_HIDDEN);
     char power[32]="BAT --",wifi[32]="WI-FI --",line[72];
+    int percent=-1, signal=-100;
 #ifndef PROTONLINK_DESKTOP
     pl_power_t p=pl_power_snapshot();
-    if(p.valid && p.present && p.percent<=100) snprintf(power,sizeof(power),"%s %d%%",p.charging?"CHG":"BAT",p.percent);
+    if(p.valid && p.present && p.percent<=100) { percent=p.percent; snprintf(power,sizeof(power),"%s %d%%",p.charging?"CHG":"BAT",p.percent); }
     else if(p.valid && !p.present && p.usb) snprintf(power,sizeof(power),"USB");
     int dbm;
-    if(pl_wifi_signal(&dbm)) snprintf(wifi,sizeof(wifi),"WI-FI %d dBm",dbm);
+    if(pl_wifi_signal(&dbm)) { signal=dbm; snprintf(wifi,sizeof(wifi),"%d dBm",dbm); }
 #else
-    snprintf(power,sizeof(power),"SIM BAT 78%%");
-    snprintf(wifi,sizeof(wifi),"SIM WI-FI");
+    percent=78; signal=ui_online?-58:-100;
+    snprintf(power,sizeof(power),"SIM 78%%");
+    snprintf(wifi,sizeof(wifi),ui_online?"SIM LINK":"SIM OFF");
 #endif
-    snprintf(line,sizeof(line),"%s   |   %s",wifi,power);
-    lv_label_set_text(watch_status,line);
+    snprintf(line,sizeof(line),"%s  %s",wifi,power);
+    if(strcmp(lv_label_get_text(watch_status),line)) lv_label_set_text(watch_status,line);
+    for(int i=0;i<4;i++) {
+        static const int thresholds[]={-90,-80,-70,-60};
+        lv_obj_set_style_bg_color(watch_wifi_bars[i],lv_color_hex(signal>=thresholds[i]?0x91ef91:0x28332a),0);
+        if(visible) lv_obj_remove_flag(watch_wifi_bars[i],LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_set_width(watch_battery_fill,percent<0?0:(percent*22)/100);
+    lv_obj_set_style_bg_color(watch_battery_fill,lv_color_hex(percent>=0 && percent<20?0xe6a44d:0x91ef91),0);
+    lv_obj_remove_flag(watch_battery_outline,LV_OBJ_FLAG_HIDDEN);
 }
 void protonlink_ui_create(void)
 {
@@ -2233,6 +2265,10 @@ void protonlink_ui_create(void)
     lv_obj_set_style_text_font(watch_status,&pl_mono_12,0);
     lv_obj_align(watch_status,LV_ALIGN_TOP_MID,0,39);
     lv_obj_remove_flag(watch_status,LV_OBJ_FLAG_CLICKABLE);
+    for(int i=0;i<4;i++) watch_wifi_bars[i]=menu_panel(root,74+i*5,4+(3-i)*3,4,5+i*3,0x28332a,1,false);
+    watch_battery_outline=menu_panel(root,308,4,28,13,0x09100a,2,true);
+    watch_battery_fill=menu_panel(watch_battery_outline,2,2,0,7,0x91ef91,0,false);
+    lv_obj_align(watch_status,LV_ALIGN_TOP_MID,0,3);
     lv_obj_t *swipe_pages[]={v2_pack,mixer,music_page,stream_page,menu};
     for(int i=0;i<5;i++) {
         lv_obj_remove_flag(swipe_pages[i],LV_OBJ_FLAG_GESTURE_BUBBLE);
