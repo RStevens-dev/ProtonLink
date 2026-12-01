@@ -4,7 +4,7 @@ config PROTONLINK_WIFI_SSID
     default "ProtonPack_Ryan"
 config PROTONLINK_WIFI_PASSWORD
     string "Attenuator Wi-Fi password"
-    default ""
+    default "555-2368"
 config PROTONLINK_STATUS_URL
     string "Attenuator status URL"
     default "http://protonpack_ryan.local/status"
