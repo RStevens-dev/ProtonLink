@@ -5,6 +5,7 @@ on:
   pull_request:
     paths:
       - 'firmware/**'
+      - 'tools/visual-editor/**'
       - 'tests/fixtures/gpstar-v6.2.2-status.json'
       - '.github/workflows/native-desktop.yml'
   workflow_dispatch:
@@ -14,7 +15,22 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  artwork:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0 Pillow==11.2.1
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/visual-editor/export_pack.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pack-artwork
+          path: firmware/main/generated/
   mac:
+    needs: artwork
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -27,6 +43,10 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pack-artwork
+          path: firmware/main/generated
       - run: brew install cmake
       - run: cmake -S firmware/desktop -B build-desktop -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-desktop --parallel 4
