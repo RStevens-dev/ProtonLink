@@ -61,6 +61,9 @@ static atomic_int wifi_phase, wifi_reason;
 static atomic_uint wifi_phase_ms, retry_ms;
 static atomic_uint reconnect_attempts, disconnect_count, http_failures;
 static atomic_bool telemetry_suspect;
+/* Zero means no active interruption; timestamp is encoded as ms + 1. */
+static atomic_uint outage_start;
+#define PL_RECONNECT_GRACE_MS 3000u
 static atomic_int signal_dbm;
 static atomic_bool signal_known;
 #define PL_STATUS_MAX_AGE_US 6000000LL
@@ -70,6 +73,26 @@ static unsigned retry_delay_ms(void) {
 }
 static bool wifi_configured;
 static unsigned now_ms(void) { return (unsigned)(esp_timer_get_time()/1000); }
+static void begin_outage(void)
+{
+    atomic_store(&telemetry_suspect,true);
+    unsigned expected=0;
+    if(atomic_compare_exchange_strong(&outage_start,&expected,now_ms()+1))
+        atomic_fetch_add(&lock_epoch,1); /* invalidate all old requests immediately */
+}
+static void expire_outage(void)
+{
+    unsigned start=atomic_load(&outage_start);
+    if(start && now_ms()-(start-1)>=PL_RECONNECT_GRACE_MS && atomic_load(&unlocked)) {
+        pl_set_unlocked(false);
+        ESP_LOGW(TAG,"Reconnect grace expired; controls disarmed");
+    }
+}
+bool pl_reconnecting(void)
+{
+    unsigned start=atomic_load(&outage_start);
+    return start && now_ms()-(start-1)<PL_RECONNECT_GRACE_MS;
+}
 static void wifi_transition(int phase) { atomic_store(&wifi_phase_ms,now_ms()); atomic_store(&wifi_phase,phase); }
 const char *pl_wifi_status_text(void)
 {
@@ -258,7 +281,7 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         const wifi_event_sta_disconnected_t *event=data;
         connected=false;
         atomic_fetch_add(&connection_generation,1);
-        pl_set_unlocked(false);
+        begin_outage();
         atomic_store(&wifi_reason,event?event->reason:0);
         atomic_store(&signal_known,false);
         atomic_store(&telemetry_suspect,true);
@@ -282,7 +305,7 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     } else if(base==IP_EVENT && id==IP_EVENT_STA_LOST_IP) {
         connected=false;
         atomic_fetch_add(&connection_generation,1);
-        pl_set_unlocked(false);
+        begin_outage();
         wifi_transition(WIFI_WAIT_IP);
         atomic_store(&telemetry_suspect,true);
         atomic_store(&signal_known,false);
@@ -303,7 +326,7 @@ static bool fetch_status(protonlink_status_t *out)
     }
     return true;
 }
-bool pl_is_unlocked(void) { return atomic_load(&unlocked); }
+bool pl_is_unlocked(void) { expire_outage(); return atomic_load(&unlocked) && connected && !atomic_load(&telemetry_suspect); }
 void pl_set_unlocked(bool value)
 {
 #ifdef CONFIG_PROTONLINK_ENABLE_CONTROL
@@ -380,9 +403,11 @@ static void publish(const protonlink_status_t *sample, unsigned generation)
 {
     xSemaphoreTake(mutex,portMAX_DELAY);
     if(connected && generation==atomic_load(&connection_generation)) {
+        expire_outage();
         latest=*sample;
         received_us=esp_timer_get_time();
         received_generation=generation;
+        atomic_store(&outage_start,0);
         atomic_store(&telemetry_suspect,false);
     }
     xSemaphoreGive(mutex);
@@ -550,6 +575,7 @@ static void poll_task(void *arg)
     (void)arg;
     unsigned last_signal=0, last_poll=0;
     for (;;) {
+        expire_outage();
         int phase=atomic_load(&wifi_phase);
         unsigned age=now_ms()-atomic_load(&wifi_phase_ms);
         bool scanning=atomic_load(&scan_pending);
@@ -615,14 +641,14 @@ static void poll_task(void *arg)
                 else if(probe_phase!=PROBE_COMPLETE || capabilities_generation!=generation) probe_capabilities();
             } else {
                 xSemaphoreTake(mutex, portMAX_DELAY);
-                atomic_store(&telemetry_suspect,true);
+                begin_outage();
                 bool expired=received_us<=0 || esp_timer_get_time()-received_us>=PL_STATUS_MAX_AGE_US;
                 if(expired && (song_state==PL_SYNC_PENDING || song_state==PL_SYNC_READY)) song_state=PL_SYNC_UNAVAILABLE;
                 xSemaphoreGive(mutex);
                 unsigned failed=atomic_fetch_add(&http_failures,1)+1;
                 if(failed==1 || failed%10==0) ESP_LOGW(TAG,"Equipment HTTP/status failure %u; Wi-Fi %s; RSSI %d dBm",failed,connected?"connected":"offline",atomic_load(&signal_dbm));
                 /* No reconnect or radio reset for an application-layer error. */
-                if(expired || !connected) pl_set_unlocked(false);
+                expire_outage();
             }
         }
         vTaskDelay(pdMS_TO_TICKS(100));
