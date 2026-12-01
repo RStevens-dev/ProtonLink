@@ -66,6 +66,10 @@ static atomic_uint outage_start;
 #define PL_RECONNECT_GRACE_MS 3000u
 static atomic_int signal_dbm;
 static atomic_bool signal_known;
+bool pl_wifi_signal(int *dbm) {
+    if(!dbm || !atomic_load(&connected) || !atomic_load(&signal_known)) return false;
+    *dbm=atomic_load(&signal_dbm); return true;
+}
 #define PL_STATUS_MAX_AGE_US 6000000LL
 static unsigned retry_delay_ms(void) {
     unsigned n=atomic_fetch_add(&reconnect_attempts,1);
@@ -618,7 +622,7 @@ static void poll_task(void *arg)
         } else {
             command_request_t request;
             if (requests && xQueueReceive(requests,&request,0)==pdTRUE) { execute_request(&request); atomic_store(&busy,false); }
-            if(!atomic_load(&signal_known) || now_ms()-last_signal>=10000) {
+            if(!atomic_load(&signal_known) || now_ms()-last_signal>=3000) {
                 wifi_ap_record_t ap;
                 if(esp_wifi_sta_get_ap_info(&ap)==ESP_OK) {
                     atomic_store(&signal_dbm,ap.rssi); atomic_store(&signal_known,true);
