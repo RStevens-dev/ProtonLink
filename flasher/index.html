@@ -6,12 +6,13 @@
 <section><h2>02 / Preserve original firmware</h2><p>Read all detected flash, save it locally and retain it privately. It may contain credentials. This is a raw backup, not a guarantee of recoverability on encrypted or secured devices.</p><button id="backup" disabled>Read &amp; save full backup</button><div id="backupInfo"></div><label><input type="checkbox" id="saved" disabled> I have confirmed the downloaded backup exists and has the displayed size.</label><details><summary>Advanced: skip backup</summary><p class="warn">Skipping backup may permanently lose factory apps, settings and device-specific data. A factory download may not restore your original configuration.</p><label><input type="checkbox" id="skipBackup" disabled> Skip backup for this connection — I accept the risk of losing the existing firmware and data.</label></details></section>
 <section><h2>03 / Load ProtonLink build</h2><p><a href="https://github.com/RStevens-dev/ProtonLink/actions/runs/46686370883/artifacts/15510876140" target="_blank" rel="noopener">Download V2 Alpha 1 build ZIP</a>. Select the original ZIP archive; its embedded flasher_args.json supplies every address. No manual addresses needed.</p><input type="file" id="zip" accept=".zip"><div id="manifest"></div><label><input type="checkbox" id="replace"> I understand this replaces the factory watch application, and have selected the intended ProtonLink build.</label><button id="install" disabled>Install ProtonLink</button></section>
 <section><h2>04 / Restore original firmware</h2><p class="warn">Recovery overwrites the full flash. Only restore a verified backup from this exact watch. Do not use a backup from another device.</p><input type="file" id="restoreFile" accept=".bin"><label><input type="checkbox" id="restoreConfirm"> This is the original full backup from this exact device; I authorize overwriting all flash.</label><button id="restore" class="danger" disabled>Restore backup</button></section>
-<section><h2>Operation log</h2><pre id="log" aria-live="off"></pre><button id="saveLog" class="secondary">Save diagnostic log</button><button class="secondary" id="reset" disabled>Reboot watch &amp; disconnect</button></section><small>Local processing. Requires internet to load pinned open-source flasher and ZIP libraries. No firmware or backup is uploaded by this page. Experimental; not hardware-validated.</small></main>
+<section><h2>05 / Configure running watch</h2><p>Install a compatible ProtonLink build and reboot first. Disconnect the flashing session before opening the runtime USB connection. Configuration is local and does not read back saved passwords.</p><button id="cfgConnect">Connect running watch</button><button id="cfgClose" class="secondary" disabled>Close configuration</button><div id="cfgStatus" role="status">Not connected</div><fieldset id="cfgFields" disabled><label>Wi-Fi network<input id="cfgSsid" maxlength="32" autocomplete="off" style="display:block;width:100%;padding:10px"></label><label>Equipment status URL<input id="cfgUrl" maxlength="255" autocomplete="off" style="display:block;width:100%;padding:10px"></label><label>Password action <select id="cfgMode"><option value="keep">Keep saved password (same network only)</option><option value="replace">Set new password</option><option value="clear">Open network / clear password</option></select></label><label id="cfgPasswordRow" hidden>New Wi-Fi password<input id="cfgPassword" type="password" maxlength="63" autocomplete="new-password" style="display:block;width:100%;padding:10px"></label><button id="cfgRead" class="secondary">Read settings</button><button id="cfgSave">Save settings</button><button id="cfgRestart" class="secondary">Restart watch</button></fieldset></section><section><h2>Operation log</h2><pre id="log" aria-live="off"></pre><button id="saveLog" class="secondary">Save diagnostic log</button><button class="secondary" id="reset" disabled>Reboot watch &amp; disconnect</button></section><small>Local processing. Requires internet to load pinned open-source flasher and ZIP libraries. No firmware or backup is uploaded by this page. Experimental; not hardware-validated.</small></main>
 <script type="module">
 import {ESPLoader,Transport} from 'https://unpkg.com/esptool-js@0.7.1/bundle.js';
 import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 const $=id=>document.getElementById(id);
 let loader,transport,capacity=0,busy=false,backupOK=false,images=[],settings={},valid=false;
+let cfgPort=null,cfgReader=null,cfgWriter=null,cfgBusy=false,cfgPending=null,cfgReadLoop=null;
 let started=0,phaseStarted=0,lastActivity=0,transferStarted=0,received=0,total=0,active=false,transferLabel='',finishedElapsed=0;
 const clock=()=>performance.now();
 const stamp=()=>new Date().toLocaleTimeString();
@@ -25,7 +26,7 @@ function metrics(){const now=clock(),seconds=active?(now-started)/1000:finishedE
 setInterval(metrics,500);
 $('saveLog').onclick=()=>{const u=URL.createObjectURL(new Blob([$('log').textContent],{type:'text/plain'}));const a=document.createElement('a');a.href=u;a.download='protonlink-flasher-log.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);};
 function refresh(){const ready=!!loader&&capacity>0&&!busy;
- $('connect').disabled=busy||!!transport||!$('board').checked||!navigator.serial;
+ $('connect').disabled=busy||!!cfgPort||cfgBusy||!!transport||!$('board').checked||!navigator.serial;
  $('disconnect').disabled=busy||!transport;
  $('backup').disabled=!ready;
  $('saved').disabled=!backupOK||busy;
@@ -33,6 +34,9 @@ function refresh(){const ready=!!loader&&capacity>0&&!busy;
  $('install').disabled=!(ready&&((backupOK&&$('saved').checked)||$('skipBackup').checked)&&valid&&$('replace').checked&&images.every(x=>x.address+x.data.length<=capacity));
  $('restore').disabled=!(ready&&$('restoreConfirm').checked&&$('restoreFile').files[0]?.size===capacity);
  $('reset').disabled=!ready;
+ $('cfgConnect').disabled=busy||cfgBusy||!!transport||!!cfgPort||!navigator.serial;
+ $('cfgClose').disabled=cfgBusy||!cfgPort;
+ $('cfgFields').disabled=cfgBusy||!cfgPort;
  for(const id of ['zip','restoreFile','board','replace','restoreConfirm']) $(id).disabled=busy||(id==='board'&&!!transport);
 }
 async function operation(fn){if(busy)return;busy=true;active=true;started=phaseStarted=lastActivity=clock();transferStarted=0;received=total=0;transferLabel='';progress(NaN);$('timeline').replaceChildren();metrics();refresh();try{await fn()}catch(e){log('ERROR: '+e.message);status('ERROR — inspect log',e.message);progress(NaN);}finally{finishedElapsed=(clock()-started)/1000;active=false;busy=false;metrics();refresh()}}
@@ -79,6 +83,31 @@ $('install').onclick=()=>operation(async()=>{if(!(backupOK&&$('saved').checked)&
 $('restore').onclick=()=>operation(async()=>{status('LOADING RECOVERY IMAGE','Reading local full-flash backup.');const file=$('restoreFile').files[0];if(!$('restoreConfirm').checked||file?.size!==capacity)throw Error('Full-size backup required');await write([{address:0,data:new Uint8Array(await file.arrayBuffer())}],{flashMode:'keep',flashFreq:'keep',flashSize:'keep'});$('restoreConfirm').checked=false});
 $('reset').onclick=()=>operation(async()=>{status('REBOOTING WATCH','Requesting hardware reset and closing serial port.');await loader.after('hard_reset');await close();status('REBOOT REQUESTED / DISCONNECTED')});
 for(const id of ['board','saved','skipBackup','replace','restoreFile','restoreConfirm'])$(id).addEventListener('change',refresh);
+
+const cfgStatus=s=>$('cfgStatus').textContent=s;
+async function cfgReadLines(){
+ const decoder=new TextDecoder();let pending='';
+ try{while(cfgReader){const {value,done}=await cfgReader.read();if(done)break;pending+=decoder.decode(value,{stream:true});let pos;while((pos=pending.indexOf('\n'))>=0){const line=pending.slice(0,pos).trim();pending=pending.slice(pos+1);if(!line.startsWith('PLCFG '))continue;try{const result=JSON.parse(line.slice(6));if(cfgPending&&result.id===cfgPending.id){const job=cfgPending;cfgPending=null;clearTimeout(job.timer);job.resolve(result)}}catch{}}if(pending.length>8192)pending='';}}
+ catch{}finally{if(cfgPending){clearTimeout(cfgPending.timer);cfgPending.reject(Error('USB connection closed'));cfgPending=null;}cfgStatus('USB reader stopped; close and reconnect.');}
+}
+async function cfgRequest(op,fields={}){
+ if(!cfgWriter||cfgPending)throw Error('USB configuration not ready');
+ const id=crypto.randomUUID();const frame=new TextEncoder().encode('PLCFG '+JSON.stringify({id,op,...fields})+'\n');
+ if(frame.length>1024)throw Error('Configuration exceeds device frame limit');
+ const response=new Promise((resolve,reject)=>{const timer=setTimeout(()=>{cfgPending=null;reject(Error('No response. Verify compatible firmware is running, not in bootloader mode.'));},5000);cfgPending={id,resolve,reject,timer};});
+ try{await cfgWriter.write(frame);}catch(e){if(cfgPending){clearTimeout(cfgPending.timer);cfgPending.reject(e);cfgPending=null;}}
+ return response;
+}
+async function cfgRun(fn){if(cfgBusy||busy)return;cfgBusy=true;refresh();try{await fn()}catch(e){cfgStatus('Error: '+e.message)}finally{cfgBusy=false;refresh()}}
+async function cfgGet(){cfgStatus('Reading saved settings...');const r=await cfgRequest('get');if(r.state!=='ok')throw Error(r.state);$('cfgSsid').value=r.ssid;$('cfgUrl').value=r.url;$('cfgMode').value='keep';$('cfgPassword').value='';$('cfgPasswordRow').hidden=true;cfgStatus(r.password_saved?'Settings loaded · password saved on device':'Settings loaded · no saved password');}
+async function cfgDisconnect(){const port=cfgPort;const reader=cfgReader;const writer=cfgWriter;cfgReader=null;cfgWriter=null;try{if(reader){await reader.cancel();await cfgReadLoop;reader.releaseLock();}}finally{try{if(writer)writer.releaseLock();}finally{if(port)await port.close();cfgPort=null;cfgReadLoop=null;}}$('cfgPassword').value='';cfgStatus('Disconnected');}
+$('cfgConnect').onclick=()=>cfgRun(async()=>{if(transport)throw Error('Disconnect flasher first');try{cfgPort=await navigator.serial.requestPort();await cfgPort.open({baudRate:115200});cfgReader=cfgPort.readable.getReader();cfgWriter=cfgPort.writable.getWriter();cfgReadLoop=cfgReadLines();await cfgGet();}catch(e){try{await cfgDisconnect()}catch{}throw e}});
+$('cfgClose').onclick=()=>cfgRun(cfgDisconnect);
+$('cfgRead').onclick=()=>cfgRun(cfgGet);
+$('cfgMode').onchange=()=>{$('cfgPasswordRow').hidden=$('cfgMode').value!=='replace';if($('cfgMode').value!=='replace')$('cfgPassword').value='';};
+$('cfgSave').onclick=()=>cfgRun(async()=>{const mode=$('cfgMode').value,ssid=$('cfgSsid').value,url=$('cfgUrl').value,password=$('cfgPassword').value;if(!ssid||!url||mode==='replace'&&(password.length<8||password.length>63))throw Error('Check Wi-Fi settings and password length');cfgStatus('Saving settings to watch...');try{const r=await cfgRequest('set',{ssid,url,password_mode:mode,...(mode==='replace'?{password}:{})});if(r.state!=='saved_restart_required')throw Error(r.state);cfgStatus('Saved. Restart watch to apply the connection.');}finally{$('cfgPassword').value='';}});
+$('cfgRestart').onclick=()=>cfgRun(async()=>{const r=await cfgRequest('restart');if(r.state!=='restarting')throw Error(r.state);try{await cfgDisconnect()}catch{}cfgStatus('Restart requested. Reconnect after the watch boots.');});
+
 if(!navigator.serial){status('WEB SERIAL UNAVAILABLE');log('Open this page in desktop Chrome or Edge in a secure top-level context.');}
 refresh();
 </script></body></html>
