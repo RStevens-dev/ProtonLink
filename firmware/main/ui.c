@@ -57,7 +57,7 @@ static lv_style_t disabled_style;
 static lv_color_filter_dsc_t disabled_filter;
 static bool reduced_motion, command_home, audio_reduced, favorites_only;
 static lv_obj_t *v2_pack, *v2_default, *v2_play, *v2_stop, *v2_status, *v2_pack_buttons[3], *v2_pack_bars[3], *v2_home_buttons[5];
-static lv_obj_t *v2_stream_bars[8], *v2_stream_art[8];
+static lv_obj_t *v2_stream_bars[8], *v2_stream_art[8], *v2_headers[5];
 static unsigned v2_home=2;
 static int v2_hold=-1;
 static uint32_t v2_hold_start;
@@ -229,8 +229,7 @@ static void gesture_tick(lv_timer_t *timer)
     (void)timer;
     v2_tick();
     if(!field_locked && active_page!=quick && active_page!=monitor && active_page!=v2_pack && active_page!=mixer && active_page!=music_page && active_page!=stream_page && active_page!=menu && lv_tick_elaps(page_entered)>=30000) {
-        if(command_home) engage_lock();
-        else show_page(v2_landing());
+        show_page(v2_landing());
     }
     if(unlock_armed && lv_tick_elaps(armed_at)>=5000) engage_lock();
     if(!gesture_active) {
@@ -791,7 +790,7 @@ static void load_preferences(void)
 static void subsystem_swipe(lv_event_t *e)
 {
     (void)e;
-    if(field_locked || !horizontal_gestures || gesture_active) return;
+    if(field_locked || !horizontal_gestures || gesture_active || v2_hold>=0) return;
     lv_obj_t *pages[]={v2_pack,mixer,music_page,stream_page,menu};
     lv_indev_t *indev=lv_indev_active();
     if(!indev) return;
@@ -913,7 +912,7 @@ static void create_subsystems(lv_obj_t *root)
     era_page=subsystem_page(root,"MOVIE ERA",effects_page);
     stream_page=subsystem_page(root,"STREAM MODE",effects_page);
 
-    menu_title(menu,"COMMAND",60);
+    menu_title(menu,"SYSTEM",60);
     lv_obj_t *lock=menu_button(menu,"LOCK",68,45,NULL);
     lv_obj_set_pos(lock,326,8);
     header_button(lock);
@@ -1470,16 +1469,18 @@ static void v2_hold_event(lv_event_t *e)
     if(code==LV_EVENT_PRESSED) {
         if(field_locked || !pl_is_unlocked() || pl_busy() || lv_obj_has_state(v2_target(i),LV_STATE_DISABLED)) return;
         v2_hold=i; v2_hold_start=lv_tick_get(); page_entered=v2_hold_start; point_now(&v2_origin);
+    } else if(v2_hold==i && code==LV_EVENT_PRESSING) {
+        lv_point_t p; point_now(&p); int dx=p.x-v2_origin.x,dy=p.y-v2_origin.y;
+        if(dx*dx+dy*dy>18*18) v2_cancel();
     } else if(v2_hold==i && (code==LV_EVENT_RELEASED || code==LV_EVENT_PRESS_LOST)) v2_cancel();
 }
 static void v2_tick(void)
 {
     if(v2_hold<0) return;
-    int i=v2_hold; lv_point_t p; point_now(&p);
-    int dx=p.x-v2_origin.x,dy=p.y-v2_origin.y;
+    int i=v2_hold;
     protonlink_status_t s={0};
     if(field_locked || !pl_is_unlocked() || pl_busy() || !protonlink_snapshot(&s) ||
-       dx*dx+dy*dy>18*18 || lv_obj_has_state(v2_target(i),LV_STATE_DISABLED) ||
+       lv_obj_has_state(v2_target(i),LV_STATE_DISABLED) ||
        (i<8?active_page!=stream_page:active_page!=v2_pack)) { v2_cancel(); return; }
     unsigned elapsed=lv_tick_elaps(v2_hold_start);
     lv_bar_set_value(i<8?v2_stream_bars[i]:v2_pack_bars[i-8],elapsed>=1000?100:(int)(elapsed/10),LV_ANIM_OFF);
@@ -1511,6 +1512,11 @@ static void v2_home_event(lv_event_t *e)
 static void v2_footer(lv_obj_t *page,int selected)
 {
     lv_obj_t *pages[]={v2_pack,mixer,music_page,stream_page,menu};
+    v2_headers[selected]=label_at(page,"",94,40,MENU_MUTED);
+    lv_obj_set_width(v2_headers[selected],222);
+    lv_obj_set_style_text_font(v2_headers[selected],&pl_mono_12,0);
+    lv_obj_set_style_text_align(v2_headers[selected],LV_TEXT_ALIGN_CENTER,0);
+    lv_label_set_long_mode(v2_headers[selected],LV_LABEL_LONG_DOT);
     menu_panel(page,0,440,410,62,MENU_BG,0,false);
     for(int i=0;i<5;i++) {
         lv_obj_t *b=navigation(page,v2_names[i],9+i*79,446,76,pages[i]);
@@ -1561,6 +1567,10 @@ static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
 {
     if(!v2_pack) return;
     bool alarm=ui_online && (s->lockout || !strcmp(s->cyclotron,"Critical") || !strcmp(s->cyclotron,"Warning") || !strcmp(s->temperature,"Venting"));
+    for(int i=0;i<5;i++) {
+        lv_label_set_text(v2_headers[i],!ui_online?"LINK LOST":alarm?"CHECK EQUIPMENT":s->firing?"FIRING":busy?"SYNCING":notice && lv_tick_elaps(notice_at)<2500?notice:armed?"LINKED":"READ ONLY");
+        lv_obj_set_style_text_color(v2_headers[i],lv_color_hex(alarm?MENU_ALERT:MENU_MUTED),0);
+    }
     lv_label_set_text(v2_status,!ui_online?"LINK LOST":alarm?"CHECK EQUIPMENT":s->firing?"FIRING":s->pack_on?"PACK ACTIVE":"PACK STANDBY");
     lv_obj_set_style_text_color(v2_status,lv_color_hex(alarm?MENU_ALERT:MENU_ACTIVE),0);
     for(int i=0;i<3;i++) lv_obj_set_state(v2_pack_buttons[i],LV_STATE_DISABLED,!armed || busy || !pl_command_path(i,s));
