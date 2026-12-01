@@ -37,6 +37,7 @@ static lv_obj_t *connection_page, *connection_fields[3], *connection_keyboard, *
 static char connection_last_auto_url[256];
 static pl_connection_t connection_saved;
 static bool connection_password_edited, connection_loading;
+static lv_obj_t *connection_editor, *connection_edit_input, *connection_edit_title, *connection_edit_target;
 static lv_obj_t *connection_origin, *connection_state, *scan_page, *scan_rows[4], *scan_notice;
 static pl_wifi_scan_t scan_view;
 static unsigned scan_offset;
@@ -612,6 +613,40 @@ static lv_obj_t *menu_button(lv_obj_t *parent,const char *text,int width,int hei
     return button;
 }
 
+static void wearable_keyboard(lv_obj_t *keyboard)
+{
+    /* Alphabetical, seven-column layout: fewer, wider keys than QWERTY.
+       The symbol mode includes every printable ASCII punctuation character. */
+    static const char *lower[]={"a","b","c","d","e","f","g","\n","h","i","j","k","l","m","n","\n","o","p","q","r","s","t","u","\n","v","w","x","y","z",".","-","\n","ABC","1#"," ",LV_SYMBOL_BACKSPACE,LV_SYMBOL_OK,""};
+    static const char *upper[]={"A","B","C","D","E","F","G","\n","H","I","J","K","L","M","N","\n","O","P","Q","R","S","T","U","\n","V","W","X","Y","Z",".","-","\n","abc","1#"," ",LV_SYMBOL_BACKSPACE,LV_SYMBOL_OK,""};
+    static const char *symbols[]={"1","2","3","4","5","6","7","\n","8","9","0","!","@","#","$","\n","%","^","&","*","(",")","_","\n","-","+","=","[","]","{","}","\n",":",";","\"","'","<",">","?","\n","/","\\","|","~","`",",",".","\n","abc","ABC"," ",LV_SYMBOL_BACKSPACE,LV_SYMBOL_OK,""};
+    static lv_buttonmatrix_ctrl_t alpha_ctrl[33], symbol_ctrl[47];
+    for(int i=0;i<33;i++) alpha_ctrl[i]=1;
+    for(int i=0;i<47;i++) symbol_ctrl[i]=1;
+    alpha_ctrl[30]=3; symbol_ctrl[44]=3;
+    lv_keyboard_set_map(keyboard,LV_KEYBOARD_MODE_TEXT_LOWER,lower,alpha_ctrl);
+    lv_keyboard_set_map(keyboard,LV_KEYBOARD_MODE_TEXT_UPPER,upper,alpha_ctrl);
+    lv_keyboard_set_map(keyboard,LV_KEYBOARD_MODE_SPECIAL,symbols,symbol_ctrl);
+    lv_keyboard_set_mode(keyboard,LV_KEYBOARD_MODE_TEXT_LOWER);
+    lv_keyboard_set_popovers(keyboard,false);
+    lv_obj_set_style_bg_color(keyboard,lv_color_hex(0x080e12),LV_PART_MAIN);
+    lv_obj_set_style_bg_grad_dir(keyboard,LV_GRAD_DIR_NONE,LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(keyboard,LV_OPA_COVER,LV_PART_MAIN);
+    lv_obj_set_style_pad_all(keyboard,4,LV_PART_MAIN);
+    lv_obj_set_style_pad_row(keyboard,5,LV_PART_MAIN);
+    lv_obj_set_style_pad_column(keyboard,5,LV_PART_MAIN);
+    lv_obj_set_style_bg_color(keyboard,lv_color_hex(0x26363c),LV_PART_ITEMS);
+    lv_obj_set_style_bg_grad_dir(keyboard,LV_GRAD_DIR_NONE,LV_PART_ITEMS);
+    lv_obj_set_style_bg_opa(keyboard,LV_OPA_COVER,LV_PART_ITEMS);
+    lv_obj_set_style_text_color(keyboard,lv_color_hex(0xe9f3ee),LV_PART_ITEMS);
+    lv_obj_set_style_text_font(keyboard,&lv_font_montserrat_24,LV_PART_ITEMS);
+    lv_obj_set_style_border_width(keyboard,1,LV_PART_ITEMS);
+    lv_obj_set_style_border_color(keyboard,lv_color_hex(0x526b70),LV_PART_ITEMS);
+    lv_obj_set_style_radius(keyboard,6,LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(keyboard,lv_color_hex(0x416c59),LV_PART_ITEMS|LV_STATE_PRESSED);
+    lv_obj_set_style_text_color(keyboard,lv_color_hex(0xffffff),LV_PART_ITEMS|LV_STATE_PRESSED);
+}
+
 static void header_button(lv_obj_t *button)
 {
     menu_surface(button,MENU_BAR,6,true);
@@ -636,8 +671,9 @@ static void menu_title(lv_obj_t *page,const char *title,int height)
     menu_panel(page,0,height-1,410,1,MENU_EDGE,0,false);
     lv_obj_t *heading=label_at(page,title,0,0,MENU_TEXT);
     lv_obj_set_style_text_font(heading,&pl_mono_16,0);
-    lv_obj_set_style_text_letter_space(heading,1,0);
-    lv_obj_align(heading,LV_ALIGN_TOP_MID,0,(height-16)/2);
+    lv_obj_set_style_text_letter_space(heading,0,0);
+    if(height==60) { lv_obj_set_width(heading,184); lv_label_set_long_mode(heading,LV_LABEL_LONG_DOT); lv_obj_set_style_text_align(heading,LV_TEXT_ALIGN_CENTER,0); lv_obj_set_style_text_font(heading,&pl_mono_12,0); }
+    lv_obj_align(heading,LV_ALIGN_TOP_MID,0,height==60?14:(height-16)/2);
 }
 
 static lv_obj_t *navigation(lv_obj_t *page, const char *text, int x, int y, int width, lv_obj_t *dest)
@@ -658,10 +694,10 @@ static lv_obj_t *subsystem_page(lv_obj_t *root, const char *title, lv_obj_t *bac
 {
     lv_obj_t *page=page_new(root,MENU_BG);
     menu_title(page,title,60);
-    lv_obj_t *back_button=navigation(page,"BACK",16,8,68,back);
+    lv_obj_t *back_button=navigation(page,"BACK",36,16,72,back);
     header_button(back_button);
-    lv_obj_t *lock=menu_button(page,"LOCK",68,45,NULL);
-    lv_obj_set_pos(lock,326,8);
+    lv_obj_t *lock=menu_button(page,"LOCK",72,45,NULL);
+    lv_obj_set_pos(lock,302,16);
     header_button(lock);
     lv_obj_add_event_cb(lock,lock_event,LV_EVENT_CLICKED,NULL);
     return page;
@@ -959,8 +995,8 @@ static void create_subsystems(lv_obj_t *root)
     stream_page=subsystem_page(root,"STREAM MODE",effects_page);
 
     menu_title(menu,"SYSTEM",60);
-    lv_obj_t *lock=menu_button(menu,"LOCK",68,45,NULL);
-    lv_obj_set_pos(lock,326,8);
+    lv_obj_t *lock=menu_button(menu,"LOCK",72,45,NULL);
+    lv_obj_set_pos(lock,302,16);
     header_button(lock);
     lv_obj_add_event_cb(lock,lock_event,LV_EVENT_CLICKED,NULL);
     lv_obj_t *status=menu_panel(menu,24,76,362,82,0x10242b,12,true);
@@ -1341,9 +1377,18 @@ static void connection_ssid_changed(lv_event_t *event)
 static void connection_focus(lv_event_t *event)
 {
     lv_obj_t *target=lv_event_get_target(event);
-    lv_keyboard_set_textarea(connection_keyboard,target);
-    lv_obj_remove_flag(connection_keyboard,LV_OBJ_FLAG_HIDDEN);
-    if(target==connection_fields[1]) lv_label_set_text(connection_notice,"Enter new password; blank clears it");
+    connection_edit_target=target;
+    int index=target==connection_fields[0]?0:target==connection_fields[1]?1:2;
+    const char *titles[]={"WI-FI NETWORK","NEW PASSWORD","STATUS ADDRESS"};
+    const unsigned limits[]={32,63,255};
+    lv_label_set_text(connection_edit_title,titles[index]);
+    lv_textarea_set_max_length(connection_edit_input,limits[index]);
+    lv_textarea_set_password_mode(connection_edit_input,index==1);
+    lv_textarea_set_text(connection_edit_input,lv_textarea_get_text(target));
+    lv_keyboard_set_mode(connection_keyboard,LV_KEYBOARD_MODE_TEXT_LOWER);
+    lv_keyboard_set_textarea(connection_keyboard,connection_edit_input);
+    lv_obj_remove_flag(connection_editor,LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(connection_editor);
 }
 
 static void connection_password_change(lv_event_t *e)
@@ -1352,13 +1397,20 @@ static void connection_password_change(lv_event_t *e)
 }
 static void connection_keyboard_done(lv_event_t *e)
 {
-    (void)e; lv_keyboard_set_textarea(connection_keyboard,NULL);
-    lv_obj_add_flag(connection_keyboard,LV_OBJ_FLAG_HIDDEN);
+    bool apply=lv_event_get_user_data(e)!=NULL;
+    if(apply && connection_edit_target) {
+        if(connection_edit_target==connection_fields[1]) connection_password_edited=true;
+        lv_textarea_set_text(connection_edit_target,lv_textarea_get_text(connection_edit_input));
+    }
+    lv_keyboard_set_textarea(connection_keyboard,NULL);
+    lv_textarea_set_text(connection_edit_input,"");
+    connection_edit_target=NULL;
+    lv_obj_add_flag(connection_editor,LV_OBJ_FLAG_HIDDEN);
 }
 static void close_connection_setup(void)
 {
     lv_keyboard_set_textarea(connection_keyboard,NULL);
-    lv_obj_add_flag(connection_keyboard,LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(connection_editor,LV_OBJ_FLAG_HIDDEN);
     connection_loading=true;
     for(int i=0;i<3;i++) lv_textarea_set_text(connection_fields[i],"");
     connection_loading=false;
@@ -1390,7 +1442,7 @@ static void connection_setup(lv_event_t *event)
     lv_textarea_set_placeholder_text(connection_fields[1],config.password[0]?"Saved password (tap to change)":"Open network / tap to set password");
     lv_label_set_text(connection_notice,"Tap a field to edit");
     lv_keyboard_set_textarea(connection_keyboard,NULL);
-    lv_obj_add_flag(connection_keyboard,LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(connection_editor,LV_OBJ_FLAG_HIDDEN);
     show_page(connection_page);
 }
 
@@ -1531,18 +1583,26 @@ static void create_connection_page(lv_obj_t *root)
     catalog_button(connection_page,"OPEN WI-FI / CLEAR PASSWORD",28,320,354,connection_open_wifi,0);
     catalog_button(connection_page,"SCAN WI-FI",28,375,168,connection_scan,0);
     catalog_button(connection_page,"FIND PACK",210,375,172,connection_discover,0);
-    connection_keyboard = lv_keyboard_create(connection_page);
-    lv_obj_set_size(connection_keyboard,366,184);
-    menu_surface(connection_keyboard,MENU_BAR,8,false);
-    lv_obj_set_style_bg_color(connection_keyboard,lv_color_hex(MENU_CARD),LV_PART_ITEMS);
-    lv_obj_set_style_border_color(connection_keyboard,lv_color_hex(MENU_EDGE),LV_PART_ITEMS);
-    lv_obj_set_style_text_color(connection_keyboard,lv_color_hex(MENU_TEXT),LV_PART_ITEMS);
-    lv_obj_align(connection_keyboard,LV_ALIGN_BOTTOM_MID,0,-25);
+    connection_editor=page_new(connection_page,MENU_BG);
+    lv_obj_add_flag(connection_editor,LV_OBJ_FLAG_CLICKABLE);
+    connection_edit_title=label_at(connection_editor,"EDIT",0,26,MENU_TEXT);
+    lv_obj_set_width(connection_edit_title,410); lv_obj_set_style_text_align(connection_edit_title,LV_TEXT_ALIGN_CENTER,0);
+    connection_edit_input=lv_textarea_create(connection_editor);
+    lv_obj_set_pos(connection_edit_input,34,60); lv_obj_set_size(connection_edit_input,342,54);
+    menu_surface(connection_edit_input,MENU_CARD,8,true);
+    lv_obj_set_style_text_color(connection_edit_input,lv_color_hex(MENU_TEXT),0);
+    lv_obj_set_style_text_font(connection_edit_input,&lv_font_montserrat_24,0);
+    lv_textarea_set_one_line(connection_edit_input,true); lv_textarea_set_password_show_time(connection_edit_input,0);
+    lv_obj_set_height(catalog_button(connection_editor,"CANCEL",44,122,154,connection_keyboard_done,0),48);
+    lv_obj_set_height(catalog_button(connection_editor,"DONE",212,122,154,connection_keyboard_done,1),48);
+    connection_keyboard=lv_keyboard_create(connection_editor);
+    lv_obj_set_pos(connection_keyboard,26,179); lv_obj_set_size(connection_keyboard,358,277);
+    wearable_keyboard(connection_keyboard);
     lv_obj_add_event_cb(connection_keyboard,connection_keyboard_done,LV_EVENT_CANCEL,NULL);
-    lv_obj_add_event_cb(connection_keyboard,connection_keyboard_done,LV_EVENT_READY,NULL);
-    lv_obj_add_flag(connection_keyboard,LV_OBJ_FLAG_HIDDEN);
-    catalog_button(field,"CONNECTION",225,24,145,connection_setup,0);
-    catalog_button(settings,"CONNECTION",24,431,362,connection_setup,0);
+    lv_obj_add_event_cb(connection_keyboard,connection_keyboard_done,LV_EVENT_READY,(void *)(intptr_t)1);
+    lv_obj_add_flag(connection_editor,LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_height(catalog_button(field,"CONNECTION",216,30,150,connection_setup,0),48);
+    lv_obj_set_height(catalog_button(settings,"CONNECTION",44,431,322,connection_setup,0),48);
     scan_page=page_new(root,MENU_BG); menu_title(scan_page,"WI-FI DISCOVERY",58);
     scan_notice=label_at(scan_page,"",28,75,MENU_AMBER); lv_obj_set_width(scan_notice,354);
     for(int i=0;i<4;i++) { scan_rows[i]=catalog_button(scan_page,"—",28,105+i*67,354,scan_select,i); lv_obj_set_height(scan_rows[i],58); lv_obj_set_style_text_font(scan_rows[i],&pl_mono_12,0); }
@@ -1597,12 +1657,13 @@ static void create_catalog_pages(lv_obj_t *root)
     catalog_button(catalog_editor,"BACK",24,186,174,editor_action,0);
     catalog_button(catalog_editor,"APPLY",212,186,174,editor_action,1);
     edit_keyboard=lv_keyboard_create(catalog_editor);
-    lv_obj_set_size(edit_keyboard,366,235);
+    lv_obj_set_size(edit_keyboard,358,243);
     menu_surface(edit_keyboard,MENU_BAR,0,false);
     lv_obj_set_style_bg_color(edit_keyboard,lv_color_hex(MENU_CARD),LV_PART_ITEMS);
     lv_obj_set_style_border_color(edit_keyboard,lv_color_hex(MENU_EDGE),LV_PART_ITEMS);
     lv_obj_set_style_text_color(edit_keyboard,lv_color_hex(MENU_TEXT),LV_PART_ITEMS);
-    lv_obj_align(edit_keyboard,LV_ALIGN_BOTTOM_MID,0,-25);
+    wearable_keyboard(edit_keyboard);
+    lv_obj_align(edit_keyboard,LV_ALIGN_BOTTOM_MID,0,-38);
     lv_obj_add_event_cb(edit_keyboard,editor_action,LV_EVENT_READY,(void *)(intptr_t)1);
     lv_obj_add_event_cb(edit_keyboard,editor_action,LV_EVENT_CANCEL,NULL);
     catalog_button(library,"SEARCH",30,141,170,editor_button,EDIT_SEARCH);
@@ -1685,10 +1746,10 @@ static void v2_footer(lv_obj_t *page,int selected)
     lv_obj_set_style_text_font(v2_headers[selected],&pl_mono_12,0);
     lv_obj_set_style_text_align(v2_headers[selected],LV_TEXT_ALIGN_CENTER,0);
     lv_label_set_long_mode(v2_headers[selected],LV_LABEL_LONG_DOT);
-    menu_panel(page,0,440,410,62,MENU_BG,0,false);
+    menu_panel(page,0,434,410,68,MENU_BG,0,false);
     for(int i=0;i<5;i++) {
-        lv_obj_t *b=navigation(page,v2_names[i],9+i*79,446,76,pages[i]);
-        lv_obj_set_height(b,46);
+        lv_obj_t *b=navigation(page,v2_names[i],35+i*69,434,64,pages[i]);
+        lv_obj_set_height(b,48);
         lv_obj_set_style_text_font(b,&pl_mono_12,0);
         if(i==selected) lv_obj_set_style_text_color(b,lv_color_hex(MENU_AMBER),0);
     }
@@ -1983,7 +2044,7 @@ void protonlink_ui_create(void)
     lv_obj_set_style_text_font(foot,&pl_mono_12,0); lv_obj_set_style_text_color(foot,lv_color_hex(0xe6b75e),0);
     field_face=pl_face_create(field,56,386);
     monitor_face=pl_face_create(monitor,56,386);
-    label_at(field,"LINK / PL-01",16,15,0x82b693);
+    label_at(field,"LINK / PL-01",44,35,0x82b693);
     lock_label=label_at(field,"HOLD TO UNLOCK",0,0,MENU_AMBER);
     lv_obj_set_width(lock_label,370);
     lv_obj_set_style_text_font(lock_label,&pl_mono_16,0);
@@ -1993,8 +2054,8 @@ void protonlink_ui_create(void)
     field_progress=progress_at(field,370,-8,0x85e7aa);
     lv_obj_add_flag(field,LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(field,gesture_event,LV_EVENT_ALL,(void *)(intptr_t)G_FIELD);
-    label_at(monitor,"PROTONLINK",20,17,0xd2d6cd);
-    monitor_dots=make_dots(monitor); lv_obj_set_pos(monitor_dots,280,10);
+    label_at(monitor,"PROTONLINK",44,35,0xd2d6cd);
+    monitor_dots=make_dots(monitor); lv_obj_set_pos(monitor_dots,256,28);
     monitor_progress=progress_at(monitor_dots,100,0,0xe6b75e);
     lv_obj_add_event_cb(monitor_dots,gesture_event,LV_EVENT_ALL,(void *)(intptr_t)G_MONITOR);
     label_at(monitor,"PKE MONITOR / TAP LIGHTS TO RETURN",35,465,0xe6b75e);
@@ -2013,7 +2074,7 @@ void protonlink_ui_create(void)
     lv_obj_set_pos(library_favorite,210,96);
     lv_obj_add_event_cb(library_favorite,library_event,LV_EVENT_CLICKED,(void *)(intptr_t)STAR_CURRENT);
     for(int i=0;i<7;i++) {
-        library_rows[i]=menu_button(library,"",350,32,&library_names[i]); lv_obj_set_pos(library_rows[i],30,208+i*34);
+        library_rows[i]=menu_button(library,"",350,30,&library_names[i]); lv_obj_set_pos(library_rows[i],30,205+i*32);
         lv_obj_set_style_bg_color(library_rows[i],lv_color_hex(0x27443c),LV_STATE_USER_1);
         lv_obj_set_style_border_color(library_rows[i],lv_color_hex(0x537c68),LV_STATE_USER_1);
         lv_obj_set_style_text_font(library_names[i],&pl_mono_12,0);
@@ -2023,8 +2084,8 @@ void protonlink_ui_create(void)
     library_empty=label_at(library,"NO MATCHING TRACKS",0,246,MENU_MUTED);
     lv_obj_set_width(library_empty,410);
     lv_obj_set_style_text_align(library_empty,LV_TEXT_ALIGN_CENTER,0);
-    library_prev=menu_button(library,"PREVIOUS PAGE",170,34,NULL); lv_obj_set_pos(library_prev,30,457);
-    library_next=menu_button(library,"NEXT PAGE",170,34,NULL); lv_obj_set_pos(library_next,210,457);
+    library_prev=menu_button(library,"PREVIOUS PAGE",170,34,NULL); lv_obj_set_pos(library_prev,45,434); lv_obj_set_size(library_prev,155,48);
+    library_next=menu_button(library,"NEXT PAGE",170,34,NULL); lv_obj_set_pos(library_next,210,434); lv_obj_set_size(library_next,155,48);
     lv_obj_add_event_cb(library_prev,library_event,LV_EVENT_CLICKED,(void *)(intptr_t)PREVIOUS_PAGE);
     lv_obj_add_event_cb(library_next,library_event,LV_EVENT_CLICKED,(void *)(intptr_t)NEXT_PAGE);
     create_catalog_pages(root);
