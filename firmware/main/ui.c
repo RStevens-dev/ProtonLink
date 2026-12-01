@@ -322,7 +322,14 @@ static void refresh(lv_timer_t *timer)
             break;
         }
     }
-    if(connection_state && active_page==connection_page) lv_label_set_text(connection_state,ui_online?"EQUIPMENT LINKED":"NO EQUIPMENT TELEMETRY");
+    if(connection_state && active_page==connection_page) {
+#ifdef PROTONLINK_DESKTOP
+        lv_label_set_text(connection_state,ui_online?"EQUIPMENT LINKED":"OFFLINE");
+#else
+        const char *state=ui_online?"EQUIPMENT LINKED":pl_wifi_status_text();
+        if(strcmp(lv_label_get_text(connection_state),state)) lv_label_set_text(connection_state,state);
+#endif
+    }
     refresh_connection_tools();
     time_t now=time(NULL); struct tm *local=localtime(&now); char stamp[16]="--:--", date[24]="";
     if(local && local->tm_year>=120) {
