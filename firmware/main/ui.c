@@ -37,7 +37,11 @@ static lv_obj_t *connection_page, *connection_fields[3], *connection_keyboard, *
 static char connection_last_auto_url[256];
 static pl_connection_t connection_saved;
 static bool connection_password_edited, connection_loading;
-static lv_obj_t *connection_origin, *connection_state;
+static lv_obj_t *connection_origin, *connection_state, *scan_page, *scan_rows[4], *scan_notice;
+static pl_wifi_scan_t scan_view;
+static unsigned scan_offset;
+static bool discovery_wait;
+static void refresh_connection_tools(void);
 static void connection_setup(lv_event_t *event);
 static lv_obj_t *music_summary, *music_state, *menu_summary, *menu_indicator;
 static lv_obj_t *pack_values[4], *diagnostic_values[9], *sensor_values[12], *readiness_values[5];
@@ -151,7 +155,7 @@ static void show_page(lv_obj_t *page)
 {
     v2_cancel();
     active_page=page; page_entered=lv_tick_get();
-    lv_obj_t *pages[]={quick,field,monitor,menu,library,pack_info,music_page,mixer,diagnostics,sensors,readiness,settings,audio_presets,field_layout,display_page,effects_page,era_page,stream_page,catalog_tools,catalog_editor,playlist_page,profile_page,connection_page,v2_pack,v2_default};
+    lv_obj_t *pages[]={quick,field,monitor,menu,library,pack_info,music_page,mixer,diagnostics,sensors,readiness,settings,audio_presets,field_layout,display_page,effects_page,era_page,stream_page,catalog_tools,catalog_editor,playlist_page,profile_page,connection_page,v2_pack,v2_default,scan_page};
     for(unsigned i=0;i<sizeof(pages)/sizeof(pages[0]);i++) {
         if(pages[i]==page) lv_obj_remove_flag(pages[i],LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(pages[i],LV_OBJ_FLAG_HIDDEN);
@@ -232,7 +236,7 @@ static void gesture_tick(lv_timer_t *timer)
 {
     (void)timer;
     v2_tick();
-    if(!field_locked && active_page!=quick && active_page!=monitor && active_page!=v2_pack && active_page!=mixer && active_page!=music_page && active_page!=stream_page && active_page!=menu && active_page!=connection_page && lv_tick_elaps(page_entered)>=30000) {
+    if(!field_locked && active_page!=quick && active_page!=monitor && active_page!=v2_pack && active_page!=mixer && active_page!=music_page && active_page!=stream_page && active_page!=menu && active_page!=connection_page && active_page!=scan_page && lv_tick_elaps(page_entered)>=30000) {
         show_page(v2_landing());
     }
     if(unlock_armed && lv_tick_elaps(armed_at)>=5000) engage_lock();
@@ -319,6 +323,7 @@ static void refresh(lv_timer_t *timer)
         }
     }
     if(connection_state && active_page==connection_page) lv_label_set_text(connection_state,ui_online?"EQUIPMENT LINKED":"NO EQUIPMENT TELEMETRY");
+    refresh_connection_tools();
     time_t now=time(NULL); struct tm *local=localtime(&now); char stamp[16]="--:--", date[24]="";
     if(local && local->tm_year>=120) {
         strftime(stamp,sizeof(stamp),"%H:%M",local);
@@ -1422,6 +1427,71 @@ static void connection_open_wifi(lv_event_t *e)
     lv_textarea_set_text(connection_fields[1],"");
     lv_label_set_text(connection_notice,"Open Wi-Fi selected; save to apply");
 }
+static void refresh_connection_tools(void)
+{
+#ifndef PROTONLINK_DESKTOP
+    if(discovery_wait && active_page==connection_page) {
+        char url[256]; int state=pl_discovery_snapshot(url,sizeof(url));
+        if(state==2) { lv_textarea_set_text(connection_fields[2],url); lv_label_set_text(connection_notice,"Equipment found. Save to use endpoint."); discovery_wait=false; }
+        else if(state==3) { lv_label_set_text(connection_notice,"No equipment at saved URL or gateway"); discovery_wait=false; }
+    }
+    if(active_page!=scan_page || !scan_page) return;
+    pl_wifi_scan_t result={0};
+    if(!pl_wifi_scan_snapshot(&result)) return;
+    if(result.running) { lv_label_set_text(scan_notice,"Scanning nearby Wi-Fi..."); return; }
+    if(result.generation!=scan_view.generation) scan_offset=0;
+    scan_view=result;
+    lv_label_set_text_fmt(scan_notice,result.ok?"%u networks found":"Scan unavailable / retry",result.count);
+    for(unsigned i=0;i<4;i++) {
+        unsigned at=scan_offset+i;
+        lv_obj_set_state(scan_rows[i],LV_STATE_DISABLED,at>=result.count);
+        if(at<result.count) lv_label_set_text_fmt(lv_obj_get_child(scan_rows[i],0),"%s  %d dBm %s",result.entries[at].ssid,result.entries[at].rssi,result.entries[at].secured?"LOCK":"OPEN");
+        else lv_label_set_text(lv_obj_get_child(scan_rows[i],0),"—");
+    }
+#endif
+}
+static void connection_scan(lv_event_t *e)
+{
+    (void)e;
+#ifndef PROTONLINK_DESKTOP
+    if(!pl_wifi_scan_request()) { lv_label_set_text(connection_notice,"Wi-Fi scan unavailable or busy"); return; }
+    scan_offset=0; show_page(scan_page);
+    lv_label_set_text(scan_notice,"Scanning nearby Wi-Fi...");
+    for(int i=0;i<4;i++) lv_obj_add_state(scan_rows[i],LV_STATE_DISABLED);
+#else
+    lv_label_set_text(connection_notice,"Scan requires physical watch");
+#endif
+}
+static void scan_select(lv_event_t *e)
+{
+    unsigned i=scan_offset+(unsigned)(intptr_t)lv_event_get_user_data(e);
+    if(i>=scan_view.count) return;
+    pl_wifi_entry_t *entry=&scan_view.entries[i];
+    bool same=!strcmp(entry->ssid,connection_saved.ssid);
+    lv_textarea_set_text(connection_fields[0],entry->ssid);
+    if(!same) {
+        connection_loading=true; lv_textarea_set_text(connection_fields[1],""); connection_loading=false;
+        connection_password_edited=!entry->secured;
+        if(!entry->secured) lv_textarea_set_placeholder_text(connection_fields[1],"Open network");
+        else lv_textarea_set_placeholder_text(connection_fields[1],"Enter network password");
+        /* DHCP gateway is tested after joining; keep manual URL editable. */
+        lv_textarea_set_text(connection_fields[2],"http://192.168.4.1/status");
+    }
+    show_page(connection_page);
+    lv_label_set_text(connection_notice,entry->secured?"Enter password if needed; save to join":"Open Wi-Fi selected; save to join");
+}
+static void scan_back(lv_event_t *e) { (void)e; show_page(connection_page); }
+static void scan_next(lv_event_t *e) { (void)e; scan_offset=scan_offset+4<scan_view.count?scan_offset+4:0; refresh_connection_tools(); }
+static void connection_discover(lv_event_t *e)
+{
+    (void)e;
+#ifndef PROTONLINK_DESKTOP
+    if(pl_discovery_request()) { discovery_wait=true; lv_label_set_text(connection_notice,"Testing saved URL and DHCP gateway..."); }
+    else lv_label_set_text(connection_notice,"Join Wi-Fi first; discovery unavailable");
+#else
+    lv_label_set_text(connection_notice,"Discovery requires physical watch");
+#endif
+}
 static void create_connection_page(lv_obj_t *root)
 {
     connection_page = page_new(root, MENU_BG);
@@ -1451,7 +1521,9 @@ static void create_connection_page(lv_obj_t *root)
     connection_notice = label_at(connection_page,"",28,290,MENU_AMBER);
     lv_obj_set_width(connection_notice,362);
     lv_obj_set_style_text_font(connection_notice,&pl_mono_12,0);
-    catalog_button(connection_page,"OPEN WI-FI / CLEAR PASSWORD",28,330,354,connection_open_wifi,0);
+    catalog_button(connection_page,"OPEN WI-FI / CLEAR PASSWORD",28,320,354,connection_open_wifi,0);
+    catalog_button(connection_page,"SCAN WI-FI",28,375,168,connection_scan,0);
+    catalog_button(connection_page,"FIND PACK",210,375,172,connection_discover,0);
     connection_keyboard = lv_keyboard_create(connection_page);
     lv_obj_set_size(connection_keyboard,366,184);
     menu_surface(connection_keyboard,MENU_BAR,8,false);
@@ -1464,6 +1536,12 @@ static void create_connection_page(lv_obj_t *root)
     lv_obj_add_flag(connection_keyboard,LV_OBJ_FLAG_HIDDEN);
     catalog_button(field,"CONNECTION",225,24,145,connection_setup,0);
     catalog_button(settings,"CONNECTION",24,431,362,connection_setup,0);
+    scan_page=page_new(root,MENU_BG); menu_title(scan_page,"WI-FI DISCOVERY",58);
+    scan_notice=label_at(scan_page,"",28,75,MENU_AMBER); lv_obj_set_width(scan_notice,354);
+    for(int i=0;i<4;i++) { scan_rows[i]=catalog_button(scan_page,"—",28,105+i*67,354,scan_select,i); lv_obj_set_height(scan_rows[i],58); lv_obj_set_style_text_font(scan_rows[i],&pl_mono_12,0); }
+    catalog_button(scan_page,"BACK",28,390,110,scan_back,0);
+    catalog_button(scan_page,"NEXT",150,390,110,scan_next,0);
+    catalog_button(scan_page,"RESCAN",272,390,110,connection_scan,0);
 }
 
 static void create_catalog_pages(lv_obj_t *root)
