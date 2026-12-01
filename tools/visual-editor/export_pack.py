@@ -70,11 +70,14 @@ def main():
     ap.add_argument("--out", type=Path, default=ROOT/"firmware/main/generated")
     ap.add_argument("--chromium", help="Optional installed Chromium executable")
     args = ap.parse_args()
+    canonical = ROOT/"tools/visual-editor/design.json"
+    if args.project is None and canonical.is_file():
+        args.project = canonical
     args.out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, executable_path=args.chromium)
         page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
-        page.goto((ROOT/"tools/visual-editor/index.html").as_uri())
+        page.set_content((ROOT/"tools/visual-editor/index.html").read_text(encoding="utf-8"), wait_until="load")
         if args.project:
             design = json.loads(args.project.read_text())
             if (design.get("width"), design.get("height"), design.get("version")) != (W,H,1):
