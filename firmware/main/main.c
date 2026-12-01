@@ -29,6 +29,7 @@ void app_main(void)
     protonlink_ui_create();
     bsp_display_unlock();
     report_memory("After UI creation");
+    report_memory("Before network start");
     protonlink_network_start();
     report_memory("After network start");
 }
