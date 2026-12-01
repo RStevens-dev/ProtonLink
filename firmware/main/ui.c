@@ -11,6 +11,7 @@
 #include <stdio.h>
 #ifndef PROTONLINK_DESKTOP
 #include "sdkconfig.h"
+#include "power.h"
 #include "esp_attr.h"
 #include "nvs.h"
 #define PL_EXTERNAL_BSS EXT_RAM_BSS_ATTR
@@ -35,6 +36,8 @@ static void state_changed(lv_obj_t *obj,lv_state_t state,bool enable)
 #define lv_obj_set_state(obj,state,enable) state_changed((obj),(state),(enable))
 
 static lv_obj_t *status_label, *telemetry_label, *lock_label;
+static lv_obj_t *watch_status;
+static void update_watch_status(void);
 static lv_obj_t *quick, *field, *monitor, *menu, *library, *clock_label, *field_face, *monitor_face, *diagnostics_art, *music_art, *display_page;
 static pl_face_t selected_face=PL_FACE_PKE;
 static bool dynamic_faces, contact_labels=true, horizontal_gestures=true;
@@ -340,6 +343,7 @@ static void refresh(lv_timer_t *timer)
 #endif
     }
     refresh_connection_tools();
+    update_watch_status();
     time_t now=time(NULL); struct tm *local=localtime(&now); char stamp[16]="--:--", date[24]="";
     if(local && local->tm_year>=120) {
         strftime(stamp,sizeof(stamp),"%H:%M",local);
@@ -1922,6 +1926,27 @@ static void v2_create(lv_obj_t *root)
     for(int i=0;i<5;i++) v2_footer(pages[i],i);
 }
 
+static void update_watch_status(void)
+{
+    if(!watch_status) return;
+    bool visible=active_page==field || active_page==v2_pack || active_page==mixer ||
+        active_page==music_page || active_page==stream_page || active_page==menu;
+    if(!visible) { lv_obj_add_flag(watch_status,LV_OBJ_FLAG_HIDDEN); return; }
+    lv_obj_remove_flag(watch_status,LV_OBJ_FLAG_HIDDEN);
+    char power[32]="BAT --",wifi[32]="WI-FI --",line[72];
+#ifndef PROTONLINK_DESKTOP
+    pl_power_t p=pl_power_snapshot();
+    if(p.valid && p.present && p.percent<=100) snprintf(power,sizeof(power),"%s %d%%",p.charging?"CHG":"BAT",p.percent);
+    else if(p.valid && !p.present && p.usb) snprintf(power,sizeof(power),"USB");
+    int dbm;
+    if(pl_wifi_signal(&dbm)) snprintf(wifi,sizeof(wifi),"WI-FI %d dBm",dbm);
+#else
+    snprintf(power,sizeof(power),"SIM BAT 78%%");
+    snprintf(wifi,sizeof(wifi),"SIM WI-FI");
+#endif
+    snprintf(line,sizeof(line),"%s   |   %s",wifi,power);
+    lv_label_set_text(watch_status,line);
+}
 void protonlink_ui_create(void)
 {
     pl_catalog_load();
@@ -2160,6 +2185,10 @@ void protonlink_ui_create(void)
     create_catalog_pages(root);
     create_connection_page(root);
     v2_create(root);
+    watch_status=label_at(root,"",0,0,MENU_ACTIVE);
+    lv_obj_set_style_text_font(watch_status,&pl_mono_12,0);
+    lv_obj_align(watch_status,LV_ALIGN_TOP_MID,0,5);
+    lv_obj_remove_flag(watch_status,LV_OBJ_FLAG_CLICKABLE);
     lv_obj_t *swipe_pages[]={v2_pack,mixer,music_page,stream_page,menu};
     for(int i=0;i<5;i++) {
         lv_obj_remove_flag(swipe_pages[i],LV_OBJ_FLAG_GESTURE_BUBBLE);
