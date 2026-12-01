@@ -35,6 +35,10 @@ static lv_obj_t *dot_button, *monitor_dots, *monitor_progress, *library_rows[7],
 static lv_obj_t *pack_info, *music_page, *mixer, *diagnostics, *sensors, *readiness, *settings, *audio_presets, *field_layout;
 static lv_obj_t *connection_page, *connection_fields[3], *connection_keyboard, *connection_notice;
 static char connection_last_auto_url[256];
+static pl_connection_t connection_saved;
+static bool connection_password_edited, connection_loading;
+static lv_obj_t *connection_origin, *connection_state;
+static void connection_setup(lv_event_t *event);
 static lv_obj_t *music_summary, *music_state, *menu_summary, *menu_indicator;
 static lv_obj_t *pack_values[4], *diagnostic_values[9], *sensor_values[12], *readiness_values[5];
 
@@ -200,7 +204,7 @@ static void gesture_event(lv_event_t *e)
     if(code==LV_EVENT_PRESSED) {
         page_entered=lv_tick_get();
         if(gesture_active) return;
-        if(action==G_FIELD && (!field_locked || !ui_online)) return;
+        if(action==G_FIELD && !field_locked) return;
         if(action!=G_FIELD && field_locked) return;
         if(action>=0 && (!pl_is_unlocked() || pl_busy())) return;
         gesture_active=true; gesture_done=false; gesture_action=action;
@@ -215,9 +219,9 @@ static void gesture_event(lv_event_t *e)
         if(code==LV_EVENT_RELEASED) {
             gesture_active=false;
             if(action==G_FIELD && unlock_armed) {
-                if(released && dx < -45 && dy > -65 && dy < 65 && ui_online) {
+                if(released && dx < -45 && dy > -65 && dy < 65) {
                     field_locked=false; unlock_armed=false; released=false;
-                    pl_set_unlocked(true); show_page(v2_landing());
+                    pl_set_unlocked(ui_online); show_page(v2_landing());
                 } else released=true;
             } else if(!gesture_done && (action==G_DOTS || action==G_MONITOR))
                 show_page(action==G_DOTS?monitor:quick);
@@ -228,7 +232,7 @@ static void gesture_tick(lv_timer_t *timer)
 {
     (void)timer;
     v2_tick();
-    if(!field_locked && active_page!=quick && active_page!=monitor && active_page!=v2_pack && active_page!=mixer && active_page!=music_page && active_page!=stream_page && active_page!=menu && lv_tick_elaps(page_entered)>=30000) {
+    if(!field_locked && active_page!=quick && active_page!=monitor && active_page!=v2_pack && active_page!=mixer && active_page!=music_page && active_page!=stream_page && active_page!=menu && active_page!=connection_page && lv_tick_elaps(page_entered)>=30000) {
         show_page(v2_landing());
     }
     if(unlock_armed && lv_tick_elaps(armed_at)>=5000) engage_lock();
@@ -256,7 +260,7 @@ static void gesture_tick(lv_timer_t *timer)
     if(gesture_done || elapsed<threshold) return;
     gesture_done=true;
     if(a==G_FIELD) {
-        if(!unlock_armed && ui_online) { unlock_armed=true; released=false; armed_at=lv_tick_get(); lv_label_set_text(lock_label,"RELEASE, THEN SWIPE LEFT"); }
+        if(!unlock_armed) { unlock_armed=true; released=false; armed_at=lv_tick_get(); lv_label_set_text(lock_label,"RELEASE, THEN SWIPE LEFT"); }
     } else if(a<0) engage_lock();
     else {
         /* A successful request can disable its own button before LVGL sends
@@ -273,7 +277,13 @@ static void refresh(lv_timer_t *timer)
     (void)timer;
     protonlink_status_t s={0};
     ui_online = protonlink_snapshot(&s);
-    if (!ui_online && (!field_locked || unlock_armed || gesture_active)) engage_lock();
+    if (!ui_online) {
+        if(pl_is_unlocked()) pl_set_unlocked(false);
+        v2_cancel();
+        if(gesture_active && gesture_action>=0) { gesture_active=false; gesture_target=NULL; }
+        for(int i=0;i<3;i++) { volume_pending[i]=false; dragging[i]=false; }
+        volume_inflight=-1; audio_reduced=false;
+    }
     update_song_sync(&s);
     bool armed = ui_online && pl_is_unlocked();
     bool busy=pl_busy();
@@ -308,11 +318,7 @@ static void refresh(lv_timer_t *timer)
             break;
         }
     }
-    if(!field_locked && !armed && ui_online) {
-#if defined(CONFIG_PROTONLINK_ENABLE_CONTROL) || defined(PROTONLINK_DESKTOP)
-        engage_lock();
-#endif
-    }
+    if(connection_state && active_page==connection_page) lv_label_set_text(connection_state,ui_online?"EQUIPMENT LINKED":"NO EQUIPMENT TELEMETRY");
     time_t now=time(NULL); struct tm *local=localtime(&now); char stamp[16]="--:--", date[24]="";
     if(local && local->tm_year>=120) {
         strftime(stamp,sizeof(stamp),"%H:%M",local);
@@ -1322,14 +1328,30 @@ static void connection_ssid_changed(lv_event_t *event)
 
 static void connection_focus(lv_event_t *event)
 {
-    lv_keyboard_set_textarea(connection_keyboard, lv_event_get_target(event));
+    lv_obj_t *target=lv_event_get_target(event);
+    lv_keyboard_set_textarea(connection_keyboard,target);
+    lv_obj_remove_flag(connection_keyboard,LV_OBJ_FLAG_HIDDEN);
+    if(target==connection_fields[1]) lv_label_set_text(connection_notice,"Enter new password; blank clears it");
 }
 
+static void connection_password_change(lv_event_t *e)
+{
+    (void)e; if(!connection_loading) connection_password_edited=true;
+}
+static void connection_keyboard_done(lv_event_t *e)
+{
+    (void)e; lv_keyboard_set_textarea(connection_keyboard,NULL);
+    lv_obj_add_flag(connection_keyboard,LV_OBJ_FLAG_HIDDEN);
+}
 static void close_connection_setup(void)
 {
-    lv_keyboard_set_textarea(connection_keyboard, NULL);
-    for (int i=0; i<3; ++i) lv_textarea_set_text(connection_fields[i], "");
-    engage_lock();
+    lv_keyboard_set_textarea(connection_keyboard,NULL);
+    lv_obj_add_flag(connection_keyboard,LV_OBJ_FLAG_HIDDEN);
+    connection_loading=true;
+    for(int i=0;i<3;i++) lv_textarea_set_text(connection_fields[i],"");
+    connection_loading=false;
+    memset(&connection_saved,0,sizeof(connection_saved));
+    if(field_locked) engage_lock(); else show_page(connection_origin?connection_origin:menu);
 }
 
 static void connection_setup(lv_event_t *event)
@@ -1344,13 +1366,19 @@ static void connection_setup(lv_event_t *event)
 #endif
     pl_connection_t config;
     pl_connection_load(&config);
-    engage_lock();
+    connection_origin=active_page;
+    pl_set_unlocked(false); v2_cancel();
+    for(int i=0;i<3;i++) { volume_pending[i]=false; dragging[i]=false; }
+    connection_saved=config; connection_loading=true; connection_password_edited=false;
     lv_textarea_set_text(connection_fields[0], config.ssid);
     lv_textarea_set_text(connection_fields[1], "");
     lv_textarea_set_text(connection_fields[2], config.status_url);
     snprintf(connection_last_auto_url,sizeof(connection_last_auto_url),"http://%s/status",config.ssid);
-    lv_label_set_text(connection_notice, "Re-enter the password for a secured network");
-    lv_keyboard_set_textarea(connection_keyboard, connection_fields[0]);
+    connection_loading=false;
+    lv_textarea_set_placeholder_text(connection_fields[1],config.password[0]?"Saved password (tap to change)":"Open network / tap to set password");
+    lv_label_set_text(connection_notice,"Tap a field to edit");
+    lv_keyboard_set_textarea(connection_keyboard,NULL);
+    lv_obj_add_flag(connection_keyboard,LV_OBJ_FLAG_HIDDEN);
     show_page(connection_page);
 }
 
@@ -1370,7 +1398,11 @@ static void connection_action(lv_event_t *event)
         return;
     }
     strcpy(config.ssid,ssid);
-    strcpy(config.password,password);
+    if(!connection_password_edited && !strcmp(ssid,connection_saved.ssid)) strcpy(config.password,connection_saved.password);
+    else strcpy(config.password,password);
+    if(strcmp(ssid,connection_saved.ssid) && !connection_password_edited && connection_saved.password[0]) {
+        lv_label_set_text(connection_notice,"New network: enter password or choose OPEN WI-FI"); return;
+    }
     strcpy(config.status_url,url);
     if (!pl_connection_valid(&config)) {
         lv_label_set_text(connection_notice, "Check Wi-Fi details and the http://…/status URL");
@@ -1384,18 +1416,25 @@ static void connection_action(lv_event_t *event)
     pl_connection_restart();
 }
 
+static void connection_open_wifi(lv_event_t *e)
+{
+    (void)e; connection_password_edited=true;
+    lv_textarea_set_text(connection_fields[1],"");
+    lv_label_set_text(connection_notice,"Open Wi-Fi selected; save to apply");
+}
 static void create_connection_page(lv_obj_t *root)
 {
     connection_page = page_new(root, MENU_BG);
-    menu_panel(connection_page,0,0,410,48,MENU_BAR,0,false);
-    label_at(connection_page,"ATTENUATOR CONNECTION",24,18,MENU_TEXT);
+    menu_title(connection_page,"PACK CONNECTION",58);
+    connection_state=label_at(connection_page,"OFFLINE",0,61,MENU_AMBER);
+    lv_obj_set_width(connection_state,410); lv_obj_set_style_text_align(connection_state,LV_TEXT_ALIGN_CENTER,0);
     const char *const labels[] = {"Wi-Fi network name", "Password (blank for open Wi-Fi)", "http://protonpack_ryan.local/status"};
     const int limits[] = {32, 63, 255};
     for (int i=0; i<3; ++i) {
         lv_obj_t *input = lv_textarea_create(connection_page);
         connection_fields[i] = input;
-        lv_obj_set_pos(input,24,54+i*46);
-        lv_obj_set_size(input,362,42);
+        lv_obj_set_pos(input,28,85+i*48);
+        lv_obj_set_size(input,354,44);
         menu_surface(input,MENU_CARD,8,true);
         lv_obj_set_style_text_color(input,lv_color_hex(MENU_TEXT),0);
         lv_textarea_set_one_line(input,true);
@@ -1406,16 +1445,25 @@ static void create_connection_page(lv_obj_t *root)
     }
     lv_textarea_set_password_mode(connection_fields[1],true);
     lv_textarea_set_password_show_time(connection_fields[1],0);
-    catalog_button(connection_page,"BACK",24,194,140,connection_action,0);
-    catalog_button(connection_page,"SAVE & RESTART",179,194,207,connection_action,1);
-    connection_notice = label_at(connection_page,"",24,239,MENU_AMBER);
+    lv_obj_add_event_cb(connection_fields[1],connection_password_change,LV_EVENT_VALUE_CHANGED,NULL);
+    catalog_button(connection_page,"BACK",28,236,140,connection_action,0);
+    catalog_button(connection_page,"SAVE & RESTART",182,236,200,connection_action,1);
+    connection_notice = label_at(connection_page,"",28,290,MENU_AMBER);
     lv_obj_set_width(connection_notice,362);
     lv_obj_set_style_text_font(connection_notice,&pl_mono_12,0);
+    catalog_button(connection_page,"OPEN WI-FI / CLEAR PASSWORD",28,330,354,connection_open_wifi,0);
     connection_keyboard = lv_keyboard_create(connection_page);
-    lv_obj_set_size(connection_keyboard,410,235);
-    lv_obj_align(connection_keyboard,LV_ALIGN_BOTTOM_MID,0,0);
-    lv_obj_add_event_cb(connection_keyboard,connection_action,LV_EVENT_CANCEL,NULL);
-    catalog_button(field,"CONNECTION",243,8,143,connection_setup,0);
+    lv_obj_set_size(connection_keyboard,366,184);
+    menu_surface(connection_keyboard,MENU_BAR,8,false);
+    lv_obj_set_style_bg_color(connection_keyboard,lv_color_hex(MENU_CARD),LV_PART_ITEMS);
+    lv_obj_set_style_border_color(connection_keyboard,lv_color_hex(MENU_EDGE),LV_PART_ITEMS);
+    lv_obj_set_style_text_color(connection_keyboard,lv_color_hex(MENU_TEXT),LV_PART_ITEMS);
+    lv_obj_align(connection_keyboard,LV_ALIGN_BOTTOM_MID,0,-25);
+    lv_obj_add_event_cb(connection_keyboard,connection_keyboard_done,LV_EVENT_CANCEL,NULL);
+    lv_obj_add_event_cb(connection_keyboard,connection_keyboard_done,LV_EVENT_READY,NULL);
+    lv_obj_add_flag(connection_keyboard,LV_OBJ_FLAG_HIDDEN);
+    catalog_button(field,"CONNECTION",225,24,145,connection_setup,0);
+    catalog_button(settings,"CONNECTION",24,431,362,connection_setup,0);
 }
 
 static void create_catalog_pages(lv_obj_t *root)
@@ -1464,12 +1512,12 @@ static void create_catalog_pages(lv_obj_t *root)
     catalog_button(catalog_editor,"BACK",24,186,174,editor_action,0);
     catalog_button(catalog_editor,"APPLY",212,186,174,editor_action,1);
     edit_keyboard=lv_keyboard_create(catalog_editor);
-    lv_obj_set_size(edit_keyboard,410,260);
+    lv_obj_set_size(edit_keyboard,366,235);
     menu_surface(edit_keyboard,MENU_BAR,0,false);
     lv_obj_set_style_bg_color(edit_keyboard,lv_color_hex(MENU_CARD),LV_PART_ITEMS);
     lv_obj_set_style_border_color(edit_keyboard,lv_color_hex(MENU_EDGE),LV_PART_ITEMS);
     lv_obj_set_style_text_color(edit_keyboard,lv_color_hex(MENU_TEXT),LV_PART_ITEMS);
-    lv_obj_align(edit_keyboard,LV_ALIGN_BOTTOM_MID,0,0);
+    lv_obj_align(edit_keyboard,LV_ALIGN_BOTTOM_MID,0,-25);
     lv_obj_add_event_cb(edit_keyboard,editor_action,LV_EVENT_READY,(void *)(intptr_t)1);
     lv_obj_add_event_cb(edit_keyboard,editor_action,LV_EVENT_CANCEL,NULL);
     catalog_button(library,"SEARCH",30,141,170,editor_button,EDIT_SEARCH);
