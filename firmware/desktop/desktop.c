@@ -88,6 +88,11 @@ static bool press_button(const char *name, unsigned duration)
     return true;
 }
 
+static bool press_track_readout(void)
+{
+    touch(205,105,true,100); touch(205,105,false,350); return true;
+}
+
 static lv_obj_t *find_visible_slider(lv_obj_t *obj)
 {
     if(lv_obj_has_flag(obj,LV_OBJ_FLAG_HIDDEN)) return NULL;
@@ -136,14 +141,14 @@ static bool check_menus(void)
     if(!press_button("STARTUP CHECK",100) || !press_button("BACK",100) ||
        !press_button("BACK",100) || !press_button("STATUS",100) || !press_button("BACK",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
 
-    if(!press_button("MUSIC",100) || !press_button("START",100) ||
+    if(!press_button("MUSIC",100) || !press_button("PLAY",100) ||
        !press_button("PAUSE",100) || !protonlink_snapshot(&s) || !s.playing || !s.paused) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-    if(!press_button("RESUME",100) || !press_button("TRACK LIBRARY",100) ||
+    if(!press_button("PLAY",100) || !press_track_readout() ||
        !press_button("NEXT PAGE",100) || !press_button("PREVIOUS PAGE",100) ||
        !press_button("STAR CURRENT",100) || !press_button("ALL TRACKS",100) ||
        !find_visible_button(lv_screen_active(),"FAVORITES") ||
        !press_button("> 01    Track 1    500  *",100) ||
-       !press_button("TRACK LIBRARY",100) || !press_button("  02    Track 2    501",100) ||
+       !press_track_readout() || !press_button("  02    Track 2    501",100) ||
        !press_button("STOP",100) || !protonlink_snapshot(&s) || s.playing || s.track!=501) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
 
     if(!press_button("BACK",100) || !press_button("MIXER",100) ||
@@ -155,7 +160,7 @@ static bool check_menus(void)
     if(!press_button("RESTORE PREVIOUS AUDIO",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
     advance(4200);
     if(!protonlink_snapshot(&s) || s.master!=20 || s.effects!=25 || s.music!=15) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-    if(!press_button("BACK",100) || !press_button("REDUCED MOTION: OFF",100) ||
+    if(!press_button("BACK",100) || !press_button("BACK",100) || !press_button("SETUP",100) || !press_button("REDUCED MOTION: OFF",100) ||
        !find_visible_button(lv_screen_active(),"REDUCED MOTION: ON") ||
        !press_button("FIELD LAYOUT",100) || !press_button("HIDE",100) ||
        !find_visible_button(lv_screen_active(),"SHOW") || !press_button("MOVE UP",100) ||
@@ -267,7 +272,7 @@ static bool check_catalog_ui(void)
 {
     if(!press_button("SYSTEM STANDBY",100) || !press_button("MUSIC",100) ||
        !press_button("REPEAT ALL",100) || !find_visible_button(lv_screen_active(),"REPEAT ONE") ||
-       !press_button("TRACK LIBRARY",100) || !press_button("TRACK TOOLS",100) ||
+       !press_track_readout() || !press_button("TRACK TOOLS",100) ||
        !press_button("SYNC DEVICE TITLES",100) || !press_button("BACK",100) ||
        !press_button("SEARCH",100) || !protonlink_ui_paste_text("Firehouse") ||
        !press_button("APPLY",100) ||
@@ -278,7 +283,7 @@ static bool check_catalog_ui(void)
        !press_button("BACK",100) || !press_button("SEARCH",100)) return false;
     /* Search opens with its previous query. Return through Music to reset it. */
     if(!press_button("BACK",100) || !press_button("RETURN TO MUSIC",100) ||
-       !press_button("TRACK LIBRARY",100) ||
+       !press_track_readout() ||
        !find_visible_button(lv_screen_active(),"> 02    Night Watch    501")) return false;
     if(!press_button("TRACK TOOLS",100) || !press_button("PLAYLISTS",100) ||
        !press_button("1   Empty",100) || !protonlink_ui_paste_text("Night Patrol")) return false;
@@ -347,8 +352,8 @@ static int run_smoke(void)
     }
     touch(300,250,true,100); touch(160,250,true,100); touch(160,250,false,300);
     if(!pl_is_unlocked()) { fprintf(stderr,"Field Lock hold/swipe failed\n"); return 1; }
-    /* Quick Control is visible. Resolve the actual pack button positions by
-     * their labels so the pointer test survives layout adjustments. */
+    /* V2 opens Music by default, then navigate to Pack. */
+    if(!find_visible_button(lv_screen_active(),"PLAY") || !press_button("PACK",100)) return 1;
     const char *names[]={"START","VENT","STOP"};
     protonlink_status_t sample;
     if(!press_button("START",250) || !protonlink_snapshot(&sample) || sample.pack_on) {
@@ -371,7 +376,7 @@ static int run_smoke(void)
         }
     }
     puts("Pack START / VENT / STOP pointer regression passed");
-    if(!check_volume_drag()) { fprintf(stderr,"Drag-to-target volume regression failed\n"); return 1; }
+    if(!press_button("SYS",100) || !press_button("LEGACY",100) || !check_volume_drag()) { fprintf(stderr,"Drag-to-target volume regression failed\n"); return 1; }
     puts("Drag-to-target volume stepped through telemetry to the selected level");
     if(!check_menus()) { fprintf(stderr,"Subsystem regression failed\n"); return 1; }
     if(!check_catalog_ui() || !render_faces()) {
