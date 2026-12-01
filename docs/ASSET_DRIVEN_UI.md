@@ -23,4 +23,17 @@ Export the actual Pack artwork, not a manually reconstructed approximation. Sepa
 - Migrate remaining screens only after the Pack pilot matches the approved artwork.
 - No merge to main before visual parity, green checks and user approval.
 
-Status: branch setup and functional migration only; artwork export, renderer, bindings, editor check-in and regression repairs are not complete. Do not flash as a finished Alpha 2.0 release.
+Status: Pack pilot implementation is committed, including the original editor, explicit live bindings, Chromium RGB565 exporter, generated asset manifest, three command-state image variants, and native renderer. Local browser export and asset integrity checks passed. Native compilation, screenshot parity, desktop/browser regressions, memory budget, and hardware validation remain open. The remaining screens still use the earlier UI. Do not flash as a finished Alpha 2.0 release.
+
+
+## Build and edit the Pack pilot
+
+Open `tools/visual-editor/index.html` in Chrome or Edge. Use Export asset project to save the editable JSON. Preserve the existing start/stop/vent action IDs and 1000 ms holds, four dock targets and two live bindings. To make an edited design the build source, commit the exported JSON as `tools/visual-editor/design.json`. Until that file exists the editor's built-in starter design is used. Native builds require the generated header; CI renders it with pinned Playwright and Pillow dependencies before compiling.
+
+Local development:
+```sh
+python -m pip install playwright==1.51.0 Pillow==11.2.1
+python -m playwright install chromium
+python tools/visual-editor/export_pack.py
+```
+The exporter also accepts `--project path/to/design.json`, `--chromium /path/to/chromium` and `--out directory`. Default output is firmware/main/generated/. The generated assets are build products; do not manually edit the header. Build workflow artifacts retain the 410 x 502 preview, background, PNG command states, manifest, project JSON, and generated C header. Only the Pack page consumes the exported artwork in this pilot.
