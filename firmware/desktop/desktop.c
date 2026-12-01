@@ -383,13 +383,12 @@ static int run_smoke(void)
         fprintf(stderr,"Field Lock prompt is off-center\n");
         return 1;
     }
-    touch(205,250,true,2200); touch(205,250,false,100);
-    if(!centered_prompt("RELEASE, THEN SWIPE LEFT")) {
-        fprintf(stderr,"Field Lock swipe prompt is off-center\n");
-        return 1;
+    touch(205,250,true,500); touch(205,250,false,100);
+    if(pl_is_unlocked() || !centered_prompt("HOLD TO UNLOCK")) {
+        fprintf(stderr,"Short hold unlocked Field Lock\n"); return 1;
     }
-    touch(300,250,true,100); touch(160,250,true,100); touch(160,250,false,300);
-    if(!pl_is_unlocked()) { fprintf(stderr,"Field Lock hold/swipe failed\n"); return 1; }
+    touch(205,250,true,2200); touch(205,250,false,100);
+    if(!pl_is_unlocked()) { fprintf(stderr,"Field Lock hold-only failed\n"); return 1; }
     /* V2 opens Music by default, then navigate to Pack. */
     if(!find_visible_button(lv_screen_active(),"PLAY") || !press_button("PACK",100)) return 1;
     const char *names[]={"START","VENT","STOP"};
@@ -427,8 +426,6 @@ static int run_smoke(void)
     /* Explicitly lock before testing offline unlock; no equipment authorization. */
     if(!press_button("LOCK",100)) return 1;
     touch(205,250,true,2200); touch(205,250,false,100);
-    if(!centered_prompt("RELEASE, THEN SWIPE LEFT")) return 1;
-    touch(300,250,true,100); touch(160,250,true,100); touch(160,250,false,300);
     if(pl_is_unlocked() || !find_visible_button(lv_screen_active(),"PLAY") || !press_button("PACK",100)) {
         fprintf(stderr,"Offline navigation or equipment disarm failed\n"); return 1;
     }
@@ -436,6 +433,9 @@ static int run_smoke(void)
     if(!offline_start || !lv_obj_has_state(offline_start,LV_STATE_DISABLED)) return 1;
     mock_scenario(2); advance(300);
     if(pl_is_unlocked()) { fprintf(stderr,"Unexpected rearm after reconnect\n"); return 1; }
+    if(!press_button("HOLD TO REARM",900) || !pl_is_unlocked()) {
+        fprintf(stderr,"Explicit rearm failed\n"); return 1;
+    }
     mock_scenario(3); advance(300);
     if (!smoke_flushes) {
         fprintf(stderr, "Smoke test did not render any frames\n");
