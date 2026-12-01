@@ -23,3 +23,5 @@ bool pl_discovery_request(void);
 int pl_discovery_snapshot(char *out,size_t cap);
 
 const char *pl_wifi_status_text(void);
+
+bool pl_reconnecting(void);
