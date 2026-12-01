@@ -56,6 +56,29 @@ static esp_netif_t *station_netif;
 static atomic_bool discovery_pending;
 static char discovered_url[256];
 static atomic_int discovery_state;
+enum { WIFI_IDLE, WIFI_JOINING, WIFI_WAIT_IP, WIFI_READY, WIFI_STOPPING };
+static atomic_int wifi_phase, wifi_reason;
+static atomic_uint wifi_phase_ms, retry_ms;
+static bool wifi_configured;
+static unsigned now_ms(void) { return (unsigned)(esp_timer_get_time()/1000); }
+static void wifi_transition(int phase) { atomic_store(&wifi_phase_ms,now_ms()); atomic_store(&wifi_phase,phase); }
+const char *pl_wifi_status_text(void)
+{
+    if(!atomic_load(&wifi_ready)) return "WI-FI UNAVAILABLE";
+    if(atomic_load(&scan_running)||atomic_load(&scan_pending)) return "SCANNING WI-FI";
+    if(!wifi_configured) return "SELECT A WI-FI NETWORK";
+    switch(atomic_load(&wifi_phase)) {
+    case WIFI_JOINING: return "JOINING WI-FI";
+    case WIFI_WAIT_IP: return "WAITING FOR IP";
+    case WIFI_READY: return "WI-FI OK / TESTING PACK";
+    case WIFI_STOPPING: return "RESETTING WI-FI LINK";
+    default: switch(atomic_load(&wifi_reason)) {
+        case WIFI_REASON_NO_AP_FOUND: return "NETWORK NOT FOUND / RETRY";
+        case WIFI_REASON_AUTH_FAIL: case WIFI_REASON_HANDSHAKE_TIMEOUT: case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT: return "AUTH FAILED / CHECK PASSWORD";
+        default: return "OFFLINE / RETRY PENDING";
+    }
+    }
+}
 
 
 static bool endpoint_url(const char *path, char url[ENDPOINT_SIZE])
@@ -221,9 +244,32 @@ static void probe_capabilities(void)
 }
 static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
-    (void)arg; (void)data;
-    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) { connected = false; atomic_fetch_add(&connection_generation,1); pl_set_unlocked(false); }
-    if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) connected = true;
+    (void)arg;
+    if(base==WIFI_EVENT && id==WIFI_EVENT_STA_DISCONNECTED) {
+        const wifi_event_sta_disconnected_t *event=data;
+        connected=false;
+        atomic_fetch_add(&connection_generation,1);
+        pl_set_unlocked(false);
+        atomic_store(&wifi_reason,event?event->reason:0);
+        atomic_store(&retry_ms,now_ms()+5000);
+        wifi_transition(WIFI_IDLE);
+        ESP_LOGW(TAG,"Wi-Fi disconnected: reason=%d; retry in 5 seconds",atomic_load(&wifi_reason));
+    } else if(base==WIFI_EVENT && id==WIFI_EVENT_STA_CONNECTED) {
+        wifi_transition(WIFI_WAIT_IP);
+        ESP_LOGI(TAG,"Wi-Fi associated; waiting for IP");
+    } else if(base==IP_EVENT && id==IP_EVENT_STA_GOT_IP) {
+        const ip_event_got_ip_t *event=data;
+        connected=true;
+        atomic_store(&wifi_reason,0);
+        wifi_transition(WIFI_READY);
+        if(event) ESP_LOGI(TAG,"Wi-Fi address " IPSTR "; checking equipment",IP2STR(&event->ip_info.ip));
+    } else if(base==IP_EVENT && id==IP_EVENT_STA_LOST_IP) {
+        connected=false;
+        atomic_fetch_add(&connection_generation,1);
+        pl_set_unlocked(false);
+        wifi_transition(WIFI_WAIT_IP);
+        ESP_LOGW(TAG,"Wi-Fi lost IP address");
+    }
 }
 static bool fetch_status(protonlink_status_t *out)
 {
@@ -481,7 +527,24 @@ static void poll_task(void *arg)
 {
     (void)arg;
     for (;;) {
-        if(atomic_exchange(&scan_pending,false)) perform_scan();
+        int phase=atomic_load(&wifi_phase);
+        unsigned age=now_ms()-atomic_load(&wifi_phase_ms);
+        bool scanning=atomic_load(&scan_pending);
+        if((phase==WIFI_JOINING || phase==WIFI_WAIT_IP) && (scanning || age>=30000)) {
+            wifi_transition(WIFI_STOPPING);
+            ESP_LOGI(TAG,"%s; disconnecting before retry or scan",scanning?"Scan requested":"Wi-Fi connection timed out");
+            esp_err_t err=esp_wifi_disconnect();
+            if(err!=ESP_OK) {
+                ESP_LOGW(TAG,"Wi-Fi disconnect: %s",esp_err_to_name(err));
+                atomic_store(&retry_ms,now_ms()+5000);
+                wifi_transition(WIFI_IDLE);
+            }
+        } else if(phase==WIFI_STOPPING && age>=5000) {
+            atomic_store(&retry_ms,now_ms()+5000);
+            wifi_transition(WIFI_IDLE);
+        } else if(scanning && (phase==WIFI_IDLE || phase==WIFI_READY)) {
+            if(atomic_exchange(&scan_pending,false)) perform_scan();
+        }
         if(atomic_exchange(&discovery_pending,false)) discover_equipment();
         if (!connected) {
             command_request_t abandoned;
@@ -492,7 +555,17 @@ static void poll_task(void *arg)
             xSemaphoreTake(mutex,portMAX_DELAY);
             if(song_state==PL_SYNC_PENDING || song_state==PL_SYNC_READY) song_state=PL_SYNC_UNAVAILABLE;
             xSemaphoreGive(mutex);
-            esp_wifi_connect();
+            if(wifi_configured && !atomic_load(&scan_pending) && atomic_load(&wifi_phase)==WIFI_IDLE &&
+               (int32_t)(now_ms()-atomic_load(&retry_ms))>=0) {
+                wifi_transition(WIFI_JOINING);
+                esp_err_t err=esp_wifi_connect();
+                if(err==ESP_OK) ESP_LOGI(TAG,"Joining configured Wi-Fi; awaiting association event");
+                else {
+                    ESP_LOGW(TAG,"Wi-Fi connect request failed: %s",esp_err_to_name(err));
+                    atomic_store(&retry_ms,now_ms()+5000);
+                    wifi_transition(WIFI_IDLE);
+                }
+            }
         } else {
             command_request_t request;
             if (requests && xQueueReceive(requests,&request,0)==pdTRUE) { execute_request(&request); atomic_store(&busy,false); }
@@ -529,6 +602,7 @@ void protonlink_network_start(void)
 {
     pl_connection_t config;
     pl_connection_load(&config);
+    wifi_configured=config.ssid[0]!=0;
     if (!config.ssid[0]) ESP_LOGI(TAG, "Wi-Fi not configured; starting discovery-capable station");
     mutex = xSemaphoreCreateMutex();
     if (!mutex) return;
@@ -542,13 +616,16 @@ void protonlink_network_start(void)
     PL_NET_TRY(esp_wifi_set_storage(WIFI_STORAGE_RAM));
     PL_NET_TRY(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL));
     PL_NET_TRY(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
+    PL_NET_TRY(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_LOST_IP, wifi_event, NULL));
     wifi_config_t wifi = {0};
     memcpy(wifi.sta.ssid, config.ssid, strlen(config.ssid));
     memcpy(wifi.sta.password, config.password, strlen(config.password));
     strcpy(status_url, config.status_url);
     PL_NET_TRY(esp_wifi_set_mode(WIFI_MODE_STA));
-    PL_NET_TRY(esp_wifi_set_config(WIFI_IF_STA, &wifi));
+    if(wifi_configured) PL_NET_TRY(esp_wifi_set_config(WIFI_IF_STA, &wifi));
     PL_NET_TRY(esp_wifi_start());
+    atomic_store(&retry_ms,now_ms());
+    wifi_transition(WIFI_IDLE);
     atomic_store(&wifi_ready,true);
     if (xTaskCreate(poll_task, "gpstar_poll", 6144, NULL, 4, NULL) != pdPASS)
         ESP_LOGE(TAG, "Unable to start telemetry task");
