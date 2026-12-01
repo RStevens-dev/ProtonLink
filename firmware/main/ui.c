@@ -1493,7 +1493,7 @@ static void connection_test_defaults(lv_event_t *e)
     (void)e;
     lv_textarea_set_text(connection_fields[0],"ProtonPack_Ryan");
     lv_textarea_set_text(connection_fields[1],"555-2368");
-    lv_textarea_set_text(connection_fields[2],"http://protonpack_ryan.local/status");
+    lv_textarea_set_text(connection_fields[2],"http://192.168.1.2/status");
     connection_password_edited=true;
     lv_label_set_text(connection_notice,"WPA2-Personal test settings. Save & restart.");
 }
@@ -1545,7 +1545,7 @@ static void scan_select(lv_event_t *e)
         if(!entry->secured) lv_textarea_set_placeholder_text(connection_fields[1],"Open network");
         else lv_textarea_set_placeholder_text(connection_fields[1],"Enter network password");
         /* DHCP gateway is tested after joining; keep manual URL editable. */
-        lv_textarea_set_text(connection_fields[2],"http://192.168.4.1/status");
+        lv_textarea_set_text(connection_fields[2],"http://192.168.1.2/status");
     }
     show_page(connection_page);
     lv_label_set_text(connection_notice,entry->secured?"Enter password if needed; save to join":"Open Wi-Fi selected; save to join");
@@ -1568,7 +1568,7 @@ static void create_connection_page(lv_obj_t *root)
     menu_title(connection_page,"PACK CONNECTION",58);
     connection_state=label_at(connection_page,"OFFLINE",0,61,MENU_AMBER);
     lv_obj_set_width(connection_state,410); lv_obj_set_style_text_align(connection_state,LV_TEXT_ALIGN_CENTER,0);
-    const char *const labels[] = {"Wi-Fi network name", "Password (blank for open Wi-Fi)", "http://protonpack_ryan.local/status"};
+    const char *const labels[] = {"Wi-Fi network name", "Password (blank for open Wi-Fi)", "http://192.168.1.2/status"};
     const int limits[] = {32, 63, 255};
     for (int i=0; i<3; ++i) {
         lv_obj_t *input = lv_textarea_create(connection_page);
