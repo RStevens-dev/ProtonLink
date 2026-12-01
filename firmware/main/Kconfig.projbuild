@@ -7,7 +7,7 @@ config PROTONLINK_WIFI_PASSWORD
     default "555-2368"
 config PROTONLINK_STATUS_URL
     string "Attenuator status URL"
-    default "http://protonpack_ryan.local/status"
+    default "http://192.168.1.2/status"
 config PROTONLINK_ENABLE_CONTROL
     bool "Enable experimental GPStar control"
     default n
