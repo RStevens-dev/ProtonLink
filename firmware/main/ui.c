@@ -61,7 +61,8 @@ static void connection_setup(lv_event_t *event);
 static lv_obj_t *music_summary, *music_state, *menu_summary, *menu_indicator;
 static lv_obj_t *pack_values[4], *diagnostic_values[9], *sensor_values[12], *readiness_values[5];
 static unsigned sensor_page_index;
-static lv_obj_t *sensor_page_label;
+static lv_obj_t *sensor_page_label, *power_diag, *system_diag, *power_values[4], *system_values[4];
+static uint32_t ui_started_at;
 
 enum {
     MENU_BG=0x030503, MENU_BAR=0x171915, MENU_CARD=0x141913, MENU_EDGE=0x67685e,
@@ -173,7 +174,7 @@ static void show_page(lv_obj_t *page)
 {
     v2_cancel();
     active_page=page; page_entered=lv_tick_get();
-    lv_obj_t *pages[]={quick,field,monitor,menu,library,pack_info,music_page,mixer,diagnostics,sensors,readiness,settings,audio_presets,field_layout,display_page,effects_page,era_page,stream_page,catalog_tools,catalog_editor,playlist_page,profile_page,connection_page,v2_pack,v2_default,scan_page};
+    lv_obj_t *pages[]={quick,field,monitor,menu,library,pack_info,music_page,mixer,diagnostics,sensors,readiness,settings,audio_presets,field_layout,display_page,effects_page,era_page,stream_page,catalog_tools,catalog_editor,playlist_page,profile_page,connection_page,v2_pack,v2_default,scan_page,power_diag,system_diag};
     for(unsigned i=0;i<sizeof(pages)/sizeof(pages[0]);i++) {
         if(pages[i]==page) lv_obj_remove_flag(pages[i],LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(pages[i],LV_OBJ_FLAG_HIDDEN);
@@ -804,6 +805,29 @@ static void update_subsystems(const protonlink_status_t *s, bool armed, bool bus
         bool warning=(i==5 && s->crossed_streams)||(i==6 && s->lockout);
         lv_obj_set_style_text_color(sensor_values[i],lv_color_hex(!ui_online?MENU_MUTED:warning?MENU_ALERT:MENU_ACTIVE),0);
     }
+    if(active_page==power_diag) {
+#ifndef PROTONLINK_DESKTOP
+        pl_power_t p=pl_power_snapshot();
+        char pct[24]="Unavailable";
+        if(p.valid && p.present && p.percent>=0 && p.percent<=100) snprintf(pct,sizeof(pct),"%d%%",p.percent);
+        const char *values[]={pct,!p.valid?"Unknown":p.present?"Yes":"No",!p.valid?"Unknown":p.charging?"Yes":"No",!p.valid?"Unknown":p.usb?"Connected":"Disconnected"};
+#else
+        const char *values[]={"78% (simulated)","Yes (simulated)","No (simulated)","Simulated"};
+#endif
+        for(int i=0;i<4;i++) lv_label_set_text(power_values[i],values[i]);
+    }
+    if(active_page==system_diag) {
+        char signal[24]="Unavailable", uptime[24];
+#ifndef PROTONLINK_DESKTOP
+        int dbm;
+        if(pl_wifi_signal(&dbm)) snprintf(signal,sizeof(signal),"%d dBm",dbm);
+#else
+        if(ui_online) snprintf(signal,sizeof(signal),"-58 dBm (simulated)");
+#endif
+        snprintf(uptime,sizeof(uptime),"%lu seconds",(unsigned long)(lv_tick_elaps(ui_started_at)/1000));
+        const char *values[]={signal,ui_online?"Linked":"Offline",uptime,armed?"Armed":"Disarmed"};
+        for(int i=0;i<4;i++) lv_label_set_text(system_values[i],values[i]);
+    }
     lv_label_set_text(music_summary,ui_online?track_readout:"TELEMETRY UNAVAILABLE");
     lv_label_set_text(music_state,!ui_online || !s->music_known?"TRANSPORT UNAVAILABLE":
                       s->paused?"PAUSED":s->playing?"PLAYING":"STOPPED");
@@ -924,15 +948,15 @@ static void subsystem_swipe(lv_event_t *e)
 {
     (void)e;
     if(field_locked || !horizontal_gestures || gesture_active || v2_hold>=0) return;
-    lv_obj_t *pages[]={v2_pack,mixer,music_page,stream_page,menu};
+    lv_obj_t *pages[]={v2_pack,mixer,music_page,menu};
     lv_indev_t *indev=lv_indev_active();
     if(!indev) return;
     lv_dir_t direction=lv_indev_get_gesture_dir(indev);
     if(direction!=LV_DIR_LEFT && direction!=LV_DIR_RIGHT) return;
-    for(int i=0;i<5;i++) {
+    for(int i=0;i<4;i++) {
         if(active_page==pages[i]) {
             lv_indev_wait_release(indev);
-            show_page(pages[(i+(direction==LV_DIR_LEFT?1:4))%5]);
+            show_page(pages[(i+(direction==LV_DIR_LEFT?1:3))%4]);
             return;
         }
     }
@@ -1040,8 +1064,10 @@ static void create_subsystems(lv_obj_t *root)
     pack_info=subsystem_page(root,"PACK INFO",menu);
     music_page=subsystem_page(root,"MUSIC",menu);
     mixer=subsystem_page(root,"AUDIO MIXER",menu);
-    diagnostics=subsystem_page(root,"DIAGNOSTICS",menu);
     sensors=subsystem_page(root,"LIVE SENSORS",menu);
+    diagnostics=subsystem_page(root,"DIAGNOSTICS",sensors);
+    power_diag=subsystem_page(root,"WATCH POWER",sensors);
+    system_diag=subsystem_page(root,"SYSTEM / WI-FI",sensors);
     readiness=subsystem_page(root,"STARTUP CHECK",pack_info);
     settings=subsystem_page(root,"SETTINGS",menu);
     audio_presets=subsystem_page(root,"AUDIO PRESETS",settings);
@@ -1115,8 +1141,16 @@ static void create_subsystems(lv_obj_t *root)
     lv_obj_set_pos(prev,32,292); lv_obj_set_pos(next,212,292);
     lv_obj_add_event_cb(prev,sensor_page_event,LV_EVENT_CLICKED,(void *)(intptr_t)-1);
     lv_obj_add_event_cb(next,sensor_page_event,LV_EVENT_CLICKED,(void *)(intptr_t)1);
-    lv_obj_set_height(navigation(sensors,"PACK INFO / CHECKS",32,364,346,pack_info),54);
-    lv_obj_set_height(navigation(sensors,"DIAGNOSTICS",32,424,346,diagnostics),54);
+    lv_obj_set_height(navigation(sensors,"WATCH POWER",32,364,166,power_diag),54);
+    lv_obj_set_height(navigation(sensors,"SYSTEM / WI-FI",212,364,166,system_diag),54);
+    lv_obj_set_height(navigation(sensors,"PACK INFO",32,424,166,pack_info),54);
+    lv_obj_set_height(navigation(sensors,"DIAGNOSTICS",212,424,166,diagnostics),54);
+    static const char *power_keys[]={"BATTERY","BATTERY PRESENT","CHARGING","USB POWER"};
+    static const char *system_keys[]={"WI-FI SIGNAL","EQUIPMENT LINK","UI UPTIME","CONTROLS"};
+    for(int i=0;i<4;i++) {
+        power_values[i]=menu_value(power_diag,power_keys[i],32,88+i*92,346,78);
+        system_values[i]=menu_value(system_diag,system_keys[i],32,88+i*92,346,78);
+    }
 
     diagnostics_art=pl_face_create(diagnostics,72,120);
     static const char *diag_keys[]={"PACK","WAND","RIBBON","LID","WAND POWER","BARREL","CYCLOTRON","VENT STATE","FIRING"};
@@ -1632,7 +1666,7 @@ static void connection_discover(lv_event_t *e)
 static void create_connection_page(lv_obj_t *root)
 {
     connection_page = page_new(root, MENU_BG);
-    menu_title(connection_page,"PACK CONNECTION",58);
+    menu_title(connection_page,"EQUIPMENT LINK",58);
     connection_state=label_at(connection_page,"OFFLINE",0,61,MENU_AMBER);
     lv_obj_set_width(connection_state,410); lv_obj_set_style_text_align(connection_state,LV_TEXT_ALIGN_CENTER,0);
     const char *const labels[] = {"Wi-Fi network name", "Password (blank for open Wi-Fi)", "http://192.168.1.2/status"};
@@ -1650,7 +1684,7 @@ static void create_connection_page(lv_obj_t *root)
         lv_obj_add_event_cb(input,connection_focus,LV_EVENT_CLICKED,NULL);
         if(i==0)lv_obj_add_event_cb(input,connection_ssid_changed,LV_EVENT_VALUE_CHANGED,NULL);
     }
-    lv_textarea_set_password_mode(connection_fields[1],false);
+    lv_textarea_set_password_mode(connection_fields[1],true);
     lv_textarea_set_password_show_time(connection_fields[1],0);
     lv_obj_add_event_cb(connection_fields[1],connection_password_change,LV_EVENT_VALUE_CHANGED,NULL);
     catalog_button(connection_page,"BACK",28,236,140,connection_action,0);
@@ -2025,6 +2059,7 @@ static void update_watch_status(void)
 }
 void protonlink_ui_create(void)
 {
+    ui_started_at=lv_tick_get();
     pl_catalog_load();
     load_preferences();
     lv_obj_t *root=lv_screen_active();
@@ -2276,6 +2311,9 @@ void protonlink_ui_create(void)
         lv_obj_add_event_cb(swipe_pages[i],subsystem_swipe,LV_EVENT_GESTURE,NULL);
     }
     engage_lock();
+    pl_connection_t initial_config;
+    pl_connection_load(&initial_config);
+    if(!pl_connection_valid(&initial_config)) connection_setup(NULL);
     lv_timer_create(gesture_tick,20,NULL);
     refresh(NULL);
     lv_timer_create(refresh,250,NULL);
