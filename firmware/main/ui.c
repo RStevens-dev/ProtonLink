@@ -1389,6 +1389,8 @@ static void connection_focus(lv_event_t *event)
     lv_keyboard_set_textarea(connection_keyboard,connection_edit_input);
     lv_obj_remove_flag(connection_editor,LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(connection_editor);
+    lv_obj_update_layout(connection_editor);
+    lv_obj_align(connection_keyboard,LV_ALIGN_TOP_LEFT,26,179);
 }
 
 static void connection_password_change(lv_event_t *e)
@@ -1596,8 +1598,11 @@ static void create_connection_page(lv_obj_t *root)
     lv_obj_set_height(catalog_button(connection_editor,"CANCEL",44,122,154,connection_keyboard_done,0),48);
     lv_obj_set_height(catalog_button(connection_editor,"DONE",212,122,154,connection_keyboard_done,1),48);
     connection_keyboard=lv_keyboard_create(connection_editor);
-    lv_obj_set_pos(connection_keyboard,26,179); lv_obj_set_size(connection_keyboard,358,277);
     wearable_keyboard(connection_keyboard);
+    /* LVGL keyboards default to BOTTOM_MID alignment. Set both alignment
+       and offsets explicitly; set_pos alone retains the inherited anchor. */
+    lv_obj_set_size(connection_keyboard,358,277);
+    lv_obj_align(connection_keyboard,LV_ALIGN_TOP_LEFT,26,179);
     lv_obj_add_event_cb(connection_keyboard,connection_keyboard_done,LV_EVENT_CANCEL,NULL);
     lv_obj_add_event_cb(connection_keyboard,connection_keyboard_done,LV_EVENT_READY,(void *)(intptr_t)1);
     lv_obj_add_flag(connection_editor,LV_OBJ_FLAG_HIDDEN);
@@ -1663,7 +1668,7 @@ static void create_catalog_pages(lv_obj_t *root)
     lv_obj_set_style_border_color(edit_keyboard,lv_color_hex(MENU_EDGE),LV_PART_ITEMS);
     lv_obj_set_style_text_color(edit_keyboard,lv_color_hex(MENU_TEXT),LV_PART_ITEMS);
     wearable_keyboard(edit_keyboard);
-    lv_obj_align(edit_keyboard,LV_ALIGN_BOTTOM_MID,0,-38);
+    lv_obj_align(edit_keyboard,LV_ALIGN_TOP_LEFT,26,221);
     lv_obj_add_event_cb(edit_keyboard,editor_action,LV_EVENT_READY,(void *)(intptr_t)1);
     lv_obj_add_event_cb(edit_keyboard,editor_action,LV_EVENT_CANCEL,NULL);
     catalog_button(library,"SEARCH",30,141,170,editor_button,EDIT_SEARCH);
