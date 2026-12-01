@@ -18,6 +18,8 @@ static SDL_Thread *thread;
 static bool active, stopping, control_allowed, unlocked, busy;
 static bool has_status;
 static uint32_t last_status, available_options;
+static bool modern_pack_supported, pack_generation_known;
+static bool modern_wand_supported, wand_generation_known;
 static protonlink_status_t current;
 static job_t pending;
 static pl_command_result_t outcome = PL_RESULT_NONE;
@@ -96,6 +98,10 @@ static bool status_read(protonlink_status_t *out)
     if (ok) {
         SDL_LockMutex(mutex);
         out->advertised_options = available_options;
+        out->modern_pack = modern_pack_supported;
+        out->pack_generation_known = pack_generation_known;
+        out->modern_wand = modern_wand_supported;
+        out->wand_generation_known = wand_generation_known;
         current = *out;
         has_status = true;
         last_status = SDL_GetTicks();
@@ -199,6 +205,48 @@ static int worker(void *unused)
         SDL_UnlockMutex(mutex);
     }
     free(spec);
+    char *device = NULL;
+    if(request("/bridge/config/device",false,65536,&device)) {
+        SDL_LockMutex(mutex);
+        available_options=pl_options_filter_device(device,available_options);
+        SDL_UnlockMutex(mutex);
+        free(device);
+    }
+    /* New Attenuator firmware does not prove the pack uses an ESP32.
+       Discover pack type independently before offering pack-side optional writes. */
+    /* Preference reads may arrive after the Attenuator acknowledges the
+       settings request. Retry the read but never guess a hardware version. */
+    const char *kind[] = {"pack","wand"};
+    for(int device=0;device<2 && !stopped();device++) {
+        char route[64], *response=NULL;
+        snprintf(route,sizeof(route),"/bridge/settings/%s",kind[device]);
+        if(request(route,false,4096,&response)) free(response);
+        snprintf(route,sizeof(route),"/bridge/config/%s",kind[device]);
+        for(int attempt=0;attempt<4 && !stopped();attempt++) {
+            SDL_Delay(350);
+            response=NULL;
+            if(!request(route,false,65536,&response)) continue;
+            cJSON *config=cJSON_Parse(response);
+            const cJSON *prefs=cJSON_GetObjectItemCaseSensitive(config,"prefsAvailable");
+            const cJSON *modern=cJSON_GetObjectItemCaseSensitive(config,
+                device==0?"esp32Pack":"esp32Wand");
+            bool known=cJSON_IsTrue(prefs) && cJSON_IsBool(modern);
+            if(known) {
+                SDL_LockMutex(mutex);
+                if(device==0) {
+                    pack_generation_known=true;
+                    modern_pack_supported=cJSON_IsTrue(modern);
+                } else {
+                    wand_generation_known=true;
+                    modern_wand_supported=cJSON_IsTrue(modern);
+                }
+                SDL_UnlockMutex(mutex);
+            }
+            cJSON_Delete(config);
+            free(response);
+            if(known) break;
+        }
+    }
 
     while (!stopped()) {
         protonlink_status_t status;

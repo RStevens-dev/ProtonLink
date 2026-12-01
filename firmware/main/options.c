@@ -38,27 +38,48 @@ const char *pl_option_label(pl_option_t o,const protonlink_status_t *s)
     return entry->alternate_label && (s->option_values & (1u<<o))?entry->alternate_label:entry->label;
 }
 
+const char *pl_option_lock_reason(pl_option_t o,const protonlink_status_t *s)
+{
+    if(!s || !s->online) return "NO LINK";
+    if(o<0 || o>=PL_OPT_COUNT) return "INVALID";
+    if(!(s->advertised_options & (1u<<o))) return "NO API";
+    if(o<=PL_OPT_SHUFFLE)
+        return (s->known_options & (1u<<o)) ? NULL : "NO STATUS";
+    /* Pack-side controls must know the hardware generation, but GPStar I
+       supports shared routes too. Do not treat GPStar I as GPStar II. */
+    if(!s->pack_generation_known) return "PACK UNKNOWN";
+    if(o<=PL_OPT_DIRECTION) {
+        if(!(s->known_options & (1u<<o))) return "NO STATUS";
+        if(!s->transition_known || s->ramping || s->firing || s->lockout ||
+           strcmp(s->temperature,"Normal")) return "PACK BUSY";
+        return NULL;
+    }
+    if(!s->transition_known || s->ramping || s->firing || s->lockout ||
+       strcmp(s->temperature,"Normal")) return "PACK BUSY";
+    const option_t *entry=&options[o];
+    if(o<=PL_OPT_2024) {
+        /* GPStar I and II both have the firmware's movie-era routes. */
+        if(s->pack_on || strcmp(s->wand_power,"Idle")) return "MUST BE IDLE";
+        if(!strcmp(s->theme,"Unknown")) return "NO THEME";
+        if(!strcmp(s->theme,entry->value)) return "ALREADY SET";
+    } else {
+        if(!s->pack_on) return "PACK OFF";
+        if(!s->stream_change_known || !s->stream_change_reported) return "STREAM LOCK";
+        if(!s->vg_mode || strcmp(s->cable,"Connected") ||
+           (strcmp(s->mode,"Super Hero") && strcmp(s->mode,"Upgraded")) ||
+           (strcmp(s->cyclotron,"Normal") && strcmp(s->cyclotron,"Active"))) return "MODE LOCK";
+        if(!strcmp(s->stream,"Unknown")) return "NO STREAM";
+        if(!strcmp(s->stream,entry->value)) return "ALREADY SET";
+    }
+    return NULL;
+}
+
 const char *pl_option_path(pl_option_t o,const protonlink_status_t *s)
 {
-    if(!s || !s->online || o<0 || o>=PL_OPT_COUNT || !(s->advertised_options & (1u<<o))) return NULL;
+    if(pl_option_lock_reason(o,s)) return NULL;
     const option_t *entry=&options[o];
-    if(o<=PL_OPT_DIRECTION) {
-        if(!(s->known_options & (1u<<o))) return NULL;
-        if(o>=PL_OPT_SMOKE && (!s->transition_known || s->ramping || s->firing || s->lockout ||
-                              strcmp(s->temperature,"Normal"))) return NULL;
-        return (s->option_values & (1u<<o))?entry->alternate:entry->path;
-    }
-    if(!s->transition_known || s->ramping || s->firing || s->lockout || strcmp(s->temperature,"Normal")) return NULL;
-    if(o<=PL_OPT_2024) {
-        if(!s->modern_pack || s->pack_on || strcmp(s->wand_power,"Idle") || !strcmp(s->theme,"Unknown") ||
-           !strcmp(s->theme,entry->value)) return NULL;
-    } else {
-        if(!s->pack_on || !s->stream_change_reported || !s->vg_mode || strcmp(s->cable,"Connected") ||
-           (strcmp(s->mode,"Super Hero") && strcmp(s->mode,"Upgraded")) ||
-           (strcmp(s->cyclotron,"Normal") && strcmp(s->cyclotron,"Active")) ||
-           !strcmp(s->stream,"Unknown") || !strcmp(s->stream,entry->value)) return NULL;
-    }
-    return entry->path;
+    return o<=PL_OPT_DIRECTION && (s->option_values & (1u<<o)) ?
+        entry->alternate : entry->path;
 }
 
 bool pl_option_confirmed(pl_option_t option, const protonlink_status_t *before,
@@ -77,6 +98,30 @@ static bool has_put(const cJSON *paths, const char *path)
 {
     const cJSON *route = cJSON_GetObjectItemCaseSensitive(paths, path);
     return cJSON_IsObject(cJSON_GetObjectItemCaseSensitive(route, "put"));
+}
+
+uint32_t pl_options_filter_device(const char *json, uint32_t advertised)
+{
+    cJSON *root = json && pl_json_depth_ok(json) ? cJSON_ParseWithOpts(json,NULL,true) : NULL;
+    const cJSON *modes=cJSON_GetObjectItemCaseSensitive(root,"streamModes");
+    if(cJSON_IsArray(modes)) {
+        for(int i=PL_OPT_PROTON;i<PL_OPT_COUNT;i++) {
+            const char *path=pl_option_candidate((pl_option_t)i,false);
+            const char *mode=path+strlen("/pack/stream/");
+            bool found=false;
+            const cJSON *item=NULL;
+            cJSON_ArrayForEach(item,modes) {
+                const cJSON *value=cJSON_GetObjectItemCaseSensitive(item,"value");
+                if(cJSON_IsString(value) && !strcmp(value->valuestring,mode)) {
+                    found=true;
+                    break;
+                }
+            }
+            if(!found) advertised &= ~(1u<<i);
+        }
+    }
+    cJSON_Delete(root);
+    return advertised;
 }
 
 uint32_t pl_options_from_openapi(const char *json)

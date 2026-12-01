@@ -25,6 +25,36 @@ From Field Lock, tap **Connection**. Your reference rig defaults to Wi-Fi SSID `
 
 The **ProtonLink connection** menu in `idf.py menuconfig` supplies defaults before on-watch settings have been saved. The default SSID is `ProtonPack_Ryan`, but the password is blank; change the defaults if your network differs. Existing saved settings take precedence. The firmware polls every two seconds and expires stale readings. The default build uses read-only telemetry over HTTP.
 
+## GPStar Core 6.2.x capability-aware features
+
+**Pack Info → Live Sensors** displays battery voltage, pack temperature
+(Celsius/Fahrenheit), wand current, crossed-stream state, lockout state,
+and whether firmware currently permits changing the stream. Missing values
+are displayed as **Unknown** instead of an assumed zero or a safe state.
+The **API Controls** count reports the optional PUT controls advertised
+by the currently connected device.
+
+The Effects, Movie Era, and Stream Mode pages check both the
+reported OpenAPI routes and the current equipment status. Every optional
+control stays visible and is disabled with a reason when unavailable
+(`NO API`, `PACK UNKNOWN`, `PACK BUSY`, `STREAM LOCK`, etc.).
+This includes smoke, vibration and direction when their requirements
+are missing. A stream route in OpenAPI does **not** override
+`canChangeStream: false`, nor a mode disabled in `/config/device.streamModes`.
+
+Both generations have shared movie-era routes. The native desktop and watch
+query `/settings/pack` and `/config/pack`, requiring fresh
+`prefsAvailable: true` and a boolean `esp32Pack` to classify GPStar I
+versus GPStar II; missing information leaves pack-side optional commands
+locked. GPStar I has no built-in pack Wi-Fi, but can use an external
+Attenuator. See [hardware capability matrix](../docs/GPSTAR_HARDWARE_CAPABILITIES.md)
+for the generation comparison and test cases.
+
+These capabilities are **not automatically hardware-verified** merely
+because the tests pass. Validate each newly available PUT command on the
+actual rig, starting with benign settings, and keep the one-second hold
+confirmation for power and vent commands.
+
 ## Experimental control (disabled by default)
 
 Enable **Enable experimental GPStar control** in menuconfig only on a controlled test rig. From Field Lock, hold the display for two seconds, release, then swipe left within five seconds. Hold the four cyclotron lights for 1.5 seconds to lock; tap them to toggle PKE Monitor. Hold START, STOP or VENT for one second to request a pack action. Drag a volume slider to the desired level and release. The target stays visible while the watch adjusts after 600 ms without another adjustment. The watch shows the reported level again when adjustment finishes or stops. The network task uses legacy volume step routes for all three channels, checking fresh reported volume after each successful HTTP request. It stops at the target, on overshoot, no observed progress, lock/link loss, rejection, or after 100 confirmed steps; the displayed value returns to reported telemetry. Only one request is active at a time. Music transport uses legacy routes. Commands run through a one-entry queue, fresh status check, and lock epoch; the next status sample is the authoritative display. A request already sent cannot be recalled. No automatic retries. The watch distinguishes a blocked request, a transport outcome it could not determine, HTTP rejection, acknowledgement, and a change observed in the next status sample. Hardware verification is pending. Do not enable experimental control for field use.

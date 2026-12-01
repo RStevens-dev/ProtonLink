@@ -46,7 +46,8 @@ static atomic_uint connection_generation;
 static unsigned capabilities_generation;
 static uint32_t advertised_options;
 static bool modern_pack;
-static enum { PROBE_ROUTES, PROBE_DEVICE, PROBE_REQUEST_PACK, PROBE_READ_PACK, PROBE_COMPLETE } probe_phase;
+static bool pack_generation_known, modern_wand, wand_generation_known;
+static enum { PROBE_ROUTES, PROBE_DEVICE, PROBE_REQUEST_PACK, PROBE_READ_PACK, PROBE_REQUEST_WAND, PROBE_READ_WAND, PROBE_COMPLETE } probe_phase;
 static unsigned probe_attempts;
 static unsigned received_generation;
 
@@ -144,6 +145,9 @@ static void probe_capabilities(void)
         capabilities_generation=generation;
         advertised_options=0;
         modern_pack=false;
+        pack_generation_known=false;
+        modern_wand=false;
+        wand_generation_known=false;
         probe_phase=PROBE_ROUTES;
     }
     char url[ENDPOINT_SIZE];
@@ -154,29 +158,13 @@ static void probe_capabilities(void)
             advertised_options = pl_options_from_openapi(api);
         free(api);
         if (!advertised_options) ESP_LOGI(TAG, "No compatible optional routes discovered");
-        probe_phase=advertised_options?PROBE_DEVICE:PROBE_COMPLETE;
+        probe_phase=PROBE_DEVICE;
         break;
     }
     case PROBE_DEVICE:
         if (endpoint_url("/config/device",url) && fetch_json(url,song_response,sizeof(song_response))) {
             cJSON *root=pl_json_depth_ok(song_response)?cJSON_ParseWithOpts(song_response,NULL,true):NULL;
-            const cJSON *modes=cJSON_GetObjectItemCaseSensitive(root,"streamModes");
-            if (cJSON_IsArray(modes)) {
-                const char prefix[] = "/pack/stream/";
-                for (int i=PL_OPT_PROTON; i<PL_OPT_COUNT; ++i) {
-                    const char *mode = pl_option_candidate(i,false) + sizeof(prefix) - 1;
-                    const cJSON *entry;
-                    bool found = false;
-                    cJSON_ArrayForEach(entry,modes) {
-                        const char *value = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(entry,"value"));
-                        if (value && !strcmp(value,mode)) {
-                            found = true;
-                            break;
-                        }
-                    }
-                    if (!found) advertised_options &= ~(1u<<i);
-                }
-            }
+            if(root) advertised_options=pl_options_filter_device(song_response,advertised_options);
             cJSON_Delete(root);
         }
         probe_phase=PROBE_REQUEST_PACK;
@@ -191,8 +179,30 @@ static void probe_capabilities(void)
             cJSON *root=pl_json_depth_ok(song_response)?cJSON_ParseWithOpts(song_response,NULL,true):NULL;
             if(cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root,"prefsAvailable"))) {
                 const cJSON *esp32=cJSON_GetObjectItemCaseSensitive(root,"esp32Pack");
-                if(cJSON_IsFalse(esp32)) advertised_options=0;
-                modern_pack=cJSON_IsTrue(esp32);
+                if(cJSON_IsBool(esp32)) {
+                    pack_generation_known=true;
+                    modern_pack=cJSON_IsTrue(esp32);
+                }
+                probe_phase=PROBE_REQUEST_WAND;
+            }
+            cJSON_Delete(root);
+        }
+        if(++probe_attempts>=3) probe_phase=PROBE_REQUEST_WAND;
+        break;
+    case PROBE_REQUEST_WAND:
+        if(endpoint_url("/settings/wand",url)) fetch_json(url,song_response,sizeof(song_response));
+        probe_attempts=0;
+        probe_phase=PROBE_READ_WAND;
+        break;
+    case PROBE_READ_WAND:
+        if(endpoint_url("/config/wand",url) && fetch_json(url,song_response,sizeof(song_response))) {
+            cJSON *root=pl_json_depth_ok(song_response)?cJSON_ParseWithOpts(song_response,NULL,true):NULL;
+            if(cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root,"prefsAvailable"))) {
+                const cJSON *esp32=cJSON_GetObjectItemCaseSensitive(root,"esp32Wand");
+                if(cJSON_IsBool(esp32)) {
+                    wand_generation_known=true;
+                    modern_wand=cJSON_IsTrue(esp32);
+                }
                 probe_phase=PROBE_COMPLETE;
             }
             cJSON_Delete(root);
@@ -216,6 +226,9 @@ static bool fetch_status(protonlink_status_t *out)
     if(probe_phase==PROBE_COMPLETE && capabilities_generation==generation) {
         out->advertised_options=advertised_options;
         out->modern_pack=modern_pack;
+        out->pack_generation_known=pack_generation_known;
+        out->modern_wand=modern_wand;
+        out->wand_generation_known=wand_generation_known;
     }
     return true;
 }

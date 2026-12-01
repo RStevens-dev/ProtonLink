@@ -200,8 +200,10 @@ static bool check_optional_telemetry(void)
     protonlink_status_t s;
     const char *status="{\"pack\":\"Idle\",\"firing\":\"Idle\",\"volMaster\":20,\"volEffects\":25,\"volMusic\":15,"
                        "\"power\":\"4\",\"musicLooping\":false,\"musicShuffled\":true,\"vgMode\":true,"
-                       "\"canChangeStream\":true,\"theme\":\"1984\"}";
-    if(!protonlink_decode(status,&s) || s.power_level!=4 || !s.vg_mode || !s.stream_change_reported) return false;
+                       "\"canChangeStream\":true,\"battVoltage\":\"5.21\",\"packTempC\":\"0\",\"theme\":\"1984\"}";
+    if(!protonlink_decode(status,&s) || s.power_level!=4 || !s.vg_mode || !s.stream_change_reported ||
+       !s.battery_voltage_known || s.battery_voltage!=5.21 ||
+       !s.pack_temp_c_known || s.pack_temp_c!=0 || s.pack_temp_f_known) return false;
     return s.known_options==((1u<<PL_OPT_REPEAT)|(1u<<PL_OPT_SHUFFLE)) &&
            s.option_values==(1u<<PL_OPT_SHUFFLE) && !s.advertised_options;
 }
@@ -235,7 +237,14 @@ static bool check_openapi_discovery(void)
     strcpy(document, prefix);
     memset(document + strlen(prefix), 'x', padding);
     strcpy(document + strlen(prefix) + padding, suffix);
-    return pl_options_from_openapi(document) == ((1u << PL_OPT_MUTE) | (1u << PL_OPT_STASIS));
+    const uint32_t flags=pl_options_from_openapi(document);
+    if(flags!=((1u<<PL_OPT_MUTE)|(1u<<PL_OPT_STASIS))) return false;
+    const char *allowed="{\"streamModes\":[{\"value\":\"stasis\"}]}";
+    const char *disabled="{\"streamModes\":[{\"value\":\"proton\"}]}";
+    if(pl_options_filter_device(allowed,flags)!=flags) return false;
+    if(pl_options_filter_device(disabled,flags)!=(1u<<PL_OPT_MUTE)) return false;
+    if(pl_options_filter_device("{}",flags)!=flags) return false;
+    return true;
 }
 
 static bool check_gpstar_status(void)
@@ -245,13 +254,42 @@ static bool check_gpstar_status(void)
         strcmp(status.theme, "2021") || strcmp(status.stream, "Stasis Stream") ||
         status.master != 65 || !status.stream_change_reported) return false;
 
+    if(!status.battery_voltage_known || status.battery_voltage<5 ||
+       !status.pack_temp_c_known || status.pack_temp_c!=31 ||
+       !status.pack_temp_f_known || !status.wand_amps_known ||
+       !status.stream_change_known || !status.crossed_streams_known ||
+       status.crossed_streams || !status.lockout_known || status.lockout)
+        return false;
     status.advertised_options = (1u << PL_OPT_STASIS) | (1u << PL_OPT_PROTON) |
                                 (1u << PL_OPT_2021) | (1u << PL_OPT_2024);
     if (pl_option_path(PL_OPT_STASIS, &status) || !pl_option_path(PL_OPT_PROTON, &status)) return false;
     status.pack_on = false;
     status.modern_pack = true;
+    status.pack_generation_known = true;
     strcpy(status.wand_power, "Idle");
-    return !pl_option_path(PL_OPT_2021, &status) && pl_option_path(PL_OPT_2024, &status);
+    if(pl_option_path(PL_OPT_2021,&status) || !pl_option_path(PL_OPT_2024,&status)) return false;
+    /* GPStar I has shared era routes; do not mislabel them II-only. */
+    status.modern_pack = false;
+    if(!pl_option_path(PL_OPT_2024,&status)) return false;
+    /* Unknown hardware must fail closed, even if Attenuator API advertises it. */
+    status.pack_generation_known = false;
+    if(pl_option_path(PL_OPT_2024,&status) ||
+       strcmp(pl_option_lock_reason(PL_OPT_2024,&status),"PACK UNKNOWN")) return false;
+    status.pack_generation_known = true;
+    status.advertised_options &= ~(1u << PL_OPT_2024);
+    if(pl_option_path(PL_OPT_2024,&status) ||
+       strcmp(pl_option_lock_reason(PL_OPT_2024,&status),"NO API")) return false;
+    status.advertised_options |= 1u << PL_OPT_2024;
+    status.pack_on = true;
+    if(pl_option_path(PL_OPT_2024,&status) ||
+       strcmp(pl_option_lock_reason(PL_OPT_2024,&status),"MUST BE IDLE")) return false;
+    status.pack_on = false;
+    status.advertised_options |= 1u << PL_OPT_SMOKE;
+    status.known_options |= 1u << PL_OPT_SMOKE;
+    if(!pl_option_path(PL_OPT_SMOKE,&status)) return false;
+    status.ramping = true;
+    return !pl_option_path(PL_OPT_SMOKE,&status) &&
+           !strcmp(pl_option_lock_reason(PL_OPT_SMOKE,&status),"PACK BUSY");
 }
 
 static bool check_option_guards(void)
