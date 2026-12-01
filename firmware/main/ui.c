@@ -1812,7 +1812,13 @@ static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
     if(!v2_pack) return;
     bool alarm=ui_online && (s->lockout || !strcmp(s->cyclotron,"Critical") || !strcmp(s->cyclotron,"Warning") || !strcmp(s->temperature,"Venting"));
     for(int i=0;i<5;i++) {
-        lv_label_set_text(v2_headers[i],!ui_online?"LINK LOST":alarm?"CHECK EQUIPMENT":s->firing?"FIRING":busy?"SYNCING":notice && lv_tick_elaps(notice_at)<2500?notice:armed?"LINKED":"READ ONLY");
+        lv_label_set_text(v2_headers[i],!ui_online?
+#ifndef PROTONLINK_DESKTOP
+        (pl_reconnecting()?"RECONNECTING":"LINK LOST"):
+#else
+        "LINK LOST":
+#endif
+        alarm?"CHECK EQUIPMENT":s->firing?"FIRING":busy?"SYNCING":notice && lv_tick_elaps(notice_at)<2500?notice:armed?"LINKED":"READ ONLY");
         lv_obj_set_style_text_color(v2_headers[i],lv_color_hex(alarm?MENU_ALERT:MENU_MUTED),0);
     }
     lv_label_set_text(v2_status,!ui_online?"LINK LOST":alarm?"CHECK EQUIPMENT":s->firing?"FIRING":s->pack_on?"PACK ACTIVE":"PACK STANDBY");
