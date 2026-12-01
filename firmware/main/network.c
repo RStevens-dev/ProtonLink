@@ -59,6 +59,15 @@ static atomic_int discovery_state;
 enum { WIFI_IDLE, WIFI_JOINING, WIFI_WAIT_IP, WIFI_READY, WIFI_STOPPING };
 static atomic_int wifi_phase, wifi_reason;
 static atomic_uint wifi_phase_ms, retry_ms;
+static atomic_uint reconnect_attempts, disconnect_count, http_failures;
+static atomic_bool telemetry_suspect;
+static atomic_int signal_dbm;
+static atomic_bool signal_known;
+#define PL_STATUS_MAX_AGE_US 6000000LL
+static unsigned retry_delay_ms(void) {
+    unsigned n=atomic_fetch_add(&reconnect_attempts,1);
+    return n==0?500:n==1?1000:n==2?2000:n==3?4000:n==4?8000:15000;
+}
 static bool wifi_configured;
 static unsigned now_ms(void) { return (unsigned)(esp_timer_get_time()/1000); }
 static void wifi_transition(int phase) { atomic_store(&wifi_phase_ms,now_ms()); atomic_store(&wifi_phase,phase); }
@@ -70,7 +79,7 @@ const char *pl_wifi_status_text(void)
     switch(atomic_load(&wifi_phase)) {
     case WIFI_JOINING: return "JOINING WI-FI";
     case WIFI_WAIT_IP: return "WAITING FOR IP";
-    case WIFI_READY: return "WI-FI OK / TESTING PACK";
+    case WIFI_READY: return atomic_load(&telemetry_suspect)?"WI-FI OK / RETRYING PACK":"WI-FI OK / TESTING PACK";
     case WIFI_STOPPING: return "RESETTING WI-FI LINK";
     default: switch(atomic_load(&wifi_reason)) {
         case WIFI_REASON_NO_AP_FOUND: return "NETWORK NOT FOUND / RETRY";
@@ -251,15 +260,22 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         atomic_fetch_add(&connection_generation,1);
         pl_set_unlocked(false);
         atomic_store(&wifi_reason,event?event->reason:0);
-        atomic_store(&retry_ms,now_ms()+5000);
+        atomic_store(&signal_known,false);
+        atomic_store(&telemetry_suspect,true);
+        unsigned delay=retry_delay_ms();
+        atomic_store(&retry_ms,now_ms()+delay);
         wifi_transition(WIFI_IDLE);
-        ESP_LOGW(TAG,"Wi-Fi disconnected: reason=%d; retry in 5 seconds",atomic_load(&wifi_reason));
+        unsigned drops=atomic_fetch_add(&disconnect_count,1)+1;
+        ESP_LOGW(TAG,"Wi-Fi disconnected: reason=%d; retry in %u ms; disconnects=%u",atomic_load(&wifi_reason),delay,drops);
     } else if(base==WIFI_EVENT && id==WIFI_EVENT_STA_CONNECTED) {
         wifi_transition(WIFI_WAIT_IP);
         ESP_LOGI(TAG,"Wi-Fi associated; waiting for IP");
     } else if(base==IP_EVENT && id==IP_EVENT_STA_GOT_IP) {
         const ip_event_got_ip_t *event=data;
         connected=true;
+        atomic_store(&reconnect_attempts,0);
+        atomic_store(&http_failures,0);
+        atomic_store(&telemetry_suspect,true);
         atomic_store(&wifi_reason,0);
         wifi_transition(WIFI_READY);
         if(event) ESP_LOGI(TAG,"Wi-Fi address " IPSTR "; checking equipment",IP2STR(&event->ip_info.ip));
@@ -268,6 +284,8 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         atomic_fetch_add(&connection_generation,1);
         pl_set_unlocked(false);
         wifi_transition(WIFI_WAIT_IP);
+        atomic_store(&telemetry_suspect,true);
+        atomic_store(&signal_known,false);
         ESP_LOGW(TAG,"Wi-Fi lost IP address");
     }
 }
@@ -289,7 +307,8 @@ bool pl_is_unlocked(void) { return atomic_load(&unlocked); }
 void pl_set_unlocked(bool value)
 {
 #ifdef CONFIG_PROTONLINK_ENABLE_CONTROL
-    if (value && connected) { atomic_store(&unlocked, true); return; }
+    protonlink_status_t fresh;
+    if (value && protonlink_snapshot(&fresh)) { atomic_store(&unlocked, true); return; }
 #else
     (void)value;
 #endif
@@ -360,9 +379,12 @@ static pl_command_result_t send_path(command_request_t *req,const char *path)
 static void publish(const protonlink_status_t *sample, unsigned generation)
 {
     xSemaphoreTake(mutex,portMAX_DELAY);
-    latest=*sample;
-    received_us=esp_timer_get_time();
-    received_generation=generation;
+    if(connected && generation==atomic_load(&connection_generation)) {
+        latest=*sample;
+        received_us=esp_timer_get_time();
+        received_generation=generation;
+        atomic_store(&telemetry_suspect,false);
+    }
     xSemaphoreGive(mutex);
 }
 static const char *request_path(const command_request_t *req, const protonlink_status_t *fresh,
@@ -395,7 +417,7 @@ static void execute_request(command_request_t *req)
 {
     protonlink_status_t fresh;
     unsigned generation=atomic_load(&connection_generation);
-    if (!pl_is_unlocked() || req->epoch!=atomic_load(&lock_epoch) || !fetch_status(&fresh)) {
+    if (!pl_is_unlocked() || atomic_load(&telemetry_suspect) || req->epoch!=atomic_load(&lock_epoch) || !fetch_status(&fresh)) {
         if (!req->volume) atomic_store(&command_result, PL_RESULT_BLOCKED);
         return;
     }
@@ -526,6 +548,7 @@ static void discover_equipment(void)
 static void poll_task(void *arg)
 {
     (void)arg;
+    unsigned last_signal=0, last_poll=0;
     for (;;) {
         int phase=atomic_load(&wifi_phase);
         unsigned age=now_ms()-atomic_load(&wifi_phase_ms);
@@ -562,36 +585,54 @@ static void poll_task(void *arg)
                 if(err==ESP_OK) ESP_LOGI(TAG,"Joining configured Wi-Fi; awaiting association event");
                 else {
                     ESP_LOGW(TAG,"Wi-Fi connect request failed: %s",esp_err_to_name(err));
-                    atomic_store(&retry_ms,now_ms()+5000);
+                    atomic_store(&retry_ms,now_ms()+retry_delay_ms());
                     wifi_transition(WIFI_IDLE);
                 }
             }
         } else {
             command_request_t request;
             if (requests && xQueueReceive(requests,&request,0)==pdTRUE) { execute_request(&request); atomic_store(&busy,false); }
+            if(!atomic_load(&signal_known) || now_ms()-last_signal>=10000) {
+                wifi_ap_record_t ap;
+                if(esp_wifi_sta_get_ap_info(&ap)==ESP_OK) {
+                    atomic_store(&signal_dbm,ap.rssi); atomic_store(&signal_known,true);
+                    ESP_LOGI(TAG,"Wi-Fi RSSI %d dBm; channel %u",ap.rssi,(unsigned)ap.primary);
+                }
+                last_signal=now_ms();
+            }
+            if(now_ms()-last_poll<(atomic_load(&telemetry_suspect)?500u:1500u)) {
+                vTaskDelay(pdMS_TO_TICKS(100)); continue;
+            }
+            last_poll=now_ms();
             protonlink_status_t sample;
             unsigned generation=atomic_load(&connection_generation);
             if (fetch_status(&sample)) {
+                unsigned failed=atomic_exchange(&http_failures,0);
+                if(failed) ESP_LOGI(TAG,"Equipment telemetry restored after %u failed polls",failed);
                 publish(&sample,generation);
                 pl_sync_state_t track_sync=protonlink_song_list(NULL,0,NULL,NULL);
                 if(track_sync==PL_SYNC_PENDING) sync_songs(&sample);
                 else if(probe_phase!=PROBE_COMPLETE || capabilities_generation!=generation) probe_capabilities();
             } else {
                 xSemaphoreTake(mutex, portMAX_DELAY);
-                received_us = 0;
-                if(song_state==PL_SYNC_PENDING || song_state==PL_SYNC_READY) song_state=PL_SYNC_UNAVAILABLE;
+                atomic_store(&telemetry_suspect,true);
+                bool expired=received_us<=0 || esp_timer_get_time()-received_us>=PL_STATUS_MAX_AGE_US;
+                if(expired && (song_state==PL_SYNC_PENDING || song_state==PL_SYNC_READY)) song_state=PL_SYNC_UNAVAILABLE;
                 xSemaphoreGive(mutex);
-                pl_set_unlocked(false);
+                unsigned failed=atomic_fetch_add(&http_failures,1)+1;
+                if(failed==1 || failed%10==0) ESP_LOGW(TAG,"Equipment HTTP/status failure %u; Wi-Fi %s; RSSI %d dBm",failed,connected?"connected":"offline",atomic_load(&signal_dbm));
+                /* No reconnect or radio reset for an application-layer error. */
+                if(expired || !connected) pl_set_unlocked(false);
             }
         }
-        vTaskDelay(pdMS_TO_TICKS(2000));
+        vTaskDelay(pdMS_TO_TICKS(100));
     }
 }
 bool protonlink_snapshot(protonlink_status_t *out)
 {
-    if (!mutex || !out || !connected) return false;
+    if (!mutex || !out || !connected || atomic_load(&telemetry_suspect)) return false;
     xSemaphoreTake(mutex, portMAX_DELAY);
-    bool fresh=connected && received_generation==atomic_load(&connection_generation) && received_us>0 && esp_timer_get_time()-received_us<6000000;
+    bool fresh=connected && received_generation==atomic_load(&connection_generation) && received_us>0 && esp_timer_get_time()-received_us<PL_STATUS_MAX_AGE_US && !atomic_load(&telemetry_suspect);
     if (fresh) *out = latest;
     xSemaphoreGive(mutex);
     return fresh;
@@ -632,6 +673,10 @@ void protonlink_network_start(void)
     PL_NET_TRY(esp_wifi_set_mode(WIFI_MODE_STA));
     if(wifi_configured) PL_NET_TRY(esp_wifi_set_config(WIFI_IF_STA, &wifi));
     PL_NET_TRY(esp_wifi_start());
+    /* Responsiveness profile for a dedicated local controller. Avoid modem
+       sleep latency and missed AP traffic; battery policy can revisit this. */
+    esp_err_t ps=esp_wifi_set_ps(WIFI_PS_NONE);
+    if(ps!=ESP_OK) ESP_LOGW(TAG,"Could not disable Wi-Fi power save: %s",esp_err_to_name(ps));
     atomic_store(&retry_ms,now_ms());
     wifi_transition(WIFI_IDLE);
     atomic_store(&wifi_ready,true);
