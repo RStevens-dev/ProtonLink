@@ -35,4 +35,15 @@ fixture = json.loads((root / "tests" / "fixtures" / "gpstar-v6.2.2-status.json")
 if status_fields != set(fixture):
     raise SystemExit(f"GPStar status fixture does not match source: {sorted(status_fields ^ set(fixture))}")
 
-print(f"Verified {len(native_paths)} native PUT routes and {len(status_fields)} status fields")
+# Pack and wand hardware generations are reported independently. We use
+# these fields for UI locks; a newer Attenuator is not proof of a GPStar II pack.
+pack_config = handlers.split("String getPackConfig() {", 1)[1].split("String getWandConfig()", 1)[0]
+wand_config = handlers.split("String getWandConfig() {", 1)[1].split("String getSmokeConfig()", 1)[0]
+for label, source, hardware_field in (
+    ("pack", pack_config, "esp32Pack"),
+    ("wand", wand_config, "esp32Wand"),
+):
+    if f'jsonBody["{hardware_field}"]' not in source or 'jsonBody["prefsAvailable"]' not in source:
+        raise SystemExit(f"GPStar {label} generation contract changed")
+
+print(f"Verified {len(native_paths)} native PUT routes, {len(status_fields)} status fields and both hardware generation flags")

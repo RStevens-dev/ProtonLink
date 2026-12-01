@@ -32,11 +32,11 @@ static const uint32_t marquee_colors[]={0xefba69,0x8bd89f,0x78cfff,0xe86b57};
 static const char *marquee_names[]={"AMBER","GREEN","BLUE","RED"};
 static lv_obj_t *field_progress, *dot_progress, *pack_progress[3], *leds[3][20], *library_track;
 static lv_obj_t *dot_button, *monitor_dots, *monitor_progress, *library_rows[7], *library_names[7], *library_prev, *library_next, *transport_light;
-static lv_obj_t *pack_info, *music_page, *mixer, *diagnostics, *readiness, *settings, *audio_presets, *field_layout;
+static lv_obj_t *pack_info, *music_page, *mixer, *diagnostics, *sensors, *readiness, *settings, *audio_presets, *field_layout;
 static lv_obj_t *connection_page, *connection_fields[3], *connection_keyboard, *connection_notice;
 static char connection_last_auto_url[256];
 static lv_obj_t *music_summary, *music_state, *menu_summary, *menu_indicator;
-static lv_obj_t *pack_values[4], *diagnostic_values[9], *readiness_values[5];
+static lv_obj_t *pack_values[4], *diagnostic_values[9], *sensor_values[12], *readiness_values[5];
 
 enum {
     MENU_BG=0x030607, MENU_BAR=0x0d161a, MENU_CARD=0x0e171a, MENU_EDGE=0x334348,
@@ -136,7 +136,7 @@ static void update_leds(int channel,int value)
 static void show_page(lv_obj_t *page)
 {
     active_page=page; page_entered=lv_tick_get();
-    lv_obj_t *pages[]={quick,field,monitor,menu,library,pack_info,music_page,mixer,diagnostics,readiness,settings,audio_presets,field_layout,display_page,effects_page,era_page,stream_page,catalog_tools,catalog_editor,playlist_page,profile_page,connection_page};
+    lv_obj_t *pages[]={quick,field,monitor,menu,library,pack_info,music_page,mixer,diagnostics,sensors,readiness,settings,audio_presets,field_layout,display_page,effects_page,era_page,stream_page,catalog_tools,catalog_editor,playlist_page,profile_page,connection_page};
     for(unsigned i=0;i<sizeof(pages)/sizeof(pages[0]);i++) {
         if(pages[i]==page) lv_obj_remove_flag(pages[i],LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(pages[i],LV_OBJ_FLAG_HIDDEN);
@@ -661,6 +661,31 @@ static void update_subsystems(const protonlink_status_t *s, bool armed, bool bus
         lv_obj_set_style_text_color(diagnostic_values[i],lv_color_hex(!ui_online?MENU_MUTED:
                                     attention[i]?MENU_ALERT:MENU_ACTIVE),0);
     }
+    char battery[32],temp_c[32],temp_f[32],amps[32],route_count[24];
+    if(s->battery_voltage_known) snprintf(battery,sizeof(battery),"%.2f V",s->battery_voltage);
+    else strcpy(battery,"Unknown");
+    if(s->pack_temp_c_known) snprintf(temp_c,sizeof(temp_c),"%.1f C",s->pack_temp_c);
+    else strcpy(temp_c,"Unknown");
+    if(s->pack_temp_f_known) snprintf(temp_f,sizeof(temp_f),"%.1f F",s->pack_temp_f);
+    else strcpy(temp_f,"Unknown");
+    if(s->wand_amps_known) snprintf(amps,sizeof(amps),"%.2f A",s->wand_amps);
+    else strcpy(amps,"Unknown");
+    unsigned option_count=0;
+    for(int i=0;i<PL_OPT_COUNT;i++) if(s->advertised_options & (1u<<i)) option_count++;
+    snprintf(route_count,sizeof(route_count),"%u advertised",option_count);
+    const char *sensor_data[]={battery,temp_c,temp_f,amps,
+        !s->stream_change_known?"Unknown":s->stream_change_reported?"Allowed":"Blocked",
+        !s->crossed_streams_known?"Unknown":s->crossed_streams?"YES":"No",
+        !s->lockout_known?"Unknown":s->lockout?"ACTIVE":"Clear",route_count,
+        !s->pack_generation_known?"Unknown":s->modern_pack?"GPStar II":"GPStar I",
+        !s->pack_generation_known?"Unknown":s->modern_pack?"Available":"LOCK: GPStar II",
+        !s->wand_generation_known?"Unknown":s->modern_wand?"GPStar II":"GPStar I",
+        !s->wand_generation_known?"Unknown":s->modern_wand?"Available":"LOCK: GPStar II"};
+    for(int i=0;i<12;i++) {
+        lv_label_set_text(sensor_values[i],ui_online?sensor_data[i]:"—");
+        bool warning=(i==5 && s->crossed_streams)||(i==6 && s->lockout);
+        lv_obj_set_style_text_color(sensor_values[i],lv_color_hex(!ui_online?MENU_MUTED:warning?MENU_ALERT:MENU_ACTIVE),0);
+    }
     lv_label_set_text(music_summary,ui_online?track_readout:"TELEMETRY UNAVAILABLE");
     lv_label_set_text(music_state,!ui_online || !s->music_known?"TRANSPORT UNAVAILABLE":
                       s->paused?"PAUSED":s->playing?"PLAYING":"STOPPED");
@@ -678,13 +703,15 @@ static void update_subsystems(const protonlink_status_t *s, bool armed, bool bus
     lv_label_set_text(music_play,ui_online && s->playing?"STOP":"START");
     lv_label_set_text(music_pause,ui_online && s->paused?"RESUME":"PAUSE");
     for(int i=0;i<PL_OPT_COUNT;i++) {
-        bool reported=(s->advertised_options & (1u<<i))!=0;
-        lv_obj_set_state(option_buttons[i],LV_STATE_DISABLED,!armed || busy || !pl_option_path(i,s));
+        const char *reason=pl_option_lock_reason(i,s);
+        bool unavailable=reason!=NULL;
+        lv_obj_set_state(option_buttons[i],LV_STATE_DISABLED,!armed || busy || unavailable);
         lv_obj_t *label=lv_obj_get_child(option_buttons[i],0);
-        const char *text=pl_option_label(i,s);
+        char text[96];
+        if(unavailable) snprintf(text,sizeof(text),"%s [%.16s]",pl_option_label(i,s),reason);
+        else snprintf(text,sizeof(text),"%s",pl_option_label(i,s));
         if(strcmp(lv_label_get_text(label),text)) lv_label_set_text(label,text);
-        if(reported) lv_obj_remove_flag(option_buttons[i],LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(option_buttons[i],LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(option_buttons[i],LV_OBJ_FLAG_HIDDEN);
     }
     bool pending=volume_pending[0] || volume_pending[1] || volume_pending[2];
     for(int i=0;i<5;i++) lv_obj_set_state(preset_buttons[i],LV_STATE_DISABLED,!armed || busy || pending);
@@ -890,6 +917,7 @@ static void create_subsystems(lv_obj_t *root)
     music_page=subsystem_page(root,"MUSIC",menu);
     mixer=subsystem_page(root,"AUDIO MIXER",menu);
     diagnostics=subsystem_page(root,"DIAGNOSTICS",menu);
+    sensors=subsystem_page(root,"LIVE SENSORS",pack_info);
     readiness=subsystem_page(root,"STARTUP CHECK",pack_info);
     settings=subsystem_page(root,"SETTINGS",menu);
     audio_presets=subsystem_page(root,"AUDIO PRESETS",settings);
@@ -939,7 +967,7 @@ static void create_subsystems(lv_obj_t *root)
     subsystem_action(vent_row,PL_VENT,"MANUAL VENT",362,NULL);
     navigation(pack_info,"STARTUP CHECK",24,296,362,readiness);
     navigation(pack_info,"DIAGNOSTICS",24,352,362,diagnostics);
-    navigation(pack_info,"SETTINGS",24,408,362,settings);
+    navigation(pack_info,"LIVE SENSORS",24,408,362,sensors);
     static const char *check_keys[]={"EQUIPMENT LINK","TELEMETRY CURRENT","RIBBON CONNECTED",
                                      "CYCLOTRON LID FITTED","PACK IDLE OR NORMAL"};
     for(int i=0;i<5;i++) {
@@ -949,6 +977,13 @@ static void create_subsystems(lv_obj_t *root)
         lv_obj_align(readiness_values[i],LV_ALIGN_RIGHT_MID,-12,0);
         lv_obj_set_style_text_font(readiness_values[i],&pl_mono_12,0);
     }
+    static const char *sensor_keys[]={"BATTERY","PACK TEMP C","PACK TEMP F","WAND CURRENT",
+                                     "STREAM WINDOW","CROSSED STREAMS","LOCKOUT","API CONTROLS",
+                                     "PACK HARDWARE","PACK WIFI",
+                                     "WAND HARDWARE","WAND WIFI"};
+    for(int i=0;i<12;i++)
+        sensor_values[i]=menu_value(sensors,sensor_keys[i],24+(i%2)*184,78+(i/2)*62,178,55);
+    label_at(sensors,"Live read-only equipment status.",24,463,MENU_MUTED);
     diagnostics_art=pl_face_create(diagnostics,72,120);
     static const char *diag_keys[]={"PACK","WAND","RIBBON","LID","WAND POWER","BARREL","CYCLOTRON","VENT STATE","FIRING"};
     for(int i=0;i<9;i++) diagnostic_values[i]=menu_value(diagnostics,diag_keys[i],24+i%2*184,200+i/2*57,178,51);

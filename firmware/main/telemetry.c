@@ -3,6 +3,8 @@
 #include <string.h>
 #include <math.h>
 #include <stdio.h>
+#include <errno.h>
+#include <stdlib.h>
 #include "cJSON.h"
 #include "json_input.h"
 
@@ -27,6 +29,23 @@ static void read_text(cJSON *root, const char *key, char *out, size_t size)
     const char *s = cJSON_IsString(v) ? v->valuestring : "Unknown";
     if (strlen(s) >= size) s = "Unknown";
     strcpy(out, s);
+}
+static void read_measurement(cJSON *root, const char *key, double *value, bool *known)
+{
+    const cJSON *item=cJSON_GetObjectItemCaseSensitive(root,key);
+    *known=false;
+    if(cJSON_IsNumber(item) && isfinite(item->valuedouble)) {
+        *value=item->valuedouble;
+        *known=true;
+    } else if(cJSON_IsString(item) && item->valuestring && item->valuestring[0]) {
+        char *end=NULL;
+        errno=0;
+        double parsed=strtod(item->valuestring,&end);
+        if(!errno && end!=item->valuestring && !*end && isfinite(parsed)) {
+            *value=parsed;
+            *known=true;
+        }
+    }
 }
 typedef struct { const char *reported, *canonical; } text_alias_t;
 
@@ -62,7 +81,16 @@ bool protonlink_decode(const char *json, protonlink_status_t *out)
             }
         }
         s.vg_mode=cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root,"vgMode"));
-        s.stream_change_reported=cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root,"canChangeStream"));
+        const cJSON *window=cJSON_GetObjectItemCaseSensitive(root,"canChangeStream");
+        s.stream_change_known=cJSON_IsBool(window);
+        s.stream_change_reported=cJSON_IsTrue(window);
+        const cJSON *crossed=cJSON_GetObjectItemCaseSensitive(root,"crossedStreams");
+        s.crossed_streams_known=cJSON_IsBool(crossed);
+        s.crossed_streams=cJSON_IsTrue(crossed);
+        read_measurement(root,"battVoltage",&s.battery_voltage,&s.battery_voltage_known);
+        read_measurement(root,"packTempC",&s.pack_temp_c,&s.pack_temp_c_known);
+        read_measurement(root,"packTempF",&s.pack_temp_f,&s.pack_temp_f_known);
+        read_measurement(root,"wandAmps",&s.wand_amps,&s.wand_amps_known);
         const cJSON *power=cJSON_GetObjectItemCaseSensitive(root,"power");
         if(cJSON_IsString(power) && power->valuestring[0]>='1' && power->valuestring[0]<='5' && !power->valuestring[1])
             s.power_level=power->valuestring[0]-'0';
@@ -120,7 +148,9 @@ bool protonlink_decode(const char *json, protonlink_status_t *out)
         const cJSON *ramp = cJSON_GetObjectItemCaseSensitive(root, "ramping");
         s.transition_known = cJSON_IsBool(ramp);
         s.ramping = cJSON_IsTrue(ramp);
-        s.lockout = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(root, "lockout"));
+        const cJSON *lockout=cJSON_GetObjectItemCaseSensitive(root,"lockout");
+        s.lockout_known=cJSON_IsBool(lockout);
+        s.lockout=cJSON_IsTrue(lockout);
         const cJSON *mode = cJSON_GetObjectItemCaseSensitive(root, "mode");
         s.legacy_superhero = cJSON_IsString(mode) && !strcmp(mode->valuestring, "Super Hero");
         s.online = true;
