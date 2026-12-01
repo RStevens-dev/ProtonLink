@@ -424,7 +424,18 @@ static int run_smoke(void)
     puts("Track import, search, sync, capability guards, and face rendering passed");
     mock_scenario(0); advance(300);
     if(pl_is_unlocked()) { fprintf(stderr,"Link loss did not lock controls\n"); return 1; }
+    /* Explicitly lock before testing offline unlock; no equipment authorization. */
+    if(!press_button("LOCK",100)) return 1;
+    touch(205,250,true,2200); touch(205,250,false,100);
+    if(!centered_prompt("RELEASE, THEN SWIPE LEFT")) return 1;
+    touch(300,250,true,100); touch(160,250,true,100); touch(160,250,false,300);
+    if(pl_is_unlocked() || !find_visible_button(lv_screen_active(),"PLAY") || !press_button("PACK",100)) {
+        fprintf(stderr,"Offline navigation or equipment disarm failed\n"); return 1;
+    }
+    lv_obj_t *offline_start=find_visible_button(lv_screen_active(),"START");
+    if(!offline_start || !lv_obj_has_state(offline_start,LV_STATE_DISABLED)) return 1;
     mock_scenario(2); advance(300);
+    if(pl_is_unlocked()) { fprintf(stderr,"Unexpected rearm after reconnect\n"); return 1; }
     mock_scenario(3); advance(300);
     if (!smoke_flushes) {
         fprintf(stderr, "Smoke test did not render any frames\n");
