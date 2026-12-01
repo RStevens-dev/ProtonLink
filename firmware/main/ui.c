@@ -1383,7 +1383,7 @@ static void connection_focus(lv_event_t *event)
     const unsigned limits[]={32,63,255};
     lv_label_set_text(connection_edit_title,titles[index]);
     lv_textarea_set_max_length(connection_edit_input,limits[index]);
-    lv_textarea_set_password_mode(connection_edit_input,index==1);
+    lv_textarea_set_password_mode(connection_edit_input,false);
     lv_textarea_set_text(connection_edit_input,lv_textarea_get_text(target));
     lv_keyboard_set_mode(connection_keyboard,LV_KEYBOARD_MODE_TEXT_LOWER);
     lv_keyboard_set_textarea(connection_keyboard,connection_edit_input);
@@ -1437,12 +1437,12 @@ static void connection_setup(lv_event_t *event)
     for(int i=0;i<3;i++) { volume_pending[i]=false; dragging[i]=false; }
     connection_saved=config; connection_loading=true; connection_password_edited=false;
     lv_textarea_set_text(connection_fields[0], config.ssid);
-    lv_textarea_set_text(connection_fields[1], "");
+    lv_textarea_set_text(connection_fields[1], config.password);
     lv_textarea_set_text(connection_fields[2], config.status_url);
     snprintf(connection_last_auto_url,sizeof(connection_last_auto_url),"http://%s/status",config.ssid);
     connection_loading=false;
-    lv_textarea_set_placeholder_text(connection_fields[1],config.password[0]?"Saved password (tap to change)":"Open network / tap to set password");
-    lv_label_set_text(connection_notice,"Tap a field to edit");
+    lv_textarea_set_placeholder_text(connection_fields[1],"Open network / tap to set password");
+    lv_label_set_text(connection_notice,config.password[0]?"WPA2-Personal / tap a field to edit":"Open Wi-Fi / tap a field to edit");
     lv_keyboard_set_textarea(connection_keyboard,NULL);
     lv_obj_add_flag(connection_editor,LV_OBJ_FLAG_HIDDEN);
     show_page(connection_page);
@@ -1487,6 +1487,15 @@ static void connection_open_wifi(lv_event_t *e)
     (void)e; connection_password_edited=true;
     lv_textarea_set_text(connection_fields[1],"");
     lv_label_set_text(connection_notice,"Open Wi-Fi selected; save to apply");
+}
+static void connection_test_defaults(lv_event_t *e)
+{
+    (void)e;
+    lv_textarea_set_text(connection_fields[0],"ProtonPack_Ryan");
+    lv_textarea_set_text(connection_fields[1],"555-2368");
+    lv_textarea_set_text(connection_fields[2],"http://protonpack_ryan.local/status");
+    connection_password_edited=true;
+    lv_label_set_text(connection_notice,"WPA2-Personal test settings. Save & restart.");
 }
 static void refresh_connection_tools(void)
 {
@@ -1574,7 +1583,7 @@ static void create_connection_page(lv_obj_t *root)
         lv_obj_add_event_cb(input,connection_focus,LV_EVENT_CLICKED,NULL);
         if(i==0)lv_obj_add_event_cb(input,connection_ssid_changed,LV_EVENT_VALUE_CHANGED,NULL);
     }
-    lv_textarea_set_password_mode(connection_fields[1],true);
+    lv_textarea_set_password_mode(connection_fields[1],false);
     lv_textarea_set_password_show_time(connection_fields[1],0);
     lv_obj_add_event_cb(connection_fields[1],connection_password_change,LV_EVENT_VALUE_CHANGED,NULL);
     catalog_button(connection_page,"BACK",28,236,140,connection_action,0);
@@ -1585,6 +1594,7 @@ static void create_connection_page(lv_obj_t *root)
     catalog_button(connection_page,"OPEN WI-FI / CLEAR PASSWORD",28,320,354,connection_open_wifi,0);
     catalog_button(connection_page,"SCAN WI-FI",28,375,168,connection_scan,0);
     catalog_button(connection_page,"FIND PACK",210,375,172,connection_discover,0);
+    lv_obj_set_height(catalog_button(connection_page,"LOAD TEST DEFAULTS",44,430,322,connection_test_defaults,0),48);
     connection_editor=page_new(connection_page,MENU_BG);
     lv_obj_add_flag(connection_editor,LV_OBJ_FLAG_CLICKABLE);
     connection_edit_title=label_at(connection_editor,"EDIT",0,26,MENU_TEXT);
