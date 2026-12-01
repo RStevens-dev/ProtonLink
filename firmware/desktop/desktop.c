@@ -128,7 +128,7 @@ static bool check_volume_drag(void)
 static bool check_menus(void)
 {
     protonlink_status_t s;
-    if(!press_button("SYSTEM STANDBY",100) || !press_button("PACK",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
+    if(!press_button("SYSTEM STANDBY",100) || !press_button("PACK INFO",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
     lv_obj_t *vent=find_visible_button(lv_screen_active(),"MANUAL VENT");
     if(!vent || !lv_obj_has_state(vent,LV_STATE_DISABLED)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
     lv_obj_t *label=lv_obj_get_child(vent,0);
