@@ -112,10 +112,10 @@ static bool check_volume_drag(void)
     int original=s.master;
     lv_area_t area;
     lv_obj_get_coords(slider,&area);
-    int y=(area.y1+area.y2)/2, width=lv_area_get_width(&area);
-    touch(area.x1+width*original/100,y,true,80);
-    touch(area.x1+width*72/100,y,true,90);
-    touch(area.x1+width*72/100,y,false,250);
+    int x=(area.x1+area.x2)/2, height=lv_area_get_height(&area);
+    touch(x,area.y2-height*original/100,true,80);
+    touch(x,area.y2-height*75/100,true,90);
+    touch(x,area.y2-height*75/100,false,250);
     int target=lv_slider_get_value(slider);
     if(target<=original || target%5 || !protonlink_snapshot(&s) || s.master!=original) { fprintf(stderr,"Volume before settling: %d -> %d, reported %d\n",original,target,s.master); return false; }
     advance(1000);
@@ -128,7 +128,7 @@ static bool check_volume_drag(void)
 static bool check_menus(void)
 {
     protonlink_status_t s;
-    if(!press_button("SYSTEM STANDBY",100) || !press_button("PACK INFO",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
+    if(!press_button("MORE",100) || !press_button("SENSORS",100) || !press_button("PACK INFO",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
     lv_obj_t *vent=find_visible_button(lv_screen_active(),"MANUAL VENT");
     if(!vent || !lv_obj_has_state(vent,LV_STATE_DISABLED)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
     lv_obj_t *label=lv_obj_get_child(vent,0);
@@ -139,7 +139,7 @@ static bool check_menus(void)
     if(!press_button("MANUAL VENT",1200) || !protonlink_snapshot(&s) ||
        strcmp(s.temperature,"Normal")) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
     if(!press_button("STARTUP CHECK",100) || !press_button("BACK",100) ||
-       !press_button("BACK",100) || !press_button("STATUS",100) || !press_button("BACK",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
+       !press_button("SENSORS",100) || !press_button("DIAGNOSTICS",100) || !press_button("BACK",100) || !press_button("WATCH POWER",100) || !press_button("BACK",100) || !press_button("SYSTEM / WI-FI",100) || !press_button("BACK",100) || !press_button("BACK",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
 
     if(!press_button("MUSIC",100) || !press_button("PLAY",100) ||
        !press_button("PAUSE",100) || !protonlink_snapshot(&s) || !s.playing || !s.paused) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
@@ -151,7 +151,7 @@ static bool check_menus(void)
        !press_track_readout() || !press_button("  02    Track 2    501",100) ||
        !press_button("STOP",100) || !protonlink_snapshot(&s) || s.playing || s.track!=501) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
 
-    if(!press_button("BACK",100) || !press_button("MIXER",100) ||
+    if(!press_button("AUDIO",100) ||
        !press_button("AUDIO PRESETS",100) || !press_button("QUIET   20 / 25 / 15",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
     advance(11000);
     if(!protonlink_snapshot(&s) || s.master!=20 || s.effects!=25 || s.music!=15) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
@@ -160,12 +160,12 @@ static bool check_menus(void)
     if(!press_button("RESTORE PREVIOUS AUDIO",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
     advance(4200);
     if(!protonlink_snapshot(&s) || s.master!=20 || s.effects!=25 || s.music!=15) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-    if(!press_button("BACK",100) || !press_button("BACK",100) || !press_button("SETUP",100) || !press_button("REDUCED MOTION: OFF",100) ||
+    if(!press_button("BACK",100) || !press_button("BACK",100) || !press_button("SETTINGS",100) || !press_button("REDUCED MOTION: OFF",100) ||
        !find_visible_button(lv_screen_active(),"REDUCED MOTION: ON") ||
        !press_button("FIELD LAYOUT",100) || !press_button("HIDE",100) ||
        !find_visible_button(lv_screen_active(),"SHOW") || !press_button("MOVE UP",100) ||
-       !press_button("BACK",100) || !press_button("OPEN INDUSTRIAL CONTROL",100) ||
-       find_visible_button(lv_screen_active(),"LIST")) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
+       !press_button("BACK",100) || !press_button("BACK",100) ||
+       find_visible_button(lv_screen_active(),"LEGACY")) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
     puts("Subsystem navigation, desaturation, audio and library regression passed");
     return true;
 }
@@ -308,7 +308,7 @@ static bool check_option_guards(void)
 
 static bool check_catalog_ui(void)
 {
-    if(!press_button("SYSTEM STANDBY",100) || !press_button("MUSIC",100) ||
+    if(!press_button("MUSIC",100) ||
        !press_button("REPEAT ALL",100) || !find_visible_button(lv_screen_active(),"REPEAT ONE") ||
        !press_track_readout() || !press_button("TRACK TOOLS",100) ||
        !press_button("SYNC DEVICE TITLES",100) || !press_button("BACK",100) ||
@@ -329,12 +329,12 @@ static bool check_catalog_ui(void)
     if(!protonlink_ui_paste_text("501,500") || !press_button("APPLY",100) ||
        !press_button("1   Night Patrol",100) ||
        !find_visible_button(lv_screen_active(),"PLAYLIST")) return false;
-    if(!press_button("RETURN TO MUSIC",100) || !press_button("BACK",100) ||
-       !press_button("EFFECTS",100) || !press_button("MOVIE ERA",100) ||
+    if(!press_button("RETURN TO MUSIC",100) || !press_button("MORE",100) ||
+       !press_button("SETTINGS",100) || !press_button("EQUIPMENT OPTIONS",100) || !press_button("MOVIE ERA",100) ||
        !press_button("1989 / GHOSTBUSTERS II",100)) return false;
     protonlink_status_t s;
     return protonlink_snapshot(&s) && !strcmp(s.theme,"1989") &&
-           press_button("BACK",100) && press_button("BACK",100) && press_button("SETUP",100) &&
+           press_button("BACK",100) && press_button("BACK",100) && press_button("SETTINGS",100) &&
            press_button("DISPLAY SETTINGS",100) && press_button("FACE: PKE Scanner",100) &&
            find_visible_button(lv_screen_active(),"FACE: Cyclotron Reactor");
 }
@@ -413,7 +413,7 @@ static int run_smoke(void)
         }
     }
     puts("Pack START / VENT / STOP pointer regression passed");
-    if(!press_button("SYS",100) || !press_button("LEGACY",100) || !check_volume_drag()) { fprintf(stderr,"Drag-to-target volume regression failed\n"); return 1; }
+    if(!press_button("AUDIO",100) || !check_volume_drag()) { fprintf(stderr,"Drag-to-target volume regression failed\n"); return 1; }
     puts("Drag-to-target volume stepped through telemetry to the selected level");
     if(!check_menus()) { fprintf(stderr,"Subsystem regression failed\n"); return 1; }
     if(!check_catalog_ui() || !render_faces()) {
