@@ -6,10 +6,10 @@
 3. State store: normalized telemetry with timestamps, unknown values and capability flags.
 4. Transport interface: read status/configuration, discover, submit intent, subscribe to updates.
 5. Local simulator: independent deterministic state reducer; no network.
-6. Future Attenuator adapter: HTTP/WebSocket, reconciliation and error handling.
+6. Attenuator adapters: native HTTP polling in firmware/main/network.c; browser HTTP/WebSocket and a loopback Python bridge; native desktop uses the bridge.
 7. Board abstraction: display/touch, Wi-Fi, NVS, power management, optional microphone.
 
-Keep all write routes behind command policy. Do not let UI widgets call HTTP directly. Voice requests use the same guard. Read-only updates remain enabled while locked. On sleep or disconnect cancel pending gestures and lock; do not automatically undo equipment actions.
+Keep all write routes behind command policy. Do not let UI widgets call HTTP directly. Voice requests use the same guard. Read-only updates remain enabled while locked. On disconnect cancel pending gestures, invalidate queued requests and suspend writes. Current main allows the physical watch to rearm after fresh telemetry only while Field Lock remains released and outside connection tools. Do not replay or automatically undo equipment actions.
 
 ## Display
 410 × 502 logical pixels. Reserve approximately 50 px header, 380 px content and 72 px navigation with rounded-corner insets. Use a fixed viewport and flexible/scrollable content. Lock face can use full-screen layout. Main pages use launcher shortcuts and horizontal swipes; lists retain vertical scroll. Native hardware dimensions and touch transform must be validated.

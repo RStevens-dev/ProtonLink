@@ -27,7 +27,7 @@ In Mac simulation, settings stay in memory. Mac live mode uses the local bridge 
 
 ## Supported watch commands
 
-Beta downloads enable GPStar commands at build time. Hold Field Lock for two seconds to unlock and hold START, STOP, or VENT for one second. Audio, Music, and Stream controls use the connected device's reported capabilities and live state. The watch checks fresh telemetry, serializes requests, and does not retry commands blindly. Unsupported controls stay disabled. See the [hardware capability matrix](../docs/GPSTAR_HARDWARE_CAPABILITIES.md) for the equipment distinction.
+Beta downloads enable GPStar commands at build time. Hold Field Lock for two seconds to unlock and hold START, STOP, or VENT for one second. Audio, Music, and Stream controls use the connected device's reported capabilities and live state. The watch checks fresh telemetry, serializes requests, and does not retry commands blindly. Current main rearms the physical watch after fresh equipment status returns if Field Lock is released, outside connection tools; stale requests are invalidated. Beta 1 requires a lock/unlock cycle after disarming. Unsupported controls stay disabled. See the [hardware capability matrix](../docs/GPSTAR_HARDWARE_CAPABILITIES.md) for the equipment distinction.
 
 ## Merge gates and next steps
 
@@ -51,7 +51,7 @@ The native watch and Mac simulator share 16 screens. Eight use artwork: Field Lo
 
 The browser bench keeps its own layout for equipment simulation and fault testing.
 
-Track Tools can edit the current track title, import TXT, CSV, JSON, and M3U/M3U8 text, or read device titles from `/config/device`. On desktop, paste into the import editor with Command+V or Control+V. Explicit IDs must be within the reported range, and device names retain positional mapping. Local titles take precedence. Search matches the displayed title or track ID. Playlists preserve order and can be edited by holding their row. Four named pack-library profiles group local titles, favorites, and playlists. The Attenuator endpoint comes from the watch connection settings. The ESP32 saves local metadata when flash storage permits. Synced titles are cached for the session.
+Track Tools can edit the current track title, import TXT, CSV, JSON, and M3U/M3U8 text, or read device titles from `/config/device`. On desktop, paste into the import editor with Command+V or Control+V. Explicit IDs must be within the reported range, and device names retain positional mapping. Local titles take precedence. Search matches the displayed title or track ID. Playlists preserve order and can be edited by holding their row. Four named pack-library profiles group local titles, favorites, and playlists. The Attenuator endpoint comes from the watch connection settings. The ESP32 saves local metadata when flash storage permits. Beta 1 caches synced titles for the session; current main saves them separately per profile in NVS. Physical reboot validation is outstanding.
 
 Music and Stream options use reported OpenAPI PUT routes and current compatible telemetry. The watch reads OpenAPI into a bounded PSRAM buffer and checks the device’s reported stream modes when present. Optional controls remain unavailable when the equipment lacks those routes or the relevant state. Stream changes require an explicit telemetry window. The command queue rechecks the route and lock epoch before dispatch.
 
@@ -64,16 +64,16 @@ The native Mac executable can now connect to the **local ProtonLink bridge** and
 Connect the Mac to the Attenuator's Wi-Fi. In a Terminal inside the ProtonLink source checkout start the bridge **with command support**:
 
 ```sh
-python3 scripts/live_bridge.py --enable-commands
+python3 scripts/live_bridge.py --host DEVICE.local --enable-commands
 ```
 
-The bridge defaults to `protonpack_ryan.local` and resolves its current private IP for each request, so a DHCP address change does not require editing ProtonLink. If your Attenuator advertises a different `.local` hostname, supply `--host DEVICE.local`. The `.local` hostname is **not** your Wi-Fi SSID; the Mac must already be connected to a network that can reach the Attenuator. In a second Terminal, from the directory containing the native Mac executable:
+Replace DEVICE.local with your actual Attenuator hostname or use its IP address with --host. The bridge resolves the hostname for each request; the default example is 192.168.1.2. The `.local` hostname is **not** your Wi-Fi SSID; the Mac must already be connected to a network that can reach the Attenuator. In a second Terminal, from the directory containing the native Mac executable:
 
 ```sh
 ./ProtonLinkDesktop --live-control
 ```
 
-The app shows **LIVE GPSTAR CONTROL** in its window title. On macOS, **No Internet Connection** while joined to `ProtonPack_Ryan` is expected for an isolated pack network. You must still start the Python bridge separately. The watch's Connection screen is not used to connect the live Mac app. For telemetry-only native desktop testing, use `--live` and omit `--enable-commands` on the bridge. The desktop connects only to `127.0.0.1` and port `8080` by default; use `--bridge-port 8081` with a bridge started with `--port 8081` if port 8080 is occupied. It does not connect directly to the Attenuator and does not store the equipment password. The `Connection` screen is used by the physical watch, not by this native desktop bridge mode.
+The app shows **LIVE GPSTAR CONTROL** in its window title. On macOS, **No Internet Connection** while joined to the Attenuator Wi-Fi is expected for an isolated pack network. You must still start the Python bridge separately. The watch's Connection screen is not used to connect the live Mac app. For telemetry-only native desktop testing, use `--live` and omit `--enable-commands` on the bridge. The desktop connects only to `127.0.0.1` and port `8080` by default; use `--bridge-port 8081` with a bridge started with `--port 8081` if port 8080 is occupied. It does not connect directly to the Attenuator and does not store the equipment password. The `Connection` screen is used by the physical watch, not by this native desktop bridge mode.
 
 Live telemetry polls every two seconds; lost or stale telemetry locks the controls. Commands require the Field Lock unlock gesture, the existing command eligibility checks, a new fresh status check before submission and a bridge started with `--enable-commands`. START, STOP and VENT still require their one-second holds. Volume requests advance only after checking each reported step; no blind retries are made. Explicitly check the pack after any unknown or merely acknowledged outcome. Optional controls are enabled only when advertised in OpenAPI and permitted by telemetry; unavailable routes remain disabled. The desktop remains a development controller, not a field-ready safety device.
 

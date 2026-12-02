@@ -2,7 +2,7 @@
 
 You do not need physical equipment to contribute. Start with the browser simulator or native desktop simulator, and keep live commands opt-in.
 
-- Open a focused pull request with the problem, proposed change and how it was tested.
+- Branch from main, open a focused pull request with the problem, proposed change and how it was tested, then delete the temporary branch after merging.
 - Keep visual changes consistent with the approved asset-driven interface.
 - Never bypass Field Lock, fresh telemetry checks or GPStar capability guards.
 - Use sanitized equipment fixtures; do not include Wi-Fi passwords, private network details or personal logs.

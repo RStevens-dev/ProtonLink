@@ -175,7 +175,7 @@ def handler_for(target, port, allowed_hosts, commands=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", default="protonpack_ryan.local", help="Attenuator hostname or local IPv4 address (default: protonpack_ryan.local)")
+    parser.add_argument("--host", default="192.168.1.2", help="Attenuator hostname or local IPv4 address (default example: 192.168.1.2)")
     parser.add_argument("--port", type=int, default=8080, help="Loopback UI port")
     parser.add_argument("--upstream-port", type=int, default=80)
     parser.add_argument("--enable-commands", action="store_true", help="Enable local allowlisted PUT commands")
