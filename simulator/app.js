@@ -225,6 +225,13 @@ const stage=$("watchStage"),frame=$("watchFrame");
 function fitWatch(){if(nativePreview){frame.style.setProperty("--watch-scale","1");return}const scale=Math.min(stage.clientWidth/448,stage.clientHeight/540,1);frame.style.setProperty("--watch-scale",String(Math.max(.05,scale)))}
 new ResizeObserver(fitWatch).observe(stage);
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll("[data-view]").forEach(v=>v.hidden=v.dataset.view!==b.dataset.tab);if(b.dataset.tab==="live"&&!trafficPaused)showTraffic()}));
+$("developerToggle").addEventListener("click",()=>{
+ const toggle=$("developerToggle"), expanded=toggle.getAttribute("aria-expanded")!=="true";
+ if(!expanded && document.querySelector('[data-developer][aria-selected="true"]')) document.querySelector('[data-tab="overview"]').click();
+ document.querySelectorAll("[data-developer]").forEach(b=>b.hidden=!expanded);
+ toggle.setAttribute("aria-expanded",String(expanded));
+ toggle.textContent=expanded?"Hide developer tools":"Show developer tools";
+});
 document.querySelectorAll("[data-mobile]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-mobile]").forEach(x=>x.setAttribute("aria-selected",String(x===b)));document.querySelectorAll("[data-panel]").forEach(p=>p.classList.toggle("mobile-active",p.dataset.panel===b.dataset.mobile));if(b.dataset.mobile==="console"&&!trafficPaused)showTraffic();fitWatch()}));
 
 function savePrefs(){try{localStorage.setItem("protonlink.preferences",JSON.stringify({faceId,preferences}))}catch{}}
@@ -429,7 +436,7 @@ function showBoot(){finishBoot();if(preferences.reduceMotion||matchMedia("(prefe
 $("replayBoot").onclick=showBoot;
 $("watch").addEventListener("pointerdown",()=>{lastInput=Date.now();if(ambientEffective())render()},true);
 setInterval(()=>{observeField();paintStats();if(s.locked&&!hold&&!quickHold&&!volumeDrag){const current=!!$("watch").querySelector(".ambient-display");if(current!==ambientEffective())render()}},1000);
-function paintLiveControls(){for(const el of document.querySelectorAll("#physical button,#level,#scenario,#reset,#gatewayPower,#gatewayToggle,#gatewayMusic,#profile,#fault,#latency,#loss,#runScenarios,#replayBoot,#mainModePick"))el.disabled=true;$("connectionMode").textContent=liveControl?"LIVE · CONTROL":"LIVE · READ ONLY";$("trafficLegend").textContent="REAL HTTP POLLING · actual equipment traffic";$("watch").dataset.live="true";$("watch").dataset.readonly=String(!liveControl)}
+function paintLiveControls(){for(const el of document.querySelectorAll("#physical button,#level,#scenario,#reset,#gatewayPower,#gatewayToggle,#gatewayMusic,#profile,#fault,#latency,#loss,#runScenarios,#replayBoot,#mainModePick"))el.disabled=true;$("connectionMode").textContent=liveControl?"LIVE · CONTROL":"LIVE · READ ONLY";$("benchMode").textContent=$("connectionMode").textContent;$("trafficLegend").textContent="REAL HTTP POLLING · actual equipment traffic";$("watch").dataset.live="true";$("watch").dataset.readonly=String(!liveControl)}
 function setLiveButtons(active){$("connectReal").disabled=active;$("disconnectReal").disabled=!active;$("liveReadNow").disabled=!active;$("liveReadConfig").disabled=!active}
 function realMessage(message){$("liveMessage").textContent=message}
 function applySample(raw, source) {
@@ -459,7 +466,7 @@ $("connectReal").onclick=async()=>{let socketUrl;if(liveMode||replaying)return;i
  liveTimer=setInterval(()=>{if(!pending)void pollReal()},2000);
  await pollReal();
 };
-$("disconnectReal").onclick=()=>{if(!liveMode)return;clearInterval(liveTimer);stopTelemetry?.();stopTelemetry=null;liveGeneration++;liveMode=false;liveControl=false;liveCommanded={};pending=false;cancelVolumes("Disconnected");livePrefs={};liveDiscoveryBusy=false;liveBusy=false;liveRaw=null;liveConfig=null;s=liveSaved.s;cached=liveSaved.cached;cfg=liveSaved.cfg;trackStore=liveSaved.tracks;liveSaved=null;lastTelemetry=Date.now();lastObserved=null;stats=emptyStats();traffic=[];for(const el of document.querySelectorAll("#physical button,#level,#scenario,#reset,#gatewayPower,#gatewayToggle,#gatewayMusic,#profile,#fault,#latency,#loss,#runScenarios,#replayBoot,#mainModePick"))el.disabled=false;$("watch").dataset.live="false";delete $("watch").dataset.readonly;$("connectionMode").textContent="SIMULATION";$("trafficLegend").textContent="SIMULATED WIRE TRAFFIC";$("liveRaw").textContent="";$("liveCapabilities").textContent="";setLiveButtons(false);realMessage("Returned to simulation; equipment untouched");lock();refreshTrackManager();render()};
+$("disconnectReal").onclick=()=>{if(!liveMode)return;clearInterval(liveTimer);stopTelemetry?.();stopTelemetry=null;liveGeneration++;liveMode=false;liveControl=false;liveCommanded={};pending=false;cancelVolumes("Disconnected");livePrefs={};liveDiscoveryBusy=false;liveBusy=false;liveRaw=null;liveConfig=null;s=liveSaved.s;cached=liveSaved.cached;cfg=liveSaved.cfg;trackStore=liveSaved.tracks;liveSaved=null;lastTelemetry=Date.now();lastObserved=null;stats=emptyStats();traffic=[];for(const el of document.querySelectorAll("#physical button,#level,#scenario,#reset,#gatewayPower,#gatewayToggle,#gatewayMusic,#profile,#fault,#latency,#loss,#runScenarios,#replayBoot,#mainModePick"))el.disabled=false;$("watch").dataset.live="false";delete $("watch").dataset.readonly;$("connectionMode").textContent="SIMULATION";$("benchMode").textContent="OFFLINE SIMULATION";$("trafficLegend").textContent="SIMULATED WIRE TRAFFIC";$("liveRaw").textContent="";$("liveCapabilities").textContent="";setLiveButtons(false);realMessage("Returned to simulation; equipment untouched");lock();refreshTrackManager();render()};
 $("liveReadNow").onclick=pollReal;$("liveReadConfig").onclick=readRealConfig;
 // Capture all watch input and simulated equipment controls during this read-only phase.
 for(const event of ["click","pointerdown","pointerup","pointermove","keydown","change","input"])document.addEventListener(event,e=>{if(!liveMode)return;if((!liveControl&&e.target.closest("#watch"))||e.target.closest("#physical,#level,#scenario,#reset,#gatewayPower,#gatewayToggle,#gatewayMusic,[data-view=api],[data-view=field],[data-view=library]")){e.preventDefault();e.stopImmediatePropagation()}},true);
