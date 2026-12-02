@@ -3,13 +3,12 @@ import {spawn} from 'node:child_process';
 let server;
 test.beforeAll(async()=>{server=spawn('python',['-m','http.server','8765','--bind','127.0.0.1'],{stdio:'ignore'});for(let i=0;i<40;i++){try{if((await fetch('http://127.0.0.1:8765/simulator/')).ok)return}catch{}await new Promise(r=>setTimeout(r,250))}throw Error('Server unavailable')});
 test.afterAll(()=>server?.kill());
-test('boot, unlock, industrial transport and lock',async({page})=>{const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width:1500,height:900});await page.goto('http://127.0.0.1:8765/');await expect(page).toHaveURL('http://127.0.0.1:8765/simulator/');await expect(page.locator('#watch')).toHaveCSS('width','410px');await expect(page.locator('#watch')).toHaveCSS('height','502px');await expect(page.locator('#fieldCanvas')).toBeVisible();await expect(page.locator('#bootLayer')).toBeHidden();const r=await page.locator('#body').boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.waitForTimeout(2100);await page.mouse.up();await page.mouse.move(r.x+r.width*.8,r.y+r.height*.5);await page.mouse.down();await page.mouse.move(r.x+r.width*.2,r.y+r.height*.5,{steps:8});await page.mouse.up();await expect(page.locator('.quick-channel')).toHaveCount(3);await expect(page.locator('[data-quick="vent"]')).toBeVisible();await expect(page.locator('.quick-transport')).toBeVisible();await page.locator('.quick-keys [data-act="play"]').click();await expect(page.locator('.quick-keys [data-act="stop"]')).toBeVisible();await page.locator('#quickDots').click();await expect(page.locator('#fieldCanvas')).toBeVisible();await page.locator('#quickDots').click();await expect(page.locator('.quick-transport')).toBeVisible();expect(errors).toEqual([])});
+test('boot, unlock, industrial transport and lock',async({page})=>{const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width:1500,height:900});await page.goto('http://127.0.0.1:8765/');await expect(page).toHaveURL('http://127.0.0.1:8765/simulator/');await expect(page.locator('#watch')).toHaveCSS('width','410px');await expect(page.locator('#watch')).toHaveCSS('height','502px');await expect(page.locator('#fieldCanvas')).toBeVisible();await expect(page.locator('#bootLayer')).toBeHidden();const r=await page.locator('#body').boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.mouse.up();await expect(page.locator("#fieldCanvas")).toBeVisible();await page.mouse.down();await expect(page.locator(".quick-channel")).toHaveCount(3);await page.mouse.up();await expect(page.locator('[data-quick="vent"]')).toBeVisible();await expect(page.locator('.quick-transport')).toBeVisible();await page.locator('.quick-keys [data-act="play"]').click();await expect(page.locator('.quick-keys [data-act="stop"]')).toBeVisible();await page.locator('#quickDots').click();await expect(page.locator('#fieldCanvas')).toBeVisible();await page.locator('#quickDots').click();await expect(page.locator('.quick-transport')).toBeVisible();expect(errors).toEqual([])});
 
 test('native hold, vent recovery, and drag-to-target volume behavior',async({page})=>{
  await page.setViewportSize({width:1500,height:900});
  await page.goto('http://127.0.0.1:8765/simulator/');
  await expect(page.locator('#bootLayer')).toBeHidden();
- const r=await page.locator('#body').boundingBox();
  const hold=async(locator,ms)=>{
   const rect=await locator.boundingBox();
   await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
@@ -18,10 +17,6 @@ test('native hold, vent recovery, and drag-to-target volume behavior',async({pag
   await page.mouse.up();
  };
  await hold(page.locator('#body'),2100);
- await page.mouse.move(r.x+r.width*.8,r.y+r.height*.5);
- await page.mouse.down();
- await page.mouse.move(r.x+r.width*.2,r.y+r.height*.5,{steps:8});
- await page.mouse.up();
  const start=page.locator('[data-quick="on"]'),stop=page.locator('[data-quick="off"]');
  await expect(start).toBeEnabled();
  await hold(start,200);

@@ -50,6 +50,72 @@ static bool pack_generation_known, modern_wand, wand_generation_known;
 static enum { PROBE_ROUTES, PROBE_DEVICE, PROBE_REQUEST_PACK, PROBE_READ_PACK, PROBE_REQUEST_WAND, PROBE_READ_WAND, PROBE_COMPLETE } probe_phase;
 static unsigned probe_attempts;
 static unsigned received_generation;
+static atomic_bool scan_pending, scan_running, wifi_ready;
+static pl_wifi_scan_t scan_result;
+static esp_netif_t *station_netif;
+static atomic_bool discovery_pending;
+static char discovered_url[256];
+static atomic_int discovery_state;
+enum { WIFI_IDLE, WIFI_JOINING, WIFI_WAIT_IP, WIFI_READY, WIFI_STOPPING };
+static atomic_int wifi_phase, wifi_reason;
+static atomic_uint wifi_phase_ms, retry_ms;
+static atomic_uint reconnect_attempts, disconnect_count, http_failures;
+static atomic_bool telemetry_suspect;
+/* Zero means no active interruption; timestamp is encoded as ms + 1. */
+static atomic_uint outage_start;
+#define PL_RECONNECT_GRACE_MS 3000u
+static atomic_int signal_dbm;
+static atomic_bool signal_known;
+bool pl_wifi_signal(int *dbm) {
+    if(!dbm || !atomic_load(&connected) || !atomic_load(&signal_known)) return false;
+    *dbm=atomic_load(&signal_dbm); return true;
+}
+#define PL_STATUS_MAX_AGE_US 6000000LL
+static unsigned retry_delay_ms(void) {
+    unsigned n=atomic_fetch_add(&reconnect_attempts,1);
+    return n==0?500:n==1?1000:n==2?2000:n==3?4000:n==4?8000:15000;
+}
+static bool wifi_configured;
+static unsigned now_ms(void) { return (unsigned)(esp_timer_get_time()/1000); }
+static void begin_outage(void)
+{
+    atomic_store(&telemetry_suspect,true);
+    unsigned expected=0;
+    if(atomic_compare_exchange_strong(&outage_start,&expected,now_ms()+1))
+        atomic_fetch_add(&lock_epoch,1); /* invalidate all old requests immediately */
+}
+static void expire_outage(void)
+{
+    unsigned start=atomic_load(&outage_start);
+    if(start && now_ms()-(start-1)>=PL_RECONNECT_GRACE_MS && atomic_load(&unlocked)) {
+        pl_set_unlocked(false);
+        ESP_LOGW(TAG,"Reconnect grace expired; controls disarmed");
+    }
+}
+bool pl_reconnecting(void)
+{
+    unsigned start=atomic_load(&outage_start);
+    return start && now_ms()-(start-1)<PL_RECONNECT_GRACE_MS;
+}
+static void wifi_transition(int phase) { atomic_store(&wifi_phase_ms,now_ms()); atomic_store(&wifi_phase,phase); }
+const char *pl_wifi_status_text(void)
+{
+    if(!atomic_load(&wifi_ready)) return "WI-FI UNAVAILABLE";
+    if(atomic_load(&scan_running)||atomic_load(&scan_pending)) return "SCANNING WI-FI";
+    if(!wifi_configured) return "SELECT A WI-FI NETWORK";
+    switch(atomic_load(&wifi_phase)) {
+    case WIFI_JOINING: return "JOINING WI-FI";
+    case WIFI_WAIT_IP: return "WAITING FOR IP";
+    case WIFI_READY: return atomic_load(&telemetry_suspect)?"WI-FI OK / RETRYING PACK":"WI-FI OK / TESTING PACK";
+    case WIFI_STOPPING: return "RESETTING WI-FI LINK";
+    default: switch(atomic_load(&wifi_reason)) {
+        case WIFI_REASON_NO_AP_FOUND: return "NETWORK NOT FOUND / RETRY";
+        case WIFI_REASON_AUTH_FAIL: case WIFI_REASON_HANDSHAKE_TIMEOUT: case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT: return "AUTH FAILED / CHECK PASSWORD";
+        default: return "OFFLINE / RETRY PENDING";
+    }
+    }
+}
+
 
 static bool endpoint_url(const char *path, char url[ENDPOINT_SIZE])
 {
@@ -214,9 +280,41 @@ static void probe_capabilities(void)
 }
 static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
-    (void)arg; (void)data;
-    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) { connected = false; atomic_fetch_add(&connection_generation,1); pl_set_unlocked(false); }
-    if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) connected = true;
+    (void)arg;
+    if(base==WIFI_EVENT && id==WIFI_EVENT_STA_DISCONNECTED) {
+        const wifi_event_sta_disconnected_t *event=data;
+        connected=false;
+        atomic_fetch_add(&connection_generation,1);
+        begin_outage();
+        atomic_store(&wifi_reason,event?event->reason:0);
+        atomic_store(&signal_known,false);
+        atomic_store(&telemetry_suspect,true);
+        unsigned delay=retry_delay_ms();
+        atomic_store(&retry_ms,now_ms()+delay);
+        wifi_transition(WIFI_IDLE);
+        unsigned drops=atomic_fetch_add(&disconnect_count,1)+1;
+        ESP_LOGW(TAG,"Wi-Fi disconnected: reason=%d; retry in %u ms; disconnects=%u",atomic_load(&wifi_reason),delay,drops);
+    } else if(base==WIFI_EVENT && id==WIFI_EVENT_STA_CONNECTED) {
+        wifi_transition(WIFI_WAIT_IP);
+        ESP_LOGI(TAG,"Wi-Fi associated; waiting for IP");
+    } else if(base==IP_EVENT && id==IP_EVENT_STA_GOT_IP) {
+        const ip_event_got_ip_t *event=data;
+        connected=true;
+        atomic_store(&reconnect_attempts,0);
+        atomic_store(&http_failures,0);
+        atomic_store(&telemetry_suspect,true);
+        atomic_store(&wifi_reason,0);
+        wifi_transition(WIFI_READY);
+        if(event) ESP_LOGI(TAG,"Wi-Fi address " IPSTR "; checking equipment",IP2STR(&event->ip_info.ip));
+    } else if(base==IP_EVENT && id==IP_EVENT_STA_LOST_IP) {
+        connected=false;
+        atomic_fetch_add(&connection_generation,1);
+        begin_outage();
+        wifi_transition(WIFI_WAIT_IP);
+        atomic_store(&telemetry_suspect,true);
+        atomic_store(&signal_known,false);
+        ESP_LOGW(TAG,"Wi-Fi lost IP address");
+    }
 }
 static bool fetch_status(protonlink_status_t *out)
 {
@@ -232,11 +330,12 @@ static bool fetch_status(protonlink_status_t *out)
     }
     return true;
 }
-bool pl_is_unlocked(void) { return atomic_load(&unlocked); }
+bool pl_is_unlocked(void) { expire_outage(); return atomic_load(&unlocked) && connected && !atomic_load(&telemetry_suspect); }
 void pl_set_unlocked(bool value)
 {
 #ifdef CONFIG_PROTONLINK_ENABLE_CONTROL
-    if (value && connected) { atomic_store(&unlocked, true); return; }
+    protonlink_status_t fresh;
+    if (value && protonlink_snapshot(&fresh)) { atomic_store(&unlocked, true); return; }
 #else
     (void)value;
 #endif
@@ -307,9 +406,14 @@ static pl_command_result_t send_path(command_request_t *req,const char *path)
 static void publish(const protonlink_status_t *sample, unsigned generation)
 {
     xSemaphoreTake(mutex,portMAX_DELAY);
-    latest=*sample;
-    received_us=esp_timer_get_time();
-    received_generation=generation;
+    if(connected && generation==atomic_load(&connection_generation)) {
+        expire_outage();
+        latest=*sample;
+        received_us=esp_timer_get_time();
+        received_generation=generation;
+        atomic_store(&outage_start,0);
+        atomic_store(&telemetry_suspect,false);
+    }
     xSemaphoreGive(mutex);
 }
 static const char *request_path(const command_request_t *req, const protonlink_status_t *fresh,
@@ -342,7 +446,7 @@ static void execute_request(command_request_t *req)
 {
     protonlink_status_t fresh;
     unsigned generation=atomic_load(&connection_generation);
-    if (!pl_is_unlocked() || req->epoch!=atomic_load(&lock_epoch) || !fetch_status(&fresh)) {
+    if (!pl_is_unlocked() || atomic_load(&telemetry_suspect) || req->epoch!=atomic_load(&lock_epoch) || !fetch_status(&fresh)) {
         if (!req->volume) atomic_store(&command_result, PL_RESULT_BLOCKED);
         return;
     }
@@ -382,10 +486,119 @@ static void execute_request(command_request_t *req)
         if (!advanced) break;
     }
 }
+bool pl_wifi_scan_request(void)
+{
+    if(!atomic_load(&wifi_ready) || !mutex || pl_busy() || atomic_load(&scan_running)) return false;
+    pl_set_unlocked(false);
+    atomic_store(&scan_pending,true);
+    return true;
+}
+bool pl_wifi_scan_snapshot(pl_wifi_scan_t *out)
+{
+    if(!mutex || !out) return false;
+    xSemaphoreTake(mutex,portMAX_DELAY);
+    *out=scan_result;
+    xSemaphoreGive(mutex);
+    out->running=atomic_load(&scan_pending)||atomic_load(&scan_running);
+    return true;
+}
+static void perform_scan(void)
+{
+    atomic_store(&scan_running,true);
+    pl_wifi_scan_t result={0};
+    wifi_scan_config_t config={.show_hidden=false};
+    esp_err_t err=esp_wifi_scan_start(&config,true);
+    if(err==ESP_OK) {
+        wifi_ap_record_t *aps=calloc(16,sizeof(*aps));
+        uint16_t count=16;
+        if(aps && esp_wifi_scan_get_ap_records(&count,aps)==ESP_OK) {
+            for(unsigned i=0;i<count && result.count<PL_WIFI_SCAN_MAX;i++) {
+                if(!aps[i].ssid[0]) continue;
+                bool duplicate=false;
+                for(unsigned j=0;j<result.count;j++) if(!strcmp(result.entries[j].ssid,(char *)aps[i].ssid)) duplicate=true;
+                if(duplicate) continue;
+                pl_wifi_entry_t *entry=&result.entries[result.count++];
+                snprintf(entry->ssid,sizeof(entry->ssid),"%.*s",32,(char *)aps[i].ssid);
+                entry->rssi=aps[i].rssi;
+                entry->secured=aps[i].authmode!=WIFI_AUTH_OPEN;
+            }
+            result.ok=true;
+        }
+        esp_wifi_clear_ap_list();
+        free(aps);
+    }
+    xSemaphoreTake(mutex,portMAX_DELAY);
+    result.generation=scan_result.generation+1;
+    scan_result=result;
+    xSemaphoreGive(mutex);
+    atomic_store(&scan_running,false);
+}
+bool pl_discovery_request(void)
+{
+    if(!mutex || !connected || pl_busy()) return false;
+    pl_set_unlocked(false);
+    atomic_store(&discovery_state,1);
+    atomic_store(&discovery_pending,true);
+    return true;
+}
+int pl_discovery_snapshot(char *out,size_t cap)
+{
+    int state=atomic_load(&discovery_state);
+    if(state==2 && mutex && out && cap) {
+        xSemaphoreTake(mutex,portMAX_DELAY);
+        snprintf(out,cap,"%s",discovered_url);
+        xSemaphoreGive(mutex);
+    }
+    return state;
+}
+static void discover_equipment(void)
+{
+    unsigned generation=atomic_load(&connection_generation);
+    esp_netif_ip_info_t ip={0};
+    char candidate[256];
+    protonlink_status_t status={0};
+    bool ok=false;
+    /* First try the configured endpoint; then the DHCP gateway, often the
+       Attenuator itself in AP mode. No subnet sweep or control requests. */
+    snprintf(candidate,sizeof(candidate),"%s",status_url);
+    if(fetch_json(candidate,response,sizeof(response)) && protonlink_decode(response,&status)) ok=true;
+    if(!ok && station_netif && esp_netif_get_ip_info(station_netif,&ip)==ESP_OK && ip.gw.addr) {
+        snprintf(candidate,sizeof(candidate),"http://" IPSTR "/status",IP2STR(&ip.gw));
+        ok=fetch_json(candidate,response,sizeof(response)) && protonlink_decode(response,&status);
+    }
+    if(!connected || generation!=atomic_load(&connection_generation)) ok=false;
+    if(ok) {
+        xSemaphoreTake(mutex,portMAX_DELAY);
+        snprintf(discovered_url,sizeof(discovered_url),"%s",candidate);
+        xSemaphoreGive(mutex);
+    }
+    atomic_store(&discovery_state,ok?2:3);
+}
 static void poll_task(void *arg)
 {
     (void)arg;
+    unsigned last_signal=0, last_poll=0;
     for (;;) {
+        expire_outage();
+        int phase=atomic_load(&wifi_phase);
+        unsigned age=now_ms()-atomic_load(&wifi_phase_ms);
+        bool scanning=atomic_load(&scan_pending);
+        if((phase==WIFI_JOINING || phase==WIFI_WAIT_IP) && (scanning || age>=30000)) {
+            wifi_transition(WIFI_STOPPING);
+            ESP_LOGI(TAG,"%s; disconnecting before retry or scan",scanning?"Scan requested":"Wi-Fi connection timed out");
+            esp_err_t err=esp_wifi_disconnect();
+            if(err!=ESP_OK) {
+                ESP_LOGW(TAG,"Wi-Fi disconnect: %s",esp_err_to_name(err));
+                atomic_store(&retry_ms,now_ms()+5000);
+                wifi_transition(WIFI_IDLE);
+            }
+        } else if(phase==WIFI_STOPPING && age>=5000) {
+            atomic_store(&retry_ms,now_ms()+5000);
+            wifi_transition(WIFI_IDLE);
+        } else if(scanning && (phase==WIFI_IDLE || phase==WIFI_READY)) {
+            if(atomic_exchange(&scan_pending,false)) perform_scan();
+        }
+        if(atomic_exchange(&discovery_pending,false)) discover_equipment();
         if (!connected) {
             command_request_t abandoned;
             if (requests && xQueueReceive(requests,&abandoned,0)==pdTRUE) {
@@ -395,63 +608,110 @@ static void poll_task(void *arg)
             xSemaphoreTake(mutex,portMAX_DELAY);
             if(song_state==PL_SYNC_PENDING || song_state==PL_SYNC_READY) song_state=PL_SYNC_UNAVAILABLE;
             xSemaphoreGive(mutex);
-            esp_wifi_connect();
+            if(wifi_configured && !atomic_load(&scan_pending) && atomic_load(&wifi_phase)==WIFI_IDLE &&
+               (int32_t)(now_ms()-atomic_load(&retry_ms))>=0) {
+                wifi_transition(WIFI_JOINING);
+                esp_err_t err=esp_wifi_connect();
+                if(err==ESP_OK) ESP_LOGI(TAG,"Joining configured Wi-Fi; awaiting association event");
+                else {
+                    ESP_LOGW(TAG,"Wi-Fi connect request failed: %s",esp_err_to_name(err));
+                    atomic_store(&retry_ms,now_ms()+retry_delay_ms());
+                    wifi_transition(WIFI_IDLE);
+                }
+            }
         } else {
             command_request_t request;
             if (requests && xQueueReceive(requests,&request,0)==pdTRUE) { execute_request(&request); atomic_store(&busy,false); }
+            if(!atomic_load(&signal_known) || now_ms()-last_signal>=3000) {
+                wifi_ap_record_t ap;
+                if(esp_wifi_sta_get_ap_info(&ap)==ESP_OK) {
+                    atomic_store(&signal_dbm,ap.rssi); atomic_store(&signal_known,true);
+                    ESP_LOGI(TAG,"Wi-Fi RSSI %d dBm; channel %u",ap.rssi,(unsigned)ap.primary);
+                }
+                last_signal=now_ms();
+            }
+            if(now_ms()-last_poll<(atomic_load(&telemetry_suspect)?500u:1500u)) {
+                vTaskDelay(pdMS_TO_TICKS(100)); continue;
+            }
+            last_poll=now_ms();
             protonlink_status_t sample;
             unsigned generation=atomic_load(&connection_generation);
             if (fetch_status(&sample)) {
+                unsigned failed=atomic_exchange(&http_failures,0);
+                if(failed) ESP_LOGI(TAG,"Equipment telemetry restored after %u failed polls",failed);
                 publish(&sample,generation);
                 pl_sync_state_t track_sync=protonlink_song_list(NULL,0,NULL,NULL);
                 if(track_sync==PL_SYNC_PENDING) sync_songs(&sample);
                 else if(probe_phase!=PROBE_COMPLETE || capabilities_generation!=generation) probe_capabilities();
             } else {
                 xSemaphoreTake(mutex, portMAX_DELAY);
-                received_us = 0;
-                if(song_state==PL_SYNC_PENDING || song_state==PL_SYNC_READY) song_state=PL_SYNC_UNAVAILABLE;
+                begin_outage();
+                bool expired=received_us<=0 || esp_timer_get_time()-received_us>=PL_STATUS_MAX_AGE_US;
+                if(expired && (song_state==PL_SYNC_PENDING || song_state==PL_SYNC_READY)) song_state=PL_SYNC_UNAVAILABLE;
                 xSemaphoreGive(mutex);
-                pl_set_unlocked(false);
+                unsigned failed=atomic_fetch_add(&http_failures,1)+1;
+                if(failed==1 || failed%10==0) ESP_LOGW(TAG,"Equipment HTTP/status failure %u; Wi-Fi %s; RSSI %d dBm",failed,connected?"connected":"offline",atomic_load(&signal_dbm));
+                /* No reconnect or radio reset for an application-layer error. */
+                expire_outage();
             }
         }
-        vTaskDelay(pdMS_TO_TICKS(2000));
+        vTaskDelay(pdMS_TO_TICKS(100));
     }
 }
 bool protonlink_snapshot(protonlink_status_t *out)
 {
-    if (!mutex || !out || !connected) return false;
+    if (!mutex || !out || !connected || atomic_load(&telemetry_suspect)) return false;
     xSemaphoreTake(mutex, portMAX_DELAY);
-    bool fresh=connected && received_generation==atomic_load(&connection_generation) && received_us>0 && esp_timer_get_time()-received_us<6000000;
+    bool fresh=connected && received_generation==atomic_load(&connection_generation) && received_us>0 && esp_timer_get_time()-received_us<PL_STATUS_MAX_AGE_US && !atomic_load(&telemetry_suspect);
     if (fresh) *out = latest;
     xSemaphoreGive(mutex);
     return fresh;
 }
+/* A network startup failure must leave Field Lock alive, not reboot the display. */
+#define PL_NET_TRY(expr) do { esp_err_t e=(expr); if(e!=ESP_OK) { ESP_LOGE(TAG, "%s failed: %s; remaining offline", #expr, esp_err_to_name(e)); pl_set_unlocked(false); return; } } while(0)
 void protonlink_network_start(void)
 {
     pl_connection_t config;
     pl_connection_load(&config);
-    if (!config.ssid[0]) {
-        ESP_LOGI(TAG, "Wi-Fi not configured; staying offline");
-        return;
-    }
+    wifi_configured=config.ssid[0]!=0;
+    if (!config.ssid[0]) ESP_LOGI(TAG, "Wi-Fi not configured; starting discovery-capable station");
     mutex = xSemaphoreCreateMutex();
     if (!mutex) return;
     requests = xQueueCreate(1,sizeof(command_request_t));
-    ESP_ERROR_CHECK(esp_netif_init());
-    ESP_ERROR_CHECK(esp_event_loop_create_default());
-    esp_netif_create_default_wifi_sta();
+    if(!requests) { ESP_LOGE(TAG, "Command queue allocation failed; remaining offline"); return; }
+    PL_NET_TRY(esp_netif_init());
+    PL_NET_TRY(esp_event_loop_create_default());
+    if(!(station_netif=esp_netif_create_default_wifi_sta())) { ESP_LOGE(TAG, "STA allocation failed; remaining offline"); return; }
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK(esp_wifi_init(&init));
-    ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
-    ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL));
-    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
+    PL_NET_TRY(esp_wifi_init(&init));
+    PL_NET_TRY(esp_wifi_set_storage(WIFI_STORAGE_RAM));
+    PL_NET_TRY(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL));
+    PL_NET_TRY(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL));
+    PL_NET_TRY(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_LOST_IP, wifi_event, NULL));
     wifi_config_t wifi = {0};
     memcpy(wifi.sta.ssid, config.ssid, strlen(config.ssid));
     memcpy(wifi.sta.password, config.password, strlen(config.password));
+    /* Scan every 2.4 GHz channel; do not pin a BSSID or channel. */
+    wifi.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+    wifi.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+    wifi.sta.threshold.rssi = -127;
+    wifi.sta.threshold.authmode = config.password[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    wifi.sta.pmf_cfg.capable = true;
+    wifi.sta.pmf_cfg.required = false;
+    ESP_LOGI(TAG,"Configured SSID: [%s]; security: %s; all-channel scan",config.ssid,config.password[0]?"WPA2-Personal minimum":"open");
     strcpy(status_url, config.status_url);
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi));
-    ESP_ERROR_CHECK(esp_wifi_start());
+    PL_NET_TRY(esp_wifi_set_mode(WIFI_MODE_STA));
+    if(wifi_configured) PL_NET_TRY(esp_wifi_set_config(WIFI_IF_STA, &wifi));
+    PL_NET_TRY(esp_wifi_start());
+    /* Responsiveness profile for a dedicated local controller. Avoid modem
+       sleep latency and missed AP traffic; battery policy can revisit this. */
+    esp_err_t ps=esp_wifi_set_ps(WIFI_PS_NONE);
+    if(ps!=ESP_OK) ESP_LOGW(TAG,"Could not disable Wi-Fi power save: %s",esp_err_to_name(ps));
+    atomic_store(&retry_ms,now_ms());
+    wifi_transition(WIFI_IDLE);
+    atomic_store(&wifi_ready,true);
     if (xTaskCreate(poll_task, "gpstar_poll", 6144, NULL, 4, NULL) != pdPASS)
         ESP_LOGE(TAG, "Unable to start telemetry task");
 }
+
+#undef PL_NET_TRY

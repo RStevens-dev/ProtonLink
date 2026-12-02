@@ -11,3 +11,4 @@ __pycache__/
 /firmware/build-control/
 /build-desktop/
 /build-bounded/
+/firmware/main/generated/

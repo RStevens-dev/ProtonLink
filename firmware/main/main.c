@@ -6,6 +6,8 @@
 #include "bsp/display.h"
 #include "telemetry.h"
 #include "ui.h"
+#include "power.h"
+void pl_usb_config_start(void);
 static void report_memory(const char *stage)
 {
     const uint32_t internal = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
@@ -29,6 +31,10 @@ void app_main(void)
     protonlink_ui_create();
     bsp_display_unlock();
     report_memory("After UI creation");
+    report_memory("Before network start");
     protonlink_network_start();
     report_memory("After network start");
+    pl_usb_config_start();
+    pl_power_start();
+    report_memory("After USB config start");
 }

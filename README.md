@@ -11,7 +11,7 @@ ProtonLink is a wrist-sized controller for GPStar prop electronics. The primary 
 | Try the watch and bench in a browser | [Open the browser simulator](https://rstevens-dev.github.io/ProtonLink/) |
 | Connect the browser to an Attenuator | [Local bridge setup](#connect-the-browser-to-your-pack) |
 
-For an offline browser session from this checkout, run `python3 -m http.server 8080 --bind 127.0.0.1` at the repository root and open [the local simulator](http://127.0.0.1:8080/simulator/). Hold the watch face for two seconds, release, then swipe left within five seconds. The native simulator uses the same gesture.
+For an offline browser session from this checkout, run `python3 -m http.server 8080 --bind 127.0.0.1` at the repository root and open [the local simulator](http://127.0.0.1:8080/simulator/). Hold the watch face for two seconds to unlock. The native simulator uses the same gesture.
 
 ## Connect the browser to your pack
 
@@ -22,7 +22,7 @@ python3 scripts/live_bridge.py --host 192.168.1.2 --enable-commands
 ```
 
 1. Leave the terminal open. Open [the local controller](http://127.0.0.1:8080/simulator/) and choose **Equipment connection → Connect via local bridge**.
-2. Hold the watch face for two seconds, release, then swipe left within five seconds.
+2. Hold the watch face for two seconds to unlock.
 3. On Gen 1, unlock opens **Industrial Control**. With the default layout, you should see **three volume faders**, **music transport**, and **START / STOP / VENT** along the bottom. Hold a pack switch for one second to request its action.
 
 <img src="docs/images/industrial-control.jpg" width="345" alt="Industrial Control showing System Output, Discharge Effects and Auxiliary Audio above the track controls and START, STOP and VENT switches">
@@ -41,10 +41,11 @@ The reference rig is **GPStar I (Gen 1)** with a non-motion Neutrona wand and a 
 | Pack power and manual vent | START, STOP and VENT are implemented with hold confirmation and state checks. Vent requires the pack to be on. Physical vent confirmation on the reference rig is pending. |
 | Audio mixer | System Output adjusts master volume. Discharge Effects adjusts the **sound effects volume**. Auxiliary Audio adjusts music volume. Live faders request steps and check the reported level. |
 | Music and library | Start/stop, pause/resume, previous/next and track selection are implemented. The reference rig reports tracks 500–514. Other rigs supply their own range. Playback behavior still needs verification per firmware build. |
-| Movie era and stream | Read-only in Pack Info. The owner reports that stream selection and all four year changes are unavailable on the reference rig. |
+| Stream selection | The reference rig allows stream selection with the pack powered on. ProtonLink checks that telemetry reports stream changes allowed and that the connected device advertises the requested mode before enabling its control. |
+| Movie era | Shown in Pack Info. Live year selection still depends on a supported route and the required pack state. |
 | Smoke and vibration | Dedicated toggles are unavailable on this rig. Manual Vent is a separate command. |
 | Equipment settings | Available pack, wand and smoke preferences can be read. Lighting previews and local presets do not write persistent equipment settings. |
-| Native watch | Flashable LVGL firmware targets the Waveshare 2.06. The default build supports offline UI and optional read-only telemetry. Live watch commands are experimental and await validation on the reference rig. |
+| Native watch | Flashable LVGL firmware targets the Waveshare 2.06. The beta build enables supported commands after Field Lock unlock and live capability checks. Physical beta verification is pending. |
 | GPStar II motion | Outside current live support. |
 
 ### Supporting a later revision
@@ -54,6 +55,10 @@ The current GPStar Attenuator source exposes `GET /status`, `GET /config/device`
 Record the **pack and wand board revisions**, their firmware releases and the **Attenuator build** separately. Start read-only and capture sanitized status, preferences and advertised API paths. Compare missing fields, units and types with the Gen 1 fixture before enabling controls.
 
 For a changed command, check its HTTP method, route, required pack state and reported outcome. Update the bridge allowlist, command mapping and UI availability together. Live era selection requires confirmed ESP32 pack preferences and an advertised year-specific route. Streams are checked individually; smoke and vibration each require both on and off routes. Add a fixture for the revision, run both profiles through the tests, then verify each new control on hardware before marking it confirmed. [API reference](docs/API.md) · [Bridge](scripts/live_bridge.py) · [Command mapping](simulator/commands.js)
+
+## Beta downloads
+
+[GitHub releases](https://github.com/RStevens-dev/ProtonLink/releases) include the Waveshare watch firmware, Apple Silicon and Intel Mac simulators, and checksums after the release checks pass.
 
 ## Contributing
 

@@ -17,70 +17,43 @@ Replace `YOUR_PORT` with the watch's USB serial port. Use **Ctrl+]** to leave th
 
 The [Native watch build workflow](https://github.com/RStevens-dev/ProtonLink/actions/workflows/native-watch.yml) also publishes `protonlink-watch-build` for successful builds. The archive includes the app, bootloader, partition table and `flasher_args.json` with flash addresses.
 
-Expected: native Industrial Control panel with three draggable volume sliders, music transport, pack controls and Field Lock. Without Wi-Fi the meters are unknown and commands disabled.
+The watch starts on Field Lock. Without an equipment link, readings are unavailable and equipment commands are disabled.
 
 ## Direct telemetry
 
-From Field Lock, tap **Connection**. Your reference rig defaults to Wi-Fi SSID `ProtonPack_Ryan` and status URL `http://protonpack_ryan.local/status`. These are intentionally different: the first is the Wi-Fi network name, and the second is the mDNS hostname used for HTTP requests. The `.local` hostname follows DHCP address changes. The status URL is editable if another firmware advertises a different hostname. Enter the actual Attenuator Wi-Fi password, or leave it blank for an open network. Tap **Save & Restart** to store the settings on the watch and reconnect. Existing passwords stay hidden and must be re-entered when saving a secured network. In **live desktop mode**, the Mac's Wi-Fi is managed by macOS and the connection comes from the local bridge; the watch's Connection setup does not change desktop connectivity. In simulator mode, this screen uses in-memory settings and simulated telemetry.
+When the watch is offline, tap **Connection** on Field Lock, More, or Setup. Enter the Attenuator Wi-Fi network name, password, and actual HTTP status URL, then choose **Save & Restart**. For an open network, leave the password blank. Existing saved settings take precedence over defaults supplied in `idf.py menuconfig`. Beta downloads ship with blank connection defaults.
 
-The **ProtonLink connection** menu in `idf.py menuconfig` supplies defaults before on-watch settings have been saved. The default SSID is `ProtonPack_Ryan`, but the password is blank; change the defaults if your network differs. Existing saved settings take precedence. The firmware polls every two seconds and expires stale readings. The default build uses read-only telemetry over HTTP.
+In Mac simulation, settings stay in memory. Mac live mode uses the local bridge and requires explicit command opt-in.
 
-## GPStar Core 6.2.x capability-aware features
+## Supported watch commands
 
-**Pack Info → Live Sensors** displays battery voltage, pack temperature
-(Celsius/Fahrenheit), wand current, crossed-stream state, lockout state,
-and whether firmware currently permits changing the stream. Missing values
-are displayed as **Unknown** instead of an assumed zero or a safe state.
-The **API Controls** count reports the optional PUT controls advertised
-by the currently connected device.
-
-The Effects, Movie Era, and Stream Mode pages check both the
-reported OpenAPI routes and the current equipment status. Every optional
-control stays visible and is disabled with a reason when unavailable
-(`NO API`, `PACK UNKNOWN`, `PACK BUSY`, `STREAM LOCK`, etc.).
-This includes smoke, vibration and direction when their requirements
-are missing. A stream route in OpenAPI does **not** override
-`canChangeStream: false`, nor a mode disabled in `/config/device.streamModes`.
-
-Both generations have shared movie-era routes. The native desktop and watch
-query `/settings/pack` and `/config/pack`, requiring fresh
-`prefsAvailable: true` and a boolean `esp32Pack` to classify GPStar I
-versus GPStar II; missing information leaves pack-side optional commands
-locked. GPStar I has no built-in pack Wi-Fi, but can use an external
-Attenuator. See [hardware capability matrix](../docs/GPSTAR_HARDWARE_CAPABILITIES.md)
-for the generation comparison and test cases.
-
-These capabilities are **not automatically hardware-verified** merely
-because the tests pass. Validate each newly available PUT command on the
-actual rig, starting with benign settings, and keep the one-second hold
-confirmation for power and vent commands.
-
-## Experimental control (disabled by default)
-
-Enable **Enable experimental GPStar control** in menuconfig only on a controlled test rig. From Field Lock, hold the display for two seconds, release, then swipe left within five seconds. Hold the four cyclotron lights for 1.5 seconds to lock; tap them to toggle PKE Monitor. Hold START, STOP or VENT for one second to request a pack action. Drag a volume slider to the desired level and release. The target stays visible while the watch adjusts after 600 ms without another adjustment. The watch shows the reported level again when adjustment finishes or stops. The network task uses legacy volume step routes for all three channels, checking fresh reported volume after each successful HTTP request. It stops at the target, on overshoot, no observed progress, lock/link loss, rejection, or after 100 confirmed steps; the displayed value returns to reported telemetry. Only one request is active at a time. Music transport uses legacy routes. Commands run through a one-entry queue, fresh status check, and lock epoch; the next status sample is the authoritative display. A request already sent cannot be recalled. No automatic retries. The watch distinguishes a blocked request, a transport outcome it could not determine, HTTP rejection, acknowledgement, and a change observed in the next status sample. Hardware verification is pending. Do not enable experimental control for field use.
+Beta downloads enable GPStar commands at build time. Hold Field Lock for two seconds to unlock and hold START, STOP, or VENT for one second. Audio, Music, and Stream controls use the connected device's reported capabilities and live state. The watch checks fresh telemetry, serializes requests, and does not retry commands blindly. Unsupported controls stay disabled. See the [hardware capability matrix](../docs/GPSTAR_HARDWARE_CAPABILITIES.md) for the equipment distinction.
 
 ## Merge gates and next steps
 
-- Flash the actual Waveshare board and record its revision, detected touch controller, cold boot, host reboot, edge touch and Field Lock swipe results.
+- Flash the actual Waveshare board and record its revision, detected touch controller, cold boot, host reboot, edge touch and Field Lock hold results.
 - Verify direct read-only status and reconnect on hardware; verify setup, saved settings and reconnect after reboot.
-- Verify the native Industrial Control layout and touch gestures; verify command outcomes and test every supported command on GPStar V1.
+- Verify the native Pack and Audio layouts and touch gestures; verify command outcomes and test every supported command on GPStar V1.
 - Integrate battery/charging, dimming, sleep/wake and OTA only after board validation.
 - Record the installed pack, wand and Attenuator versions and verify each supported control against the resulting telemetry. Capture internal RAM and PSRAM during reconnect and track sync, then measure battery draw before tuning dimming or sleep.
 
 Reference: https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-2.06/tree/main/examples/esp-idf/02_lvgl_demo_v9
 
-## Visual parity
-The native Industrial Control panel follows `simulator/quick.js` and the `.quick-*` styles in `simulator/index.html`. Disabled controls use a grayscale filter that keeps the underlying luminance and gradients. START, STOP, and VENT retain their one-second hold and progress meters. Field Lock keeps the two-second hold, release, and swipe sequence.
+## Native navigation
 
-The browser watch follows the native startup lock, hold timing, six-second telemetry expiry, and pack transition guards. Its simulated vent recovers after four seconds, matching the native desktop mock. The browser watch faders use guarded incremental writes for all three channels. The browser bench still offers reference routes and simulated faults separately from the watch controls.
+The native watch and Mac simulator share 16 screens. Eight use artwork: Field Lock, Pack, Audio Mixer, Audio Options, Music, More, Stream, and the three-page Sensors screen. The other eight are Setup, Display Settings, Pack Connection, Connection Editor, Wi-Fi Discovery, Track Library, Track Tools, and Catalog Editor.
 
-The status bar opens COMMAND with Pack Info, Music, Mixer, Diagnostics, and Settings. Pack Info includes a guarded Manual Vent and a telemetry-based Startup Check. Music and Quick Control share a paginated track library with current-track favorites and selection by reported track ID. The three-channel mixer and four audio presets use the existing guarded volume queue. Settings offers main-screen selection, reduced motion, and Quick Control module ordering and visibility.
+- **Pack** shows live pack status and START, STOP, and VENT. Pack configuration is handled on mobile.
+- **Audio Mixer → Audio** opens Audio Options with four presets and temporary reduction or restore. Music has mute, repeat, and shuffle above the track readout and Stop in the transport row.
+- **Sensors** uses arrows to page through live readings, pack and wand diagnostics, and watch power. **More → Power** opens page 3 directly.
+- **More → Setup** includes default landing and connection settings. Setup returns to More. Connection is available from Field Lock, More, and Setup while the equipment link is down. Display Settings offers the PKE Monitor Field Lock face, dynamic faces, and swipe navigation.
+- **Music → Track List** opens Track Library. Track Tools includes playlist and profile controls, with edits handled by Catalog Editor.
 
-Display Settings provides all eleven browser face variants using native LVGL drawing, plus optional automatic alarm, vent, and firing faces, PKE contact labels, reduced motion, marquee colors, and swipe navigation. Diagnostics and Music include pack and transport graphics. ESP32 display preferences are stored locally. The desktop simulator keeps settings in memory.
+The browser bench keeps its own layout for equipment simulation and fault testing.
 
 Track Tools can edit the current track title, import TXT, CSV, JSON, and M3U/M3U8 text, or read device titles from `/config/device`. On desktop, paste into the import editor with Command+V or Control+V. Explicit IDs must be within the reported range, and device names retain positional mapping. Local titles take precedence. Search matches the displayed title or track ID. Playlists preserve order and can be edited by holding their row. Four named pack-library profiles group local titles, favorites, and playlists. The Attenuator endpoint comes from the watch connection settings. The ESP32 saves local metadata when flash storage permits. Synced titles are cached for the session.
 
-Music and Effects options use reported OpenAPI PUT routes and current compatible telemetry. The watch reads OpenAPI into a bounded PSRAM buffer and checks the device’s reported stream modes when present. Optional controls remain unavailable when the equipment lacks those routes or the relevant state. Era changes additionally require a reported modern pack with the pack and wand idle. Stream changes require an explicit telemetry window. The command queue rechecks the route and lock epoch before dispatch.
+Music and Stream options use reported OpenAPI PUT routes and current compatible telemetry. The watch reads OpenAPI into a bounded PSRAM buffer and checks the device’s reported stream modes when present. Optional controls remain unavailable when the equipment lacks those routes or the relevant state. Stream changes require an explicit telemetry window. The command queue rechecks the route and lock epoch before dispatch.
 
 The native views use the same face concepts and telemetry, with independent LVGL layouts. Physical display and touch validation, hardware capability testing, and browser-only file pickers and configuration tools remain separate.
 
@@ -108,7 +81,7 @@ The live transport uses libcurl and the local Python bridge. A regular desktop r
 
 ## Native macOS simulator
 
-The desktop target compiles the same watch UI and control sources as the ESP32, using LVGL 9.5 and SDL2 in a 410 × 502 window with simulated telemetry. It never connects to equipment. Download the appropriate Apple Silicon (arm64) or Intel (x86_64) artifact from the Native desktop simulator GitHub Actions workflow after it passes. Extract both ZIP layers if necessary, keep the executable in the extracted folder, and run from Terminal:
+The desktop target compiles the same watch UI and control sources as the ESP32, using LVGL 9.5 and SDL2 in a 410 × 502 window with simulated telemetry. It defaults to simulated telemetry. Explicit Mac live-control mode uses the local bridge. Download the appropriate Apple Silicon (arm64) or Intel (x86_64) artifact from the Native desktop simulator GitHub Actions workflow after it passes. Extract both ZIP layers if necessary, keep the executable in the extracted folder, and run from Terminal:
 
 ```sh
 cd /path/to/dist
@@ -125,7 +98,7 @@ cmake --build build-desktop --parallel
 ./build-desktop/ProtonLinkDesktop
 ```
 
-Hold the Field Lock screen for two seconds, release, then swipe left with the mouse within five seconds. Tap the four dots to toggle PKE Monitor; hold them to lock. Drag sliders and release. Press 0 for link loss, 1 for normal link, 2 for firing, 3 for critical/lockout, Escape to quit. Simulated vent lasts four seconds. The desktop does not model network latency or physical display/touch/battery characteristics.
+Hold the Field Lock screen for two seconds to unlock. Choose Field Lock from More to lock again. Drag sliders and release. Press 0 for link loss, 1 for normal link, 2 for firing, 3 for critical/lockout, Escape to quit. Simulated vent lasts four seconds. The desktop does not model network latency or physical display/touch/battery characteristics.
 
 SDL2 is fetched at build time and linked statically. CI tests both the original executable and the signed, extracted ZIP. For a separate bounded LVGL pool test:
 
@@ -135,4 +108,4 @@ cmake --build build-bounded --parallel
 ./build-bounded/ProtonLinkDesktop --smoke
 ```
 
-The 2 MiB pool is a provisional UI regression budget, not a model of total ESP32 memory or DMA requirements. Smoke testing exercises LVGL pointer hold/swipe, link-loss locking and simulated telemetry states and reports LVGL pool usage; it does not replace physical touch and network tests. Watch startup logs report internal RAM and PSRAM free, largest free block and historical minimum free at display/UI/network initialization. Confirm actual memory budgets on hardware.
+The 2 MiB pool is a provisional UI regression budget, not a model of total ESP32 memory or DMA requirements. Smoke testing exercises LVGL pointer holds, link-loss locking and simulated telemetry states and reports LVGL pool usage; it does not replace physical touch and network tests. Watch startup logs report internal RAM and PSRAM free, largest free block and historical minimum free at display/UI/network initialization. Confirm actual memory budgets on hardware.

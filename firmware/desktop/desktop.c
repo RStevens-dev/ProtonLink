@@ -64,15 +64,6 @@ static lv_obj_t *find_visible_label(lv_obj_t *obj,const char *text)
     return NULL;
 }
 
-static bool centered_prompt(const char *text)
-{
-    lv_obj_t *label=find_visible_label(lv_screen_active(),text);
-    if(!label || lv_obj_get_style_text_align(label,LV_PART_MAIN)!=LV_TEXT_ALIGN_CENTER) return false;
-    lv_area_t bounds;
-    lv_obj_get_coords(label,&bounds);
-    return bounds.x1+bounds.x2==409;
-}
-
 static bool press_button(const char *name, unsigned duration)
 {
     lv_obj_t *button=find_visible_button(lv_screen_active(),name);
@@ -120,48 +111,33 @@ static bool check_volume_drag(void)
     return !pl_busy() && protonlink_snapshot(&s) && s.master==target && lv_slider_get_value(slider)==target;
 }
 
-static bool check_menus(void)
+static bool check_consolidated_navigation(void)
 {
     protonlink_status_t s;
-    if(!press_button("SYSTEM STANDBY",100) || !press_button("PACK",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-    lv_obj_t *vent=find_visible_button(lv_screen_active(),"MANUAL VENT");
-    if(!vent || !lv_obj_has_state(vent,LV_STATE_DISABLED)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-    lv_obj_t *label=lv_obj_get_child(vent,0);
-    lv_color_t base=lv_obj_get_style_text_color(label,LV_PART_MAIN);
-    lv_color_t filtered=lv_obj_get_style_text_color_filtered(label,LV_PART_MAIN);
-    uint8_t gray=lv_color_luminance(base);
-    if(!lv_color_eq(filtered,lv_color_make(gray,gray,gray))) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-    if(!press_button("MANUAL VENT",1200) || !protonlink_snapshot(&s) ||
-       strcmp(s.temperature,"Normal")) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-    if(!press_button("STARTUP CHECK",100) || !press_button("BACK",100) ||
-       !press_button("BACK",100) || !press_button("STATUS",100) || !press_button("BACK",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-
-    if(!press_button("MUSIC",100) || !press_button("START",100) ||
-       !press_button("PAUSE",100) || !protonlink_snapshot(&s) || !s.playing || !s.paused) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-    if(!press_button("RESUME",100) || !press_button("TRACK LIBRARY",100) ||
-       !press_button("NEXT PAGE",100) || !press_button("PREVIOUS PAGE",100) ||
-       !press_button("STAR CURRENT",100) || !press_button("ALL TRACKS",100) ||
-       !find_visible_button(lv_screen_active(),"FAVORITES") ||
-       !press_button("> 01    Track 1    500  *",100) ||
-       !press_button("TRACK LIBRARY",100) || !press_button("  02    Track 2    501",100) ||
-       !press_button("STOP",100) || !protonlink_snapshot(&s) || s.playing || s.track!=501) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-
-    if(!press_button("BACK",100) || !press_button("MIXER",100) ||
-       !press_button("AUDIO PRESETS",100) || !press_button("QUIET   20 / 25 / 15",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
+    if(!press_button("AUDIO",100) || !press_button("QUIET",100)) return false;
     advance(11000);
-    if(!protonlink_snapshot(&s) || s.master!=20 || s.effects!=25 || s.music!=15) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-    if(!press_button("TEMPORARY 50% AUDIO REDUCTION",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
+    if(!protonlink_snapshot(&s) || s.master!=20 || s.effects!=25 || s.music!=15 ||
+       !press_button("50% AUDIO REDUCTION",100)) return false;
     advance(4200);
-    if(!press_button("RESTORE PREVIOUS AUDIO",100)) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
+    if(!press_button("RESTORE PREVIOUS AUDIO",100)) return false;
     advance(4200);
-    if(!protonlink_snapshot(&s) || s.master!=20 || s.effects!=25 || s.music!=15) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-    if(!press_button("BACK",100) || !press_button("REDUCED MOTION: OFF",100) ||
-       !find_visible_button(lv_screen_active(),"REDUCED MOTION: ON") ||
-       !press_button("FIELD LAYOUT",100) || !press_button("HIDE",100) ||
-       !find_visible_button(lv_screen_active(),"SHOW") || !press_button("MOVE UP",100) ||
-       !press_button("BACK",100) || !press_button("OPEN INDUSTRIAL CONTROL",100) ||
-       find_visible_button(lv_screen_active(),"LIST")) {fprintf(stderr,"Subsystem check failed at line %d\n",__LINE__); return false;}
-    puts("Subsystem navigation, desaturation, audio and library regression passed");
+    if(!protonlink_snapshot(&s) || s.master!=20 || s.effects!=25 || s.music!=15) return false;
+    if(!press_button("BACK TO MIXER",100) || !find_visible_slider(lv_screen_active()) ||
+       !press_button("MORE",100) || find_visible_button(lv_screen_active(),"CONNECTION") ||
+       !press_button("POWER",100) ||
+       !find_visible_label(lv_screen_active(),"3 / 3") ||
+       !press_button("PREVIOUS SENSOR PAGE",100) || !find_visible_label(lv_screen_active(),"2 / 3") ||
+       !press_button("PREVIOUS SENSOR PAGE",100) || !find_visible_label(lv_screen_active(),"1 / 3") ||
+       !press_button("NEXT SENSOR PAGE",100) || !find_visible_label(lv_screen_active(),"2 / 3") ||
+       !press_button("NEXT SENSOR PAGE",100) || !find_visible_label(lv_screen_active(),"3 / 3") ||
+       !press_button("MORE",100) || !press_button("SETUP",100) || !press_button("BACK",100) ||
+       !press_button("PACK",100) || find_visible_button(lv_screen_active(),"PACK SETTINGS") ||
+       !press_button("MUSIC",100) || !press_button("REPEAT ALL",100) ||
+       !find_visible_button(lv_screen_active(),"REPEAT ONE") ||
+       !press_button("MUTE",100) || !find_visible_button(lv_screen_active(),"UNMUTE") ||
+       !press_button("SHUFFLE OFF",100) || !find_visible_button(lv_screen_active(),"SHUFFLE ON") ||
+       !press_button("PLAY / PAUSE",100) || !protonlink_snapshot(&s) || !s.playing ||
+       !press_button("STOP",100) || !protonlink_snapshot(&s) || s.playing) return false;
     return true;
 }
 
@@ -257,8 +233,11 @@ static bool check_gpstar_status(void)
         return false;
     status.advertised_options = (1u << PL_OPT_STASIS) | (1u << PL_OPT_PROTON) |
                                 (1u << PL_OPT_2021) | (1u << PL_OPT_2024);
+    if (pl_option_path(PL_OPT_PROTON,&status)) return false; /* Fixture lacks an identified pack generation. */
+    status.pack_generation_known=true;
     if (pl_option_path(PL_OPT_STASIS, &status) || !pl_option_path(PL_OPT_PROTON, &status)) return false;
-    status.pack_on = false;
+    status.pack_on=false;
+    if (strcmp(pl_option_lock_reason(PL_OPT_PROTON,&status),"PACK OFF")) return false;
     status.modern_pack = true;
     status.pack_generation_known = true;
     strcpy(status.wand_power, "Idle");
@@ -303,10 +282,9 @@ static bool check_option_guards(void)
 
 static bool check_catalog_ui(void)
 {
-    if(!press_button("SYSTEM STANDBY",100) || !press_button("MUSIC",100) ||
-       !press_button("REPEAT ALL",100) || !find_visible_button(lv_screen_active(),"REPEAT ONE") ||
-       !press_button("TRACK LIBRARY",100) || !press_button("TRACK TOOLS",100) ||
-       !press_button("SYNC DEVICE TITLES",100) || !press_button("BACK",100) ||
+    if(!press_button("TRACK LIST",100) || !press_button("STAR CURRENT",100) ||
+       !press_button("  02    Track 2    501",100) || !press_button("TRACK LIST",100) ||
+       !press_button("TRACK TOOLS",100) || !press_button("SYNC DEVICE TITLES",100) || !press_button("BACK",100) ||
        !press_button("SEARCH",100) || !protonlink_ui_paste_text("Firehouse") ||
        !press_button("APPLY",100) ||
        !find_visible_button(lv_screen_active(),"> 02    Firehouse Theme    501") ||
@@ -316,22 +294,18 @@ static bool check_catalog_ui(void)
        !press_button("BACK",100) || !press_button("SEARCH",100)) return false;
     /* Search opens with its previous query. Return through Music to reset it. */
     if(!press_button("BACK",100) || !press_button("RETURN TO MUSIC",100) ||
-       !press_button("TRACK LIBRARY",100) ||
+       !press_button("TRACK LIST",100) ||
        !find_visible_button(lv_screen_active(),"> 02    Night Watch    501")) return false;
-    if(!press_button("TRACK TOOLS",100) || !press_button("PLAYLISTS",100) ||
+    if(!press_button("TRACK TOOLS",100) ||
        !press_button("1   Empty",100) || !protonlink_ui_paste_text("Night Patrol")) return false;
     touch(150,140,true,100); touch(150,140,false,100);
     if(!protonlink_ui_paste_text("501,500") || !press_button("APPLY",100) ||
        !press_button("1   Night Patrol",100) ||
        !find_visible_button(lv_screen_active(),"PLAYLIST")) return false;
-    if(!press_button("RETURN TO MUSIC",100) || !press_button("BACK",100) ||
-       !press_button("EFFECTS",100) || !press_button("MOVIE ERA",100) ||
-       !press_button("1989 / GHOSTBUSTERS II",100)) return false;
-    protonlink_status_t s;
-    return protonlink_snapshot(&s) && !strcmp(s.theme,"1989") &&
-           press_button("BACK",100) && press_button("BACK",100) && press_button("SETUP",100) &&
-           press_button("DISPLAY SETTINGS",100) && press_button("FACE: PKE Scanner",100) &&
-           find_visible_button(lv_screen_active(),"FACE: Cyclotron Reactor");
+    return press_button("RETURN TO MUSIC",100) && press_button("MORE",100) &&
+           press_button("SETUP",100) && press_button("DISPLAY SETTINGS",100) &&
+           press_button("FACE: Field Lock Artwork",100) &&
+           find_visible_button(lv_screen_active(),"FACE: PKE Monitor");
 }
 
 static bool render_faces(void)
@@ -358,35 +332,48 @@ static int run_smoke(void)
     if (!display) return 1;
     lv_display_set_buffers(display, smoke_buffer, NULL, sizeof(smoke_buffer), LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, smoke_flush);
-    if(!check_track_formats() || !check_optional_telemetry() || !check_connection_settings() || !check_openapi_discovery() || !check_gpstar_status() || !check_option_guards()) {
-        fprintf(stderr,"Track import or option guard regression failed\n");
-        return 1;
+    const struct { const char *name; bool (*run)(void); } checks[]={
+        {"track formats",check_track_formats},{"optional telemetry",check_optional_telemetry},
+        {"connection settings",check_connection_settings},{"OpenAPI discovery",check_openapi_discovery},
+        {"GPStar status",check_gpstar_status},{"option guards",check_option_guards}
+    };
+    for(size_t i=0;i<sizeof checks/sizeof checks[0];i++) {
+        if(!checks[i].run()) {
+            fprintf(stderr,"Smoke check failed: %s\n",checks[i].name);
+            return 1;
+        }
     }
     protonlink_ui_create();
+    if(lv_obj_get_child_count(lv_screen_active())!=15) {
+        fprintf(stderr,"Expected 15 native root screens plus the connection editor overlay\n"); return 1;
+    }
     lv_indev_t *pointer=lv_indev_create();
     lv_indev_set_type(pointer,LV_INDEV_TYPE_POINTER);
     lv_indev_set_read_cb(pointer,smoke_read);
     lv_indev_set_display(pointer,display);
     advance(100);
-    if(pl_is_unlocked()) return 1;
+    if(pl_is_unlocked() || find_visible_button(lv_screen_active(),"CONNECTION")) return 1;
+    mock_scenario(0); advance(300);
     if (!press_button("CONNECTION",100) || !find_visible_button(lv_screen_active(),"SAVE & RESTART") ||
         !press_button("BACK",100) || pl_is_unlocked()) {
         fprintf(stderr,"Connection setup did not return to Field Lock\n");
         return 1;
     }
-    if(!centered_prompt("HOLD TO UNLOCK")) {
-        fprintf(stderr,"Field Lock prompt is off-center\n");
+    mock_scenario(1); advance(300);
+    if(find_visible_button(lv_screen_active(),"CONNECTION")) return 1;
+    if(find_visible_label(lv_screen_active(),"HOLD TO UNLOCK")) {
+        fprintf(stderr,"Field Lock artwork has a duplicate unlock prompt\n");
         return 1;
     }
-    touch(205,250,true,2200); touch(205,250,false,100);
-    if(!centered_prompt("RELEASE, THEN SWIPE LEFT")) {
-        fprintf(stderr,"Field Lock swipe prompt is off-center\n");
-        return 1;
-    }
-    touch(300,250,true,100); touch(160,250,true,100); touch(160,250,false,300);
-    if(!pl_is_unlocked()) { fprintf(stderr,"Field Lock hold/swipe failed\n"); return 1; }
-    /* Quick Control is visible. Resolve the actual pack button positions by
-     * their labels so the pointer test survives layout adjustments. */
+    touch(205,250,true,300); touch(205,250,false,2000);
+    if(pl_is_unlocked()) { fprintf(stderr,"Short Field Lock hold unlocked controls\n"); return 1; }
+    touch(205,250,true,100); touch(155,250,true,2200); touch(155,250,false,100);
+    if(pl_is_unlocked()) { fprintf(stderr,"Movement did not cancel Field Lock hold\n"); return 1; }
+    touch(205,250,true,2200);
+    if(!pl_is_unlocked()) { fprintf(stderr,"Field Lock hold did not unlock controls\n"); return 1; }
+    touch(205,250,false,100);
+    /* V2 opens Music by default, then navigate to Pack. */
+    if(!find_visible_button(lv_screen_active(),"PLAY / PAUSE") || !press_button("PACK",100)) return 1;
     const char *names[]={"START","VENT","STOP"};
     protonlink_status_t sample;
     if(!press_button("START",250) || !protonlink_snapshot(&sample) || sample.pack_on) {
@@ -409,9 +396,35 @@ static int run_smoke(void)
         }
     }
     puts("Pack START / VENT / STOP pointer regression passed");
+    if(!press_button("MORE",100) || !press_button("STREAM",100)) return 1;
+    lv_obj_t *stasis=find_visible_button(lv_screen_active(),"Stasis Stream");
+    if(!stasis || !lv_obj_has_state(stasis,LV_STATE_DISABLED)) return 1;
+    if(!press_button("PACK",100) || !press_button("START",1200) ||
+       !press_button("MORE",100) || !press_button("STREAM",100) ||
+       !press_button("Stasis Stream",250) || !protonlink_snapshot(&sample) || !strcmp(sample.stream,"Stasis Stream") ||
+       !press_button("Stasis Stream",1200) || !protonlink_snapshot(&sample) || strcmp(sample.stream,"Stasis Stream")) {
+        fprintf(stderr,"Approved Stream hold or pack-on check failed\n"); return 1;
+    }
+    if(!press_button("PACK",100) || !press_button("STOP",1200) || !press_button("AUDIO",100)) return 1;
+    lv_obj_t *plus=find_visible_button(lv_screen_active(),"+");
+    lv_obj_t *minus=find_visible_button(lv_screen_active(),"−");
+    if(!plus || !minus || lv_obj_has_state(minus,LV_STATE_DISABLED)) return 1;
+    lv_area_t key;
+    lv_obj_get_coords(plus,&key);
+    const int x=(key.x1+key.x2)/2, y=(key.y1+key.y2)/2;
+    touch(x,y,true,100);
+    touch(x,y,false,0);
+    /* Observe the lock on the first refresh after release, before the mock
+     * can complete the adjustment on a subsequent refresh. */
+    for(unsigned elapsed=0;elapsed<300 && !lv_obj_has_state(minus,LV_STATE_DISABLED);elapsed+=5)
+        advance(5);
+    if(!lv_obj_has_state(minus,LV_STATE_DISABLED)) return 1;
+    advance(2200);
+    if(lv_obj_has_state(minus,LV_STATE_DISABLED)) return 1;
+    puts("Approved Stream power/hold checks and shared Audio lock passed");
     if(!check_volume_drag()) { fprintf(stderr,"Drag-to-target volume regression failed\n"); return 1; }
     puts("Drag-to-target volume stepped through telemetry to the selected level");
-    if(!check_menus()) { fprintf(stderr,"Subsystem regression failed\n"); return 1; }
+    if(!check_consolidated_navigation()) { fprintf(stderr,"Consolidated screen regression failed\n"); return 1; }
     if(!check_catalog_ui() || !render_faces()) {
         fprintf(stderr,"Catalog navigation or face rendering regression failed\n");
         return 1;
@@ -419,7 +432,22 @@ static int run_smoke(void)
     puts("Track import, search, sync, capability guards, and face rendering passed");
     mock_scenario(0); advance(300);
     if(pl_is_unlocked()) { fprintf(stderr,"Link loss did not lock controls\n"); return 1; }
+    /* The selected PKE Monitor is a locked face, with the shared hold prompt. */
+    if(!press_button("LOCK",100) || !find_visible_label(lv_screen_active(),"HOLD TO UNLOCK")) {
+        fprintf(stderr,"PKE Monitor did not open as a Field Lock face\n"); return 1;
+    }
+    touch(205,250,true,2200); touch(205,250,false,100);
+    if(pl_is_unlocked() || !find_visible_button(lv_screen_active(),"PLAY / PAUSE") || !press_button("PACK",100)) {
+        fprintf(stderr,"Offline navigation or equipment disarm failed\n"); return 1;
+    }
+    lv_obj_t *offline_start=find_visible_button(lv_screen_active(),"START");
+    if(!offline_start || !lv_obj_has_state(offline_start,LV_STATE_DISABLED)) return 1;
+    if(!press_button("MORE",100) || !press_button("CONNECTION",100) ||
+       !find_visible_button(lv_screen_active(),"SAVE & RESTART") || !press_button("BACK",100) ||
+       !find_visible_button(lv_screen_active(),"FIELD LOCK")) return 1;
     mock_scenario(2); advance(300);
+    if(find_visible_button(lv_screen_active(),"CONNECTION")) return 1;
+    if(pl_is_unlocked()) { fprintf(stderr,"Unexpected rearm after reconnect\n"); return 1; }
     mock_scenario(3); advance(300);
     if (!smoke_flushes) {
         fprintf(stderr, "Smoke test did not render any frames\n");

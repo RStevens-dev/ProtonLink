@@ -17,8 +17,8 @@ static bool contact_labels=true;
 static uint32_t marquee_color=AMBER;
 
 static const char *const face_names[]={
-    "PKE Scanner","Cyclotron Reactor","CRT Terminal","Pack Blueprint","Analog Instrument",
-    "Digital Cassette","Containment Grid","Power Cell","Electronic Marquee","Minimal Field","Mission Control"
+    "Field Lock Artwork","Cyclotron Reactor","CRT Terminal","Pack Blueprint","Analog Instrument",
+    "Digital Cassette","Containment Grid","Power Cell","Electronic Marquee","Minimal Field","Mission Control","PKE Monitor"
 };
 
 typedef struct {
@@ -348,6 +348,7 @@ static void draw_face(lv_event_t *e)
         centered(g,f->date,204,&pl_mono_12,DIM);
         break;
     case PL_FACE_MISSION: mission(g,f); break;
+    case PL_FACE_PKE_MONITOR:
     default: radar(g,f); break;
     }
     const protonlink_status_t *s=&f->status;

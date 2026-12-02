@@ -6,7 +6,7 @@
 #include "nvs.h"
 #include "sdkconfig.h"
 #else
-static pl_connection_t desktop_config = {.ssid = "ProtonPack_Ryan", .status_url = "http://protonpack_ryan.local/status"};
+static pl_connection_t desktop_config;
 #endif
 
 bool pl_connection_valid(const pl_connection_t *config)
@@ -40,7 +40,14 @@ void pl_connection_load(pl_connection_t *config)
         size_t length = sizeof(*config);
         esp_err_t result = nvs_get_blob(storage, "settings_v1", config, &length);
         nvs_close(storage);
-        if (result == ESP_OK && length == sizeof(*config) && pl_connection_valid(config)) return;
+        if (result == ESP_OK && length == sizeof(*config)) {
+            /* Migrate the old factory test endpoint without discarding saved
+               credentials. Other user-selected endpoints remain untouched. */
+            if (memchr(config->status_url, '\0', sizeof(config->status_url)) &&
+                !strcmp(config->status_url,"http://protonpack_ryan.local/status"))
+                strcpy(config->status_url,"http://192.168.1.2/status");
+            if (pl_connection_valid(config)) return;
+        }
     }
     memset(config, 0, sizeof(*config));
     if (sizeof(CONFIG_PROTONLINK_WIFI_SSID) > sizeof(config->ssid) ||
