@@ -247,6 +247,11 @@ static void refresh(lv_timer_t *timer)
         volume_inflight=-1;
         if(audio_reduced) { audio_reduced=false; refresh_reduction_label(); }
     }
+#ifndef PROTONLINK_DESKTOP
+    /* Only restores permission; the network epoch still rejects old requests. */
+    if(pl_should_rearm(field_locked,ui_online,active_page==connection_page || active_page==scan_page,pl_is_unlocked()))
+        pl_set_unlocked(true);
+#endif
     update_song_sync(&s);
     bool armed = ui_online && pl_is_unlocked();
     bool busy=pl_busy();
@@ -947,7 +952,7 @@ static void update_song_sync(const protonlink_status_t *s)
     if(result==PL_SYNC_READY && s->online && first==s->track_first && last==s->track_last &&
        pl_catalog_import(list,first,last,true)) {
         library_dirty=true;
-        catalog_note("Device track titles synced");
+        catalog_note(pl_catalog_sync_saved()?"Device track titles synced and saved":"Synced; storage failed. Titles in RAM.");
     }
     else catalog_note("Sync unavailable. Existing titles kept.");
 }
@@ -1095,14 +1100,14 @@ static void choose_playlist(lv_event_t *e)
 static void switch_profile(lv_event_t *e)
 {
     (void)e;
-    if(field_locked) return;
+    if(field_locked || sync_waiting) return;
     pl_catalog_switch_profile();
     library_playlist=-1;
     favorites_only=false;
     library_offset=0;
     library_search[0]=0;
     refresh_profiles();
-    catalog_note(pl_catalog_saved()?"Pack library changed":"Storage full. Current library kept.");
+    catalog_note(pl_catalog_saved() && pl_catalog_sync_saved()?"Pack library changed":"Storage full. Current library kept.");
 
 }
 

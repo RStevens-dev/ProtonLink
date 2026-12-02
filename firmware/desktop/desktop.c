@@ -161,9 +161,14 @@ static bool check_track_formats(void)
        pl_catalog_playlist_track(0,0)!=503 || pl_catalog_playlist_track(0,1)!=500 ||
        pl_catalog_playlist_track(0,2)!=502 || pl_catalog_playlist_track(0,3)!=0) return false;
     for(int i=1;i<PL_PROFILE_COUNT;i++) pl_catalog_switch_profile();
-    if(strcmp(pl_catalog_title(500,500,fallback),"Firehouse") || *pl_catalog_playlist_name(0)) return false;
-    pl_catalog_import("",500,505,true);
-    return true;
+    if(strcmp(pl_catalog_title(500,500,fallback),"Track 1") || *pl_catalog_playlist_name(0)) return false;
+    pl_catalog_switch_profile();
+    pl_catalog_load();
+    if(strcmp(pl_catalog_title(500,500,fallback),"March") ||
+       strcmp(pl_catalog_title(501,500,fallback),"Proton") ||
+       strcmp(pl_catalog_playlist_name(0),"Night Patrol")) return false;
+    for(int i=1;i<PL_PROFILE_COUNT;i++) pl_catalog_switch_profile();
+    return !strcmp(pl_catalog_title(500,500,fallback),"Track 1");
 }
 
 static bool check_optional_telemetry(void)

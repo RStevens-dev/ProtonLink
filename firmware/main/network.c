@@ -446,7 +446,12 @@ static void execute_request(command_request_t *req)
 {
     protonlink_status_t fresh;
     unsigned generation=atomic_load(&connection_generation);
-    if (!pl_is_unlocked() || atomic_load(&telemetry_suspect) || req->epoch!=atomic_load(&lock_epoch) || !fetch_status(&fresh)) {
+    if (!pl_is_unlocked() || atomic_load(&telemetry_suspect) || req->epoch!=atomic_load(&lock_epoch)) {
+        if (!req->volume) atomic_store(&command_result, PL_RESULT_BLOCKED);
+        return;
+    }
+    if (!fetch_status(&fresh)) {
+        begin_outage();
         if (!req->volume) atomic_store(&command_result, PL_RESULT_BLOCKED);
         return;
     }
@@ -460,7 +465,7 @@ static void execute_request(command_request_t *req)
             if (generation == atomic_load(&connection_generation) && fetch_status(&observed)) {
                 publish(&observed, generation);
                 if (request_confirmed(req, &fresh, &observed)) result = PL_RESULT_CONFIRMED;
-            }
+            } else begin_outage();
         }
         atomic_store(&command_result, result);
         return;
@@ -474,7 +479,7 @@ static void execute_request(command_request_t *req)
         for (int attempt=0;attempt<4;attempt++) {
             vTaskDelay(pdMS_TO_TICKS(200));
             if (!pl_is_unlocked() || req->epoch!=atomic_load(&lock_epoch) || !connected) return;
-            if (!fetch_status(&fresh)) { pl_set_unlocked(false); return; }
+            if (!fetch_status(&fresh)) { begin_outage(); pl_set_unlocked(false); return; }
             publish(&fresh,generation);
             int current=pl_volume_value(&fresh,req->channel);
             if (current!=prior) {

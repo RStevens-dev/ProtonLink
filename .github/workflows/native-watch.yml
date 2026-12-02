@@ -43,6 +43,8 @@ jobs:
         run: |
           cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main firmware/main/control.c firmware/tests/control_test.c -o /tmp/protonlink-control-test
           /tmp/protonlink-control-test
+          cc -std=c11 -Wall -Wextra -Werror -DPROTONLINK_DESKTOP -Ifirmware/main -I"$IDF_PATH/components/json/cJSON" firmware/main/catalog.c firmware/tests/catalog_test.c "$IDF_PATH/components/json/cJSON/cJSON.c" -lm -o /tmp/protonlink-catalog-test
+          /tmp/protonlink-catalog-test
       - name: Build ESP32-S3 firmware
         shell: bash
         run: |

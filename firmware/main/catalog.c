@@ -24,6 +24,7 @@ typedef struct {
 static PL_EXTERNAL_BSS profile_t local;
 #ifdef PROTONLINK_DESKTOP
 static profile_t desktop_profiles[PL_PROFILE_COUNT];
+static track_name_t desktop_synced[PL_PROFILE_COUNT][PL_CATALOG_LIMIT];
 #endif
 static PL_EXTERNAL_BSS track_name_t synced[PL_CATALOG_LIMIT], staged[PL_CATALOG_LIMIT];
 static uint8_t profile;
@@ -72,6 +73,68 @@ static size_t pack_profile(void)
 }
 #endif
 static bool catalog_saved=true;
+static bool sync_saved=true;
+bool pl_catalog_sync_saved(void) { return sync_saved; }
+
+/* Independent per-profile cache; local title overrides remain untouched.
+ * Compact versioned NVS record: version byte, then ID (LE), length, title. */
+static void load_synced(void)
+{
+    memset(synced,0,sizeof(synced));
+    sync_saved=true;
+#ifdef PROTONLINK_DESKTOP
+    memcpy(synced,desktop_synced[profile],sizeof(synced));
+#else
+    nvs_handle_t nvs;
+    if(nvs_open("pl_catalog",NVS_READONLY,&nvs)!=ESP_OK) return;
+    char key[12];
+    snprintf(key,sizeof(key),"sync_%u",(unsigned)profile);
+    size_t size=sizeof(encoded);
+    esp_err_t err=nvs_get_blob(nvs,key,encoded,&size);
+    nvs_close(nvs);
+    if(err!=ESP_OK || !size || encoded[0]!=1) return;
+    size_t pos=1;
+    for(int i=0;pos<size;i++) {
+        if(i>=PL_CATALOG_LIMIT || size-pos<3) goto invalid;
+        uint16_t id=(uint16_t)(encoded[pos]|(encoded[pos+1]<<8));
+        size_t len=encoded[pos+2]; pos+=3;
+        if(id<PL_TRACK_MIN || id>PL_TRACK_MAX || !len || len>=PL_TITLE_SIZE || len>size-pos || memchr(encoded+pos,0,len)) goto invalid;
+        for(int j=0;j<i;j++) if(synced[j].id==id) goto invalid;
+        synced[i].id=id;
+        memcpy(synced[i].title,encoded+pos,len); pos+=len;
+    }
+    return;
+invalid:
+    memset(synced,0,sizeof(synced));
+#endif
+}
+
+static void save_synced(void)
+{
+#ifdef PROTONLINK_DESKTOP
+    memcpy(desktop_synced[profile],synced,sizeof(synced));
+    sync_saved=true;
+#else
+    sync_saved=false;
+    nvs_handle_t nvs;
+    if(nvs_open("pl_catalog",NVS_READWRITE,&nvs)!=ESP_OK) return;
+    char key[12];
+    snprintf(key,sizeof(key),"sync_%u",(unsigned)profile);
+    size_t pos=1;
+    encoded[0]=1;
+    for(int i=0;i<PL_CATALOG_LIMIT;i++) {
+        const track_name_t *entry=&synced[i];
+        if(!entry->id) continue;
+        size_t len=strlen(entry->title);
+        encoded[pos++]=(uint8_t)entry->id;
+        encoded[pos++]=(uint8_t)(entry->id>>8);
+        encoded[pos++]=(uint8_t)len;
+        memcpy(encoded+pos,entry->title,len); pos+=len;
+    }
+    if(nvs_set_blob(nvs,key,encoded,pos)==ESP_OK) sync_saved=nvs_commit(nvs)==ESP_OK;
+    nvs_close(nvs);
+#endif
+}
 bool pl_catalog_saved(void) { return catalog_saved; }
 
 static bool valid_id(int id) { return id>=PL_TRACK_MIN && id<=PL_TRACK_MAX; }
@@ -92,6 +155,7 @@ static void load_profile(void)
         nvs_close(nvs);
     }
 #endif
+    load_synced();
     if(!local.name[0]) {
         if(profile==0) strcpy(local.name,"Default");
         else snprintf(local.name,sizeof(local.name),"Pack %u",(unsigned)profile+1);
@@ -135,6 +199,10 @@ void pl_catalog_switch_profile(void)
     if(!catalog_saved) {
         pl_catalog_save();
         if(!catalog_saved) return;
+    }
+    if(!sync_saved) {
+        save_synced();
+        if(!sync_saved) return;
     }
     profile=(profile+1)%PL_PROFILE_COUNT;
     load_profile();
@@ -328,7 +396,8 @@ bool pl_catalog_import(const char *text, int first, int last, bool sync)
         line=next;
     }
     memcpy(sync?synced:local.titles,staged,sizeof(staged));
-    if(!sync) pl_catalog_save();
+    if(sync) save_synced();
+    else pl_catalog_save();
     return true;
 }
 

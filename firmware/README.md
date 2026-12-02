@@ -109,3 +109,7 @@ cmake --build build-bounded --parallel
 ```
 
 The 2 MiB pool is a provisional UI regression budget, not a model of total ESP32 memory or DMA requirements. Smoke testing exercises LVGL pointer holds, link-loss locking and simulated telemetry states and reports LVGL pool usage; it does not replace physical touch and network tests. Watch startup logs report internal RAM and PSRAM free, largest free block and historical minimum free at display/UI/network initialization. Confirm actual memory budgets on hardware.
+
+### Beta follow-up: reconnection and track cache
+
+The physical watch restores command authorization after a verified equipment status response when Field Lock is already released, except in connection setup and Wi-Fi scan screens. Field Lock remains authoritative; queued commands from an interrupted connection are not replayed. Device track titles are saved separately per pack profile in watch NVS after a successful sync; local title overrides still take priority. A failed import keeps the previous cache; a failed flash write is reported explicitly. The desktop test backend simulates profile storage in memory, not across process restarts. Reflash without erasing NVS to preserve saved settings and titles.
