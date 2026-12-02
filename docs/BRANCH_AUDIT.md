@@ -1,24 +1,27 @@
-# Branch audit — 2026-12-02
+# Branch audit — single-main strategy (2026-12-02)
 
-Baseline: `c69855713fb5d82f3e8943f4e577118a83b1e4ea`. GitHub compare results showed 24 branches entirely behind main, three diverged branch names (two share an identical tip), and main itself. Develop was safely fast-forwarded to the baseline; it had no unique commits.
+Baseline: `c69855713fb5d82f3e8943f4e577118a83b1e4ea`. The original audit found 24 ancestors of main, three diverged branch names (two share the same commit), and main itself. Develop was fast-forwarded without losing work. The owner subsequently approved replacing the seven-branch retention plan with **main as the sole permanent branch**.
 
-## Retain
+## Retain only active work
 
-| Branch | Why |
-| --- | --- |
-| main | Public source |
-| develop | Optional integration baseline |
-| archive/controller-v2-alpha-1.4 | 14 unique historical commits |
-| backup/main-before-waveshare | Recovery pointer |
-| recovery/alpha-1.2 | Physically exercised recovery baseline |
-| release/waveshare-amoled-206 | Historical hardware release pointer |
-| feature/web-flasher | Four unique commits; future installation work |
+- `main`: sole permanent branch, source of truth.
+- `feature/web-flasher`: temporary, four unique commits, pending installation work.
+- Open pull request branches: temporary until merged.
 
-Keep current cleanup branches until their PRs are merged. Do not merge archived experiments indiscriminately.
+Historical recovery points become lightweight Git tags, not active branches or new downloadable releases. These tags do not match the beta release workflow.
+
+| Previous branch | History tag | Audited commit |
+| --- | --- | --- |
+| `archive/controller-v2-alpha-1.4` | `history/controller-v2-alpha-1.4` | `77e63199a541dfef2f5431380aecda3d196f6342` |
+| `backup/main-before-waveshare` | `history/main-before-waveshare` | `77b85631f2a49e12fce4b10f3f8b7b2c2256d179` |
+| `recovery/alpha-1.2` | `history/recovery-alpha-1.2` | `a21a0fe1548c0645c43f88d5d792158a60dac5b9` |
+| `release/waveshare-amoled-206` | `history/waveshare-amoled-206` | `2f250ee5448f6c8586e5355eed71286b2b99c76a` |
+
+The redundant feature/controller-v2 branch shares the archived Alpha 1.4 commit. No historical work is intentionally discarded.
 
 ## Removal candidates
 
-These 21 audited references are either already ancestors of main or identical to the retained controller archive. A branch deletion removes the reference, not the integrated history.
+26 audited remote branch refs will be removed only after the four recovery tags are verified remotely. No open cleanup PR branch is included.
 
 | Branch | Audited tip |
 | --- | --- |
@@ -43,17 +46,30 @@ These 21 audited references are either already ancestors of main or identical to
 | `fix/legacy-super-hero-power` | `10b4c1fe50057f18e69e61f62dcaa130c8bb6078` |
 | `fix/reuse-native-desktop-dependencies-20261126` | `2ca8372660c253585f758042ad59ee2b05cdeaba` |
 | `fix/safari-live-fetch` | `9b9f620bf9939c31ec307fbdc2635eff8aa2a9df` |
+| `develop` | `c69855713fb5d82f3e8943f4e577118a83b1e4ea` |
+| `archive/controller-v2-alpha-1.4` | `77e63199a541dfef2f5431380aecda3d196f6342` |
+| `backup/main-before-waveshare` | `77b85631f2a49e12fce4b10f3f8b7b2c2256d179` |
+| `recovery/alpha-1.2` | `a21a0fe1548c0645c43f88d5d792158a60dac5b9` |
+| `release/waveshare-amoled-206` | `2f250ee5448f6c8586e5355eed71286b2b99c76a` |
 
-The connector does not expose branch deletion. From a trusted local clone, run:
+## Owner execution
+
+The connected GitHub interface cannot create tags, delete branches or change repository settings directly. From a trusted local clone of the original repository, after this PR is merged:
 
 ```sh
+git switch main
+git pull --ff-only origin main
 python3 scripts/prune_historical_branches.py
 ```
 
-This previews candidates, fetches remote refs, and verifies the exact audited SHA and ancestry (or archive equality). To execute after reviewing the preview:
+Review the dry run, then execute:
 
 ```sh
 python3 scripts/prune_historical_branches.py --apply
 ```
 
-On Windows use `py -3` instead of `python3` if needed. The script requires the original ProtonLink origin, uses a remote lease for each deletion, and stops if the remote tip changed. It never deletes main, develop, recovery or active cleanup branches. Do not run on a fork or while another contributor is using a candidate branch. Keep release tags unchanged.
+On Windows use `py -3` instead of `python3` if needed. The script checks the original fetch and push URLs, exact audited branch tips, ancestry and remote recovery tags. It creates tags in an atomic push before deleting branches in a separate atomic, lease-guarded push. A changed tip or conflicting tag stops the operation. Existing release tags are not altered. Preview does not change remote refs.
+
+Do not execute while collaborators have active work on candidates. After the cleanup PRs merge, enable **Automatically delete head branches** under [repository settings](https://github.com/RStevens-dev/ProtonLink/settings) and remove any remaining merged temporary branches after checking their ancestry. Keep the web-flasher branch until its work is integrated. Do not treat the retained history tags as stable releases.
+
+The strategy and script are committed for review; remote tag creation/deletion is not complete until the owner executes it successfully.

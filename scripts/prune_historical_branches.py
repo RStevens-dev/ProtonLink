@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Preview or remove only the audited, redundant ProtonLink remote refs."""
+"""Preview or safely consolidate the audited ProtonLink branches into main."""
 import argparse
 import subprocess
 
 BASELINE = "c69855713fb5d82f3e8943f4e577118a83b1e4ea"
-ARCHIVE = "archive/controller-v2-alpha-1.4"
+# Lightweight history tags, deliberately outside the beta-release tag pattern.
+HISTORY = [
+    ("archive/controller-v2-alpha-1.4", "history/controller-v2-alpha-1.4", "77e63199a541dfef2f5431380aecda3d196f6342"),
+    ("backup/main-before-waveshare", "history/main-before-waveshare", "77b85631f2a49e12fce4b10f3f8b7b2c2256d179"),
+    ("recovery/alpha-1.2", "history/recovery-alpha-1.2", "a21a0fe1548c0645c43f88d5d792158a60dac5b9"),
+    ("release/waveshare-amoled-206", "history/waveshare-amoled-206", "2f250ee5448f6c8586e5355eed71286b2b99c76a"),
+]
 CANDIDATES = [
     ("cleanup/public-simulator-foundation", "76fa7fd95a56798c709dcf754e14039b6784ec9e"),
     ("development/gpstar-v1-hardening", "b9415ea47c68cf3c41d7223c8252533482bd8bea"),
@@ -27,22 +33,55 @@ CANDIDATES = [
     ("fix/legacy-super-hero-power", "10b4c1fe50057f18e69e61f62dcaa130c8bb6078"),
     ("fix/reuse-native-desktop-dependencies-20261126", "2ca8372660c253585f758042ad59ee2b05cdeaba"),
     ("fix/safari-live-fetch", "9b9f620bf9939c31ec307fbdc2635eff8aa2a9df"),
+    ("develop", "c69855713fb5d82f3e8943f4e577118a83b1e4ea"),
+    ("archive/controller-v2-alpha-1.4", "77e63199a541dfef2f5431380aecda3d196f6342"),
+    ("backup/main-before-waveshare", "77b85631f2a49e12fce4b10f3f8b7b2c2256d179"),
+    ("recovery/alpha-1.2", "a21a0fe1548c0645c43f88d5d792158a60dac5b9"),
+    ("release/waveshare-amoled-206", "2f250ee5448f6c8586e5355eed71286b2b99c76a"),
 ]
+ARCHIVED = {branch: tag for branch, tag, _ in HISTORY}
+ARCHIVED["feature/controller-v2"] = "history/controller-v2-alpha-1.4"
 
 def git(*args, capture=False):
     result = subprocess.run(["git", *args], check=True, text=True, capture_output=capture)
     return result.stdout.strip() if capture else None
 
-def remote_tip(branch):
-    out = git("ls-remote", "--heads", "origin", f"refs/heads/{branch}", capture=True)
-    return out.split()[0] if out else None
+def remote_refs():
+    output = git("ls-remote", "--refs", "origin", "refs/heads/*", "refs/tags/history/*", capture=True)
+    return {ref: sha for sha, ref in (line.split() for line in output.splitlines())}
 
 def ancestor(sha, head):
     return subprocess.run(["git", "merge-base", "--is-ancestor", sha, head]).returncode == 0
 
+def plan_cleanup(refs, head):
+    if refs.get("refs/heads/main") != head or not ancestor(BASELINE, head):
+        raise SystemExit("Refusing: main moved or no longer contains the audited baseline; fetch and review.")
+    create_tags, delete_branches = [], []
+    for branch, tag, expected in HISTORY:
+        tip = refs.get("refs/heads/" + branch)
+        saved = refs.get("refs/tags/" + tag)
+        if tip is not None and tip != expected:
+            raise SystemExit(f"Refusing: {branch} changed since audit.")
+        if saved is not None and saved != expected:
+            raise SystemExit(f"Refusing: existing tag {tag} points elsewhere.")
+        if saved is None:
+            if tip != expected:
+                raise SystemExit(f"Refusing: {branch} is absent and {tag} has not been verified.")
+            create_tags.append((tag, expected))
+    for branch, expected in CANDIDATES:
+        tip = refs.get("refs/heads/" + branch)
+        if tip is None:
+            continue
+        if tip != expected:
+            raise SystemExit(f"Refusing: {branch} changed since audit.")
+        if branch not in ARCHIVED and not ancestor(tip, head):
+            raise SystemExit(f"Refusing: {branch} contains unique commits.")
+        delete_branches.append((branch, tip))
+    return create_tags, delete_branches
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--apply", action="store_true", help="Delete only verified remote refs")
+    parser.add_argument("--apply", action="store_true", help="Create verified history tags, then delete only audited refs")
     args = parser.parse_args()
     valid = {"https://github.com/rstevens-dev/protonlink", "git@github.com:rstevens-dev/protonlink", "ssh://git@github.com/rstevens-dev/protonlink"}
     for command in [("remote", "get-url", "origin"), ("remote", "get-url", "--push", "origin")]:
@@ -51,34 +90,35 @@ def main():
             raise SystemExit("Refusing: origin is not the original ProtonLink repository.")
     git("fetch", "--prune", "origin")
     head = git("rev-parse", "origin/main", capture=True)
-    if not ancestor(BASELINE, head):
-        raise SystemExit("Refusing: main does not contain the audited baseline.")
-    plan = []
-    for branch, expected in CANDIDATES:
-        actual = remote_tip(branch)
-        if actual is None:
-            print(f"Already absent: {branch}")
-            continue
-        if actual != expected:
-            raise SystemExit(f"Refusing: {branch} changed since audit.")
-        if branch == "feature/controller-v2":
-            if remote_tip(ARCHIVE) != expected:
-                raise SystemExit("Refusing: retained archive differs.")
-        elif not ancestor(actual, head):
-            raise SystemExit(f"Refusing: {branch} contains unique commits.")
-        plan.append((branch, actual))
-        print(f"{'DELETE' if args.apply else 'Would delete'}: {branch} {actual[:12]}")
+    tags, branches = plan_cleanup(remote_refs(), head)
+    for tag, sha in tags:
+        print(f"Would create tag: {tag} {sha[:12]}")
+    for branch, sha in branches:
+        print(f"Would delete branch: {branch} {sha[:12]}")
     if not args.apply:
-        print(f"Preview only: {len(plan)} candidates. Use --apply to execute.")
+        print(f"Preview only: {len(tags)} new tags, {len(branches)} branches. Use --apply to execute.")
         return
-    for branch, sha in plan:
-        if branch == "feature/controller-v2" and remote_tip(ARCHIVE) != sha:
-            raise SystemExit("Refusing: retained archive changed.")
-        if not ancestor(BASELINE, remote_tip("main") or ""):
-            raise SystemExit("Refusing: main changed unexpectedly; fetch and review.")
-        ref = f"refs/heads/{branch}"
-        git("push", f"--force-with-lease={ref}:{sha}", "origin", f":{ref}")
-    print(f"Removed {len(plan)} verified remote refs.")
+    # Preserve historical commits on the remote BEFORE removing any branch.
+    if tags:
+        git("push", "--atomic", "origin", *(f"{sha}:refs/tags/{tag}" for tag, sha in tags))
+    refs = remote_refs()
+    for _, tag, expected in HISTORY:
+        if refs.get("refs/tags/" + tag) != expected:
+            raise SystemExit(f"Refusing: remote history tag {tag} is missing or incorrect.")
+    remaining_tags, remaining_branches = plan_cleanup(refs, head)
+    if remaining_tags or remaining_branches != branches:
+        raise SystemExit("Refusing: remote refs changed during cleanup; rerun preview.")
+    if branches:
+        # All-or-nothing deletion; individual leases reject changed branch tips.
+        leases = [f"--force-with-lease=refs/heads/{branch}:{sha}" for branch, sha in branches]
+        deletions = [f":refs/heads/{branch}" for branch, _ in branches]
+        git("push", "--atomic", *leases, "origin", *deletions)
+    after = remote_refs()
+    if any("refs/heads/" + branch in after for branch, _ in branches):
+        raise SystemExit("Remote deletion verification failed.")
+    if any(after.get("refs/tags/" + tag) != sha for _, tag, sha in HISTORY):
+        raise SystemExit("Remote history tag verification failed.")
+    print(f"Verified {len(HISTORY)} history tags; removed {len(branches)} audited remote branches.")
 
 if __name__ == "__main__":
     main()

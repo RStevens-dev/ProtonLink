@@ -1,7 +1,7 @@
 name: Native watch build
 on:
   push:
-    branches: [main, feature/asset-driven-ui]
+    branches: [main]
   pull_request:
     paths:
       - 'firmware/**'

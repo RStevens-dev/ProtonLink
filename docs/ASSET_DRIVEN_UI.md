@@ -1,10 +1,6 @@
 # ProtonLink 2.0 Beta — Asset-driven interface
 
-Active development: feature/asset-driven-ui.
-Manual styling is superseded; PR #19 is closed without merging.
-Archive: archive/controller-v2-alpha-1.4 at 77e63199a541dfef2f5431380aecda3d196f6342.
-Hardware recovery: recovery/alpha-1.2 at a21a0fe1548c0645c43f88d5d792158a60dac5b9.
-Main and feature/web-flasher are unaffected.
+The asset-driven beta was integrated into main via PR #20. Manual styling is superseded; PR #19 was closed without merging. The Alpha 1.4 archive (77e63199a541dfef2f5431380aecda3d196f6342) and hardware recovery Alpha 1.2 (a21a0fe1548c0645c43f88d5d792158a60dac5b9) are preserved by the [history-tag migration](BRANCH_AUDIT.md). Future work uses temporary branches from main.
 
 ## Baseline
 Start with the physically exercised Alpha 1.2 revision. Its native watch build and browser regression passed, but native desktop regression failed. Port non-UI battery and RSSI support from the archived branch; the PMIC reading is not yet verified. Preserve Field Lock, reconnect grace, existing connection/USB configuration, GPStar API, catalog, capability and command guards. Do not reuse manual Alpha 1.4 styling as the visual authority.
