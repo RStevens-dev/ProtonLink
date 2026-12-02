@@ -1,0 +1,32 @@
+name: Generate browser artwork (one-time)
+on:
+  push:
+    branches: [fix/browser-artwork-parity]
+    paths:
+      - 'tools/visual-editor/**'
+      - '.github/workflows/browser-artwork-bootstrap.yml'
+permissions:
+  contents: write
+concurrency:
+  group: browser-artwork-bootstrap
+  cancel-in-progress: true
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0 Pillow==11.2.1
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/visual-editor/export_pack.py --browser-out simulator/approved-assets.js
+      - run: node --check simulator/approved-assets.js
+      - name: Commit generated assets to this temporary branch only
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add simulator/approved-assets.js
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Generate shared browser artwork from approved visual editor"
+          git push origin HEAD:refs/heads/fix/browser-artwork-parity
