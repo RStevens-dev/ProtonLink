@@ -461,12 +461,11 @@ static void refresh(lv_timer_t *timer)
     lv_obj_set_state(approved_music_keys[1],LV_STATE_DISABLED,!armed || busy || !pl_command_path(s.playing?PL_PAUSE_RESUME:PL_PLAY_STOP,&s));
     lv_obj_set_state(approved_music_keys[2],LV_STATE_DISABLED,!armed || busy || !pl_command_path(PL_NEXT,&s));
     if(active_page==approved_sensors) {
-        if(ui_online && s.battery_voltage_known) lv_label_set_text_fmt(approved_sensor_values[0],"%.2f V",s.battery_voltage);
-        else lv_label_set_text(approved_sensor_values[0],"--");
-        if(ui_online && s.pack_temp_c_known) lv_label_set_text_fmt(approved_sensor_values[1],"%.1f C",s.pack_temp_c);
-        else lv_label_set_text(approved_sensor_values[1],"--");
-        if(ui_online && s.wand_amps_known) lv_label_set_text_fmt(approved_sensor_values[2],"%.2f A",s.wand_amps);
-        else lv_label_set_text(approved_sensor_values[2],"--");
+        char values[3][20]={"--","--","--"};
+        if(ui_online && s.battery_voltage_known) snprintf(values[0],sizeof(values[0]),"%.2f V",s.battery_voltage);
+        if(ui_online && s.pack_temp_c_known) snprintf(values[1],sizeof(values[1]),"%.1f C",s.pack_temp_c);
+        if(ui_online && s.wand_amps_known) snprintf(values[2],sizeof(values[2]),"%.2f A",s.wand_amps);
+        for(int i=0;i<3;i++) lv_label_set_text(approved_sensor_values[i],values[i]);
         lv_label_set_text(approved_sensor_values[3],!ui_online || !s.stream_change_known?"UNKNOWN":s.stream_change_reported?"ALLOWED":"BLOCKED");
     }
     if(active_page==approved_power) {
