@@ -39,6 +39,8 @@ jobs:
           test -s simulator/app.js
           grep -Fq 'href="./styles.css"' simulator/index.html
           grep -Fq 'src="./app.js"' simulator/index.html
+      - name: Branch cleanup safety tests
+        run: python -m unittest discover -s tests -p 'test_branch_cleanup.py'
       - name: Read-only bridge tests
         run: python -m unittest discover -s tests -p 'test_bridge.py'
       - name: Browser smoke tests
