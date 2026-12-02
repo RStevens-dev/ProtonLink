@@ -41,7 +41,8 @@ The reference rig is **GPStar I (Gen 1)** with a non-motion Neutrona wand and a 
 | Pack power and manual vent | START, STOP and VENT are implemented with hold confirmation and state checks. Vent requires the pack to be on. Physical vent confirmation on the reference rig is pending. |
 | Audio mixer | System Output adjusts master volume. Discharge Effects adjusts the **sound effects volume**. Auxiliary Audio adjusts music volume. Live faders request steps and check the reported level. |
 | Music and library | Start/stop, pause/resume, previous/next and track selection are implemented. The reference rig reports tracks 500–514. Other rigs supply their own range. Playback behavior still needs verification per firmware build. |
-| Movie era and stream | Read-only in Pack Info. The owner reports that stream selection and all four year changes are unavailable on the reference rig. |
+| Stream selection | The reference rig allows stream selection with the pack powered on. ProtonLink checks that telemetry reports stream changes allowed and that the connected device advertises the requested mode before enabling its control. |
+| Movie era | Shown in Pack Info. Live year selection still depends on a supported route and the required pack state. |
 | Smoke and vibration | Dedicated toggles are unavailable on this rig. Manual Vent is a separate command. |
 | Equipment settings | Available pack, wand and smoke preferences can be read. Lighting previews and local presets do not write persistent equipment settings. |
 | Native watch | Flashable LVGL firmware targets the Waveshare 2.06. The default build supports offline UI and optional read-only telemetry. Live watch commands are experimental and await validation on the reference rig. |
