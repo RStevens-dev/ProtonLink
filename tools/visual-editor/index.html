@@ -796,8 +796,8 @@ if(e.sliderLink){
   return;
 }
 if(e.artwork==='Stream'&&e.action?.startsWith('stream_')){
-  selectedStream=e.text;
   selectedStreamID=e.action.slice('stream_'.length);
+  selectedStream=e.text.trim() || gpstarTiles.find(([id])=>id===selectedStreamID)?.[1] || selectedStreamID;
   renderCanvas();
   return;
 }
