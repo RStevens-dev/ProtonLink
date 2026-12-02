@@ -117,6 +117,9 @@ function setupFeedback() {
         state.update?.();
       }
     }
+    if (screen==='Audio') {
+      for (const e of current().els) volumeStates.get(e)?.update?.();
+    }
   };
   label.append(select);
   toolbar.append(label);
@@ -531,7 +534,21 @@ function sliderInspector(root, e) {
   root.append(note);
 }
 
+function audioVolumeBusy(els) {
+  return els.some(e => {
+    const state = volumeStates.get(e);
+    return state && state.value !== state.target;
+  });
+}
+
 function renderSlider(node, e) {
+  const audioElements = screen === 'Audio' ? current().els : null;
+  const locked = () => audioElements && audioVolumeBusy(audioElements);
+  const refresh = () => {
+    if (audioElements) {
+      for (const control of audioElements) volumeStates.get(control)?.update?.();
+    } else state.update();
+  };
   const settings = sliderSettings(e);
   const {min, max, step, start, unit} = settings;
   let state = volumeStates.get(e);
@@ -556,14 +573,15 @@ function renderSlider(node, e) {
     const busy = state.value !== state.target;
     const offline = feedbackMode === 'offline';
     input.value = state.target;
-    input.disabled = !preview || busy || offline;
+    const pending = busy || locked();
+    input.disabled = !preview || pending || offline;
     output.textContent = state.value + unit;
     status.textContent = preview ? (offline ? 'Disconnected' : state.message ||
-      (busy ? 'Setting ' + state.target + unit + ' · locked' : '')) : '';
+      (busy ? 'Setting ' + state.target + unit + ' · locked' : locked() ? 'Audio locked' : '')) : '';
     status.hidden = !status.textContent;
     for (const key of $('watch').querySelectorAll('[data-volume-for]')) {
       if (key.dataset.volumeFor === e.id) {
-        key.setAttribute('aria-disabled', String(busy || offline));
+        key.setAttribute('aria-disabled', String(Boolean(pending || offline)));
       }
     }
   }
@@ -574,10 +592,10 @@ function renderSlider(node, e) {
     status.hidden = false;
   };
   input.onchange = () => {
-    if (state.value !== state.target || feedbackMode==='offline') { update(); return; }
+    if (state.value !== state.target || locked() || feedbackMode==='offline') { update(); return; }
     state.target = input.valueAsNumber;
     state.message = '';
-    update();
+    refresh();
     if (state.value === state.target) return;
     let lastFeedback = performance.now();
     const restoreFocus = document.activeElement === input || document.activeElement === document.body;
@@ -591,11 +609,11 @@ function renderSlider(node, e) {
         state.value += Math.sign(state.target - state.value) * step;
         lastFeedback = performance.now();
       }
-      state.update();
       if (state.value === state.target) {
         clearInterval(timer);
+        refresh();
         if (restoreFocus && input.isConnected && document.activeElement === document.body) input.focus({preventScroll:true});
-      }
+      } else state.update();
     }, 60);
     state.timer = timer;
   };
@@ -622,7 +640,8 @@ if(e.sliderLink){
   if(preview){
     const slider=current().els.find(s=>s.id===e.sliderLink&&s.type==='slider');
     const state=slider&&volumeStates.get(slider);
-    const unavailable=!slider || feedbackMode==='offline' || !!state&&state.value!==state.target;
+    const unavailable=!slider || feedbackMode==='offline' ||
+      (screen==='Audio' ? audioVolumeBusy(current().els) : !!state&&state.value!==state.target);
     n.setAttribute('role','button');
     n.setAttribute('aria-label',(e.sliderDelta<0?'Lower ':'Raise ')+(slider?.sliderChannel || slider?.text || 'volume'));
     n.setAttribute('aria-disabled',String(unavailable));
