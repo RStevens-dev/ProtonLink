@@ -237,10 +237,12 @@ function starterTemplate() {
   install('Stream', a => [
     a('panel','',16,114,345,290,{streamGrid:true,locked:true}),
     a('label','Proton',114,74,235,34,{streamSelection:true,streamHeader:true,font:22}),
-    ...gpstarTiles.map(([id,name],i) => ({
-      ...a(...command('stream_'+id,name,20+86*(i%4),122+135*Math.floor(i/4),81,126,1000)),
-      streamTile:id
-    }))
+    ...gpstarTiles.map(([id],i) => {
+      const tile=a(...command('stream_'+id,'',20+86*(i%4),122+135*Math.floor(i/4),81,126,1000));
+      const position={slime:[210,130],meson:[305,130],halloween:[115,275],custom:[305,275]}[id];
+      if(position) [tile.x,tile.y]=position;
+      return {...tile,streamTile:id};
+    })
   ], 'More');
   install('Sensors', a => build(a,[
     bind('pack_voltage','Pack battery · 5.14 V',31,130,154,71),
@@ -352,7 +354,8 @@ function paintStream(node,e) {
   }
   const tileIndex=gpstarTiles.findIndex(([id])=>id===e.streamTile && e.action==='stream_'+id);
   if(tileIndex!==-1){
-    const [id]=gpstarTiles[tileIndex];
+    const [id,name]=gpstarTiles[tileIndex];
+    node.setAttribute('aria-label',e.text.trim()||name);
     node.classList.add('gpstar-tile');
     node.classList.toggle('gpstar-selected',id===selectedStreamID);
     node.style.setProperty('--stream-color',streamColors[id]);
@@ -362,10 +365,13 @@ function paintStream(node,e) {
     icon.setAttribute('aria-hidden','true');
     icon.style.backgroundImage='url("'+streamAtlas+'")';
     icon.style.backgroundPosition=(tileIndex%4/3*100)+'% '+Math.floor(tileIndex/4)*100+'%';
-    const label=document.createElement('span');
-    label.className='gpstar-name';
-    label.textContent=e.text;
-    node.replaceChildren(icon,label);
+    node.replaceChildren(icon);
+    if(e.text.trim()){
+      const label=document.createElement('span');
+      label.className='gpstar-name';
+      label.textContent=e.text;
+      node.append(label);
+    }
     return;
   }
   const id=e.action?.slice('stream_'.length);
@@ -820,7 +826,7 @@ if(e.sliderLink){
 }n.textContent=e.type==='image'?'':preview?sampleText(e):e.text;setStyle(n,e);if(e.artwork)paintArtwork(n,e);if(preview&&e.bindingFormat&&e.bindingFormat!=='design')n.classList.add('field-format');
 if(e.type==='slider'&&(preview||!e.artwork))renderSlider(n,e);
 paintStream(n,e);if(e.lamp){const l=document.createElement('span');l.className='lamp';n.append(l)}if(!preview&&e.id===selected&&!e.locked){const h=document.createElement('span');h.className='handle';n.append(h)}n.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();if(preview){if(e.type!=='slider')previewControl(n,e,ev);return}const resize=ev.target.classList.contains('handle');selected=e.id;if(e.locked){render();return}checkpoint();drag={id:e.id,x:ev.clientX,y:ev.clientY,original:clone(e),resize,pointer:ev.pointerId};render();watch.setPointerCapture(ev.pointerId)});watch.insertBefore(n,$('safe'))}}
-function render(){if(!project.screens.some(s=>s.name===screen))screen=project.screens[0].name;$('screenTitle').textContent=screen;$('screens').replaceChildren(...project.screens.map(s=>{let b=document.createElement('button');b.textContent=s.name;b.className=s.name===screen?'active':'';b.onclick=()=>switchScreen(s.name);return b}));$('layers').replaceChildren(...[...current().els].reverse().map(e=>{let b=document.createElement('button');b.textContent=(e.locked?'🔒 ':'')+(e.text.replace(/\n/g,' ').slice(0,25)||e.type);b.className=e.id===selected?'active':'';b.onclick=()=>{preview=false;selected=e.id;render()};return b}));renderCanvas();inspector();feedback.label.hidden=!preview||!current().els.some(e=>e.type==='slider');$('preview').textContent=preview?'■ Edit':'▶ Preview';$('preview').classList.toggle('active',preview);$('undo').disabled=!history.length;$('redo').disabled=!future.length}
+function render(){if(!project.screens.some(s=>s.name===screen))screen=project.screens[0].name;$('screenTitle').textContent=screen;$('screens').replaceChildren(...project.screens.map(s=>{let b=document.createElement('button');b.textContent=s.name;b.className=s.name===screen?'active':'';b.onclick=()=>switchScreen(s.name);return b}));$('layers').replaceChildren(...[...current().els].reverse().map(e=>{let b=document.createElement('button');b.textContent=(e.locked?'🔒 ':'')+(e.text.replace(/\n/g,' ').slice(0,25)||gpstarTiles.find(([id])=>id===e.streamTile)?.[1]||e.type);b.className=e.id===selected?'active':'';b.onclick=()=>{preview=false;selected=e.id;render()};return b}));renderCanvas();inspector();feedback.label.hidden=!preview||!current().els.some(e=>e.type==='slider');$('preview').textContent=preview?'■ Edit':'▶ Preview';$('preview').classList.toggle('active',preview);$('undo').disabled=!history.length;$('redo').disabled=!future.length}
 function inspector(){let root=$('inspector'),e=element();root.replaceChildren();if(!e||preview){root.textContent=preview?'Preview mode — use the controls to navigate.':'Select an element on the watch or in Layers.';return}function field(k,title,type='text',opts=[]){let l=document.createElement('label');l.textContent=title;root.append(l);let i=document.createElement(type==='select'?'select':'input');if(type==='select'){for(let v of opts){let o=document.createElement('option');o.value=v;o.textContent=v||'(none)';i.append(o)}}else i.type=type;i.value=e[k];if(type==='checkbox'){i.checked=e[k];i.style.width='auto'}i.onchange=()=>{checkpoint();let v=type==='checkbox'?i.checked:type==='number'?Number(i.value):i.value;if(type==='number'){if(!Number.isFinite(v))return;v=Math.round(v);if(k==='w')v=Math.max(12,Math.min(W-e.x,v));if(k==='h')v=Math.max(12,Math.min(H-e.y,v));if(k==='x')v=Math.max(0,Math.min(W-e.w,v));if(k==='y')v=Math.max(0,Math.min(H-e.h,v));if(k==='font')v=Math.max(8,Math.min(96,v));if(k==='radius')v=Math.max(0,Math.min(250,v));}e[k]=v;render()};root.append(i)}if(e.type==='slider')sliderInspector(root,e);else {volumeButtonInspector(root,e);if(!e.sliderLink)bindingInspector(root,e);}const heading=document.createElement('h3');heading.textContent='Appearance and layout';root.append(heading);field('text','Text');field('type','Type','select',elementTypes);field('x','X (px)','number');field('y','Y (px)','number');field('w','Width (px)','number');field('h','Height (px)','number');field('font','Font size','number');field('bg','Background','color');field('fg','Text color','color');field('border','Border','color');field('radius','Corner radius','number');if(e.type==='slider'){
   const caption=document.createElement('small');caption.className='binding-note';
   caption.textContent='Preview only · volume feedback is simulated.';
