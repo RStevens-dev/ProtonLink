@@ -1,4 +1,4 @@
-# ProtonLink Alpha 2.0 — Asset-driven interface
+# ProtonLink 2.0 Beta — Asset-driven interface
 
 Active development: feature/asset-driven-ui.
 Manual styling is superseded; PR #19 is closed without merging.
@@ -23,8 +23,7 @@ Export the actual Pack artwork, not a manually reconstructed approximation. Sepa
 - Migrate remaining screens only after the Pack pilot matches the approved artwork.
 - No merge to main before visual parity, green checks and user approval.
 
-Status: Pack pilot implementation is committed, including the original editor, explicit live bindings, Chromium RGB565 exporter, generated asset manifest, three command-state image variants, and native renderer. Local browser export and asset integrity checks passed. Native compilation, screenshot parity, desktop/browser regressions, memory budget, and hardware validation remain open. The remaining screens still use the earlier UI. Do not flash as a finished Alpha 2.0 release.
-
+The 2.0 beta uses 16 native screens. Release automation runs browser regressions, Apple Silicon and Intel Mac build and smoke tests, and an ESP32-S3 firmware build before publishing a GitHub prerelease. The watch image enables supported commands and ships with blank connection defaults. Physical watch testing remains open.
 
 ## Build and edit the Pack pilot
 
@@ -36,4 +35,4 @@ python -m pip install playwright==1.51.0 Pillow==11.2.1
 python -m playwright install chromium
 python tools/visual-editor/export_pack.py
 ```
-The exporter also accepts `--project path/to/design.json`, `--chromium /path/to/chromium` and `--out directory`. Default output is firmware/main/generated/. The generated assets are build products; do not manually edit the header. Build workflow artifacts retain the 410 x 502 preview, background, PNG command states, manifest, project JSON, and generated C header. Only the Pack page consumes the exported artwork in this pilot.
+The exporter also accepts `--project path/to/design.json`, `--chromium /path/to/chromium` and `--out directory`. Default output is firmware/main/generated/. The generated assets are build products; do not manually edit the header. Build workflow artifacts retain the 410 x 502 preview, background, PNG command states, manifest, project JSON, and generated C header. Native image-based screens reuse the exported backgrounds and control geometry.

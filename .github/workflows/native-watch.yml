@@ -8,8 +8,9 @@ on:
       - 'tools/visual-editor/**'
       - '.github/workflows/native-watch.yml'
   workflow_dispatch:
+  workflow_call:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: native-watch-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -49,6 +50,10 @@ jobs:
           cd firmware
           idf.py set-target esp32s3
           idf.py build
+          grep -Fx CONFIG_PROTONLINK_ENABLE_CONTROL=y sdkconfig
+          for setting in WIFI_SSID WIFI_PASSWORD STATUS_URL; do
+            grep -Fxq 'CONFIG_PROTONLINK_'"$setting"'=""' sdkconfig
+          done
           cp main/fonts/OFL.txt build/IBM-Plex-OFL.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -59,12 +64,3 @@ jobs:
             firmware/build/partition_table/partition-table.bin
             firmware/build/flasher_args.json
             firmware/build/IBM-Plex-OFL.txt
-      - name: Compile experimental control configuration
-        shell: bash
-        run: |
-          . /opt/esp/idf/export.sh
-          cd firmware
-          cp sdkconfig.defaults /tmp/protonlink-control.defaults
-          printf '\nCONFIG_PROTONLINK_ENABLE_CONTROL=y\n' >> /tmp/protonlink-control.defaults
-          idf.py -B build-control -D SDKCONFIG=/tmp/protonlink-control.sdkconfig -D SDKCONFIG_DEFAULTS=/tmp/protonlink-control.defaults set-target esp32s3
-          idf.py -B build-control -D SDKCONFIG=/tmp/protonlink-control.sdkconfig -D SDKCONFIG_DEFAULTS=/tmp/protonlink-control.defaults build

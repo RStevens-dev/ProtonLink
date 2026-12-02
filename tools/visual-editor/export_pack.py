@@ -6,7 +6,7 @@ import io
 import json
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw, ImageOps
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -72,6 +72,83 @@ def crop(im, e):
     return im.crop((x, y, x+w, y+h))
 
 
+# Take unlabeled touch plates from the approved Audio artwork. Stretch the
+# center independently so the engraved corners and fasteners retain their size.
+def blank_plate(art, bounds, clear, texture):
+    plate = art.crop(bounds)
+    x, y, w, h = clear
+    strip = plate.crop((texture, y, texture+18, y+h))
+    for start in range(0, w, strip.width):
+        tile = strip if start // strip.width % 2 == 0 else ImageOps.mirror(strip)
+        plate.paste(tile.crop((0, 0, min(tile.width, w-start), h)), (x+start, y))
+    return plate
+
+
+def fit_plate(plate, size):
+    width, height = size
+    xs, ys = (0, 17, plate.width-17, plate.width), (0, 11, plate.height-11, plate.height)
+    Xs, Ys = (0, 17, width-17, width), (0, 11, height-11, height)
+    image = Image.new("RGB", size)
+    for row in range(3):
+        for col in range(3):
+            region = plate.crop((xs[col], ys[row], xs[col+1], ys[row+1]))
+            dimensions = Xs[col+1]-Xs[col], Ys[row+1]-Ys[row]
+            image.paste(region.resize(dimensions, Image.Resampling.LANCZOS), (Xs[col], Ys[row]))
+    return image
+
+
+MUSIC_TOGGLES = [(39+111*i,81,108,50) for i in range(3)]
+MUSIC_TRANSPORT = [(33,254,76,70), (113,254,112,70), (229,254,65,70), (298,254,77,70)]
+
+
+def equipment_tile(plate, size, icon):
+    tile = fit_plate(plate, size)
+    if not icon:
+        return tile
+    glyph = Image.new("RGBA", (132,104))
+    pen = ImageDraw.Draw(glyph)
+    green = (141,238,143,255)
+    if icon == "lock":
+        pen.arc((37,7,95,71),180,360,fill=green,width=13)
+        pen.line((43,41,43,60),fill=green,width=12)
+        pen.line((89,41,89,60),fill=green,width=12)
+        pen.rounded_rectangle((24,45,108,100),radius=12,fill=green)
+        pen.ellipse((60,58,73,71),fill=(22,45,23,255))
+        pen.rectangle((64,68,69,81),fill=(22,45,23,255))
+    else:
+        for inset in (0,22,44):
+            pen.arc((8+inset,15+inset,124-inset,127-inset),222,318,fill=green,width=12)
+        pen.ellipse((60,82,72,94),fill=green)
+    glyph = glyph.resize((38,30),Image.Resampling.LANCZOS)
+    tile.paste(glyph,((tile.width-glyph.width)//2,11),glyph)
+    return tile
+
+
+def dress_controls(name, image, plates, groups, sensor_dock):
+    def stamp(plate, rect):
+        x, y, w, h = rect
+        image.paste(fit_plate(plates[plate], (w, h)), (x, y))
+
+    if name == "Music":
+        for bounds in MUSIC_TOGGLES:
+            stamp("green", bounds)
+        for bounds, plate in zip(MUSIC_TRANSPORT, ("steel", "green", "steel", "steel")):
+            stamp(plate, bounds)
+    elif name == "More":
+        setup = groups["more_keys"][3]
+        x, y, w, h = rect(setup)
+        metal = blank_plate(image, (x,y,x+w,y+h), (38,5,w-76,h-14), 18)
+        for i in (4,5):
+            x, y, w, h = rect(groups["more_keys"][i])
+            if i==4:
+                image.paste(equipment_tile(metal,(w,h),"lock"),(x,y))
+            else:
+                image.paste((3,5,4),(x-3,y-2,x+w+3,y+h+3))
+        return metal
+    elif name == "Power":
+        image.paste(sensor_dock.crop((19, 417, 390, 486)), (19, 417))
+
+
 STREAM_ACTIONS = ("proton", "stasis", "slime", "meson", "spectral", "halloween", "christmas", "custom")
 
 
@@ -118,7 +195,21 @@ def approved_assets(page, design, capture, dest):
         output.append(f"static const pl_pack_rect_t pl_approved_{name}[] = {{\n")
         output.extend("    {" + ",".join(map(str, rect(e))) + "},\n" for e in items)
         output.append("};\n")
-    for name, hidden in (("Stream", []), ("Audio", sliders), ("Field Lock", []), ("Music", []),
+    for name, rectangles in (("music_toggles", MUSIC_TOGGLES), ("music_transport", MUSIC_TRANSPORT)):
+        output.append(f"static const pl_pack_rect_t pl_approved_{name}[] = {{\n")
+        output.extend("    {" + ",".join(map(str, bounds)) + "},\n" for bounds in rectangles)
+        output.append("};\n")
+    with Image.open(Path(__file__).with_name("artwork") / "audio-options.png") as source:
+        audio_options = source.convert("RGB")
+    if audio_options.size != (W, H):
+        raise ValueError("Audio Options artwork must be 410 x 502")
+    plates = {
+        "steel": blank_plate(audio_options, (36,343,374,394), (68,14,208,26), 287),
+        "green": blank_plate(audio_options, (208,130,373,201), (29,22,111,32), 16),
+    }
+    sensor_dock = None
+    # The Field Lock artwork already includes its prompt. Keep only the unlock geometry.
+    for name, hidden in (("Stream", []), ("Audio", sliders), ("Field Lock", [unlock]), ("Music", []),
                          ("More", []), ("Sensors", groups["sensor_fields"]), ("Power", groups["power_fields"])):
         page.evaluate("""([name, ids]) => {
             screen=name; selected=null; preview=true; safe=false; render();
@@ -132,14 +223,28 @@ def approved_assets(page, design, capture, dest):
             };
             paint(112,24,270,38,'#040904');
             if(name==='Stream') paint(122,79,262,41,'#021003');
-            if(name==='Music') paint(54,143,302,96,'#030b04');
-            if(name==='Field Lock') paint(126,306,169,123,'#030a03');
+            if(name==='Music') {
+                paint(38,82,334,49,'#040d05');
+                paint(41,143,326,96,'#030b04');
+                paint(32,251,344,77,'#050c06');
+            }
+            if(name==='Sensors' || name==='Power') paint(175,350,62,37,'#030a04');
         }""", [name, [e["id"] for e in hidden]])
         image = capture()
+        if name == "Sensors":
+            sensor_dock = image
+        metal = dress_controls(name, image, plates, groups, sensor_dock)
+        if metal is not None:
+            _, _, width, height = rect(groups["more_keys"][5])
+            for suffix, size, icon in (("tile",(width,height),"wifi"),("compact",(144,46),None)):
+                connection = equipment_tile(metal,size,icon)
+                output.append(descriptor("pl_approved_connection_"+suffix,connection,indexed=True))
         name = name.lower().replace(" ", "_")
         image.save(dest / f"approved-{name}.png")
         output.append(descriptor("pl_approved_" + name, image, indexed=True))
         page.evaluate("document.querySelectorAll('#watch > div:not(.el):not(#safe)').forEach(node=>node.remove())")
+    audio_options.save(dest / "approved-audio_options.png")
+    output.append(descriptor("pl_approved_audio_options", audio_options, indexed=True))
     (dest / "pl_approved_assets.h").write_text("".join(output))
 
 
@@ -256,7 +361,7 @@ def main():
         page.evaluate("p => {project=p; render();}", starter)
         approved_assets(page, starter, capture, args.out)
         browser.close()
-    print("Generated Pack command states and all eight approved LVGL screen backgrounds.")
+    print("Generated Pack command states and eight supporting LVGL backgrounds.")
 
 
 if __name__ == "__main__":

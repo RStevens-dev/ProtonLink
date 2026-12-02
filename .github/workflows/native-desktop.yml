@@ -9,8 +9,9 @@ on:
       - 'tests/fixtures/gpstar-v6.2.2-status.json'
       - '.github/workflows/native-desktop.yml'
   workflow_dispatch:
+  workflow_call:
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: native-desktop-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -27,7 +28,7 @@ jobs:
       - run: python tools/visual-editor/export_pack.py
       - uses: actions/upload-artifact@v4
         with:
-          name: pack-artwork
+          name: desktop-artwork
           path: firmware/main/generated/
   mac:
     needs: artwork
@@ -45,7 +46,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: pack-artwork
+          name: desktop-artwork
           path: firmware/main/generated
       - run: brew install cmake
       - run: cmake -S firmware/desktop -B build-desktop -DCMAKE_BUILD_TYPE=Release

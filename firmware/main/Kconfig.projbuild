@@ -1,14 +1,14 @@
 menu "ProtonLink connection"
 config PROTONLINK_WIFI_SSID
     string "Attenuator Wi-Fi SSID"
-    default "ProtonPack_Ryan"
+    default ""
 config PROTONLINK_WIFI_PASSWORD
     string "Attenuator Wi-Fi password"
-    default "555-2368"
+    default ""
 config PROTONLINK_STATUS_URL
     string "Attenuator status URL"
-    default "http://192.168.1.2/status"
+    default ""
 config PROTONLINK_ENABLE_CONTROL
-    bool "Enable experimental GPStar control"
+    bool "Enable GPStar watch commands"
     default y
 endmenu
