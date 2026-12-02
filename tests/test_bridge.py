@@ -38,6 +38,20 @@ class BridgeTest(unittest.TestCase):
         for s in (self.server,self.up):
             s.shutdown()
             s.server_close()
+    def test_simulator_static_assets(self):
+        with urlopen(self.url+"/simulator/") as response:
+            page = response.read().decode()
+            self.assertIn('href="./styles.css"', page)
+            self.assertIn('src="./app.js"', page)
+        for path, expected in [("/simulator/styles.css", "text/css"), ("/simulator/app.js", "javascript")]:
+            with urlopen(self.url+path) as response:
+                self.assertIn(expected, response.headers.get("Content-Type", ""))
+                self.assertTrue(response.read())
+        with self.assertRaises(HTTPError) as ctx:
+            urlopen(self.url+"/simulator/other.css")
+        self.assertEqual(ctx.exception.code,404)
+        self.assertEqual(self.calls,[])
+
     def test_reads_and_redaction(self):
         self.assertEqual(json.load(urlopen(self.url+"/bridge/status"))["pack"],"Idle")
         self.assertEqual(json.load(urlopen(self.url+"/bridge/config/device")),{"songList":"Theme","packConn":"Version Mismatch","wandMismatch":True})

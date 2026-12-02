@@ -2,7 +2,7 @@
 
 Production main is branch-published. Develop is integration only. Create feature or fix branches from develop; open one PR per batch; require regression and browser smoke checks before merging. Release via a separate reviewed develop-to-main PR. Repository branch protection must be configured by the owner; no claim it is currently enabled. Native Pages publishing does not gate on CI. Hardware behavior is not validated by simulation.
 
-Batch 1 adds local telemetry freshness, link recovery polling, command outcome classification (telemetry receipt is not proof of actuation), quality metrics, configuration backup/restore, scenario runner, native-size preview, layout inspection and browser smoke tests. No external equipment changes.
+The public cleanup uses small, independently reviewed PRs. During the beta integration, branch directly from the current main baseline; reconcile develop only after verifying its unique commits. See the [2.0 roadmap](ROADMAP.md). Browser markup lives in simulator/index.html, styles in simulator/styles.css and the application entry point in simulator/app.js; existing feature modules remain in place. The local bridge serves these assets without widening its equipment command allowlist.
 
 ## GPStar contract checks
 
