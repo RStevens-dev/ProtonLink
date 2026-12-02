@@ -101,3 +101,22 @@ test('current GPStar telemetry recovers after Attenuator reports a pack version 
   await expect(page.locator('#liveRaw')).toContainText('Afterlife');
   await expect(page.locator('#liveCapabilities')).toContainText('"packConnection": "Connected"');
 });
+
+ test('public simulator starts in overview and reveals developer tools on request', async ({page})=>{
+ await page.setViewportSize({width:1500,height:900});
+ const hardwareRequests=[];
+ await page.route('**/bridge/**',route=>{hardwareRequests.push(route.request().url());return route.abort()});
+ await page.goto('http://127.0.0.1:8765/simulator/');
+ await expect(page.locator('#benchMode')).toHaveText('OFFLINE SIMULATION');
+ await expect(page.locator('[data-view="overview"]')).toBeVisible();
+ await expect(page.locator('[data-tab="connection"]')).toBeVisible();
+ await expect(page.locator('[data-tab="api"]')).toBeHidden();
+ await page.locator('#developerToggle').click();
+ await expect(page.locator('[data-tab="api"]')).toBeVisible();
+ await page.locator('[data-tab="api"]').click();
+ await expect(page.locator('[data-view="api"]')).toBeVisible();
+ await page.locator('#developerToggle').click();
+ await expect(page.locator('[data-view="overview"]')).toBeVisible();
+ await expect(page.locator('[data-tab="api"]')).toBeHidden();
+ expect(hardwareRequests).toEqual([]);
+ });
