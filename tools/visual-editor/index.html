@@ -31,12 +31,18 @@
 .el.audio-status{color:#a6ff89!important;font-family:monospace;text-shadow:0 0 9px #54ff32a0}
 .el.audio-title{border:3px ridge #ac9474!important;color:#b5ff94!important}
 .el.audio-frame{border:4px ridge #9b866d!important;background-color:#070e08!important}
-.el.audio-channel{display:grid;grid-template-columns:1fr auto;grid-template-rows:22px 24px 16px;justify-items:stretch;align-content:center;gap:0 8px;padding:3px 6px;border:0!important;border-bottom:1px solid #72d860!important;border-radius:0!important;background:#081209!important;font-family:monospace;color:#b6ffa0!important}
-.el.audio-channel span{grid-column:1/-1}
-.el.audio-channel input{min-width:0;grid-column:1}
-.el.audio-channel output{grid-column:2;font-size:.95em}
-.el.audio-channel small{grid-column:1/-1;font:12px system-ui,sans-serif;color:#f1c578;text-align:left;white-space:nowrap}
-.el.audio-channel input:disabled{opacity:.72}
+.el.audio-channel{display:grid;grid-template-columns:1fr auto;grid-template-rows:24px 25px 16px;align-content:center;align-items:center;justify-items:stretch;gap:0 10px;padding:1px 5px;border:0!important;border-radius:0!important;background:#020902!important;font-family:monospace;color:#a9ff87!important;text-shadow:0 0 6px #53ff32a0}
+.el.audio-channel span{grid-column:1/-1;grid-row:1}
+.el.audio-channel input{grid-column:1;grid-row:2;opacity:0;height:26px;width:100%;margin:0;z-index:1;cursor:ew-resize}
+.el.audio-channel:has(input:focus-visible) .audio-meter{outline:2px solid #d3ffad;outline-offset:3px}
+.el.audio-channel output{grid-column:2;grid-row:2;font-size:1.17em;color:inherit;min-width:3ch}
+.el.audio-channel small{grid-column:1/-1;grid-row:3;font:11px system-ui,sans-serif;color:#ffd485;text-align:center;white-space:nowrap}
+.audio-meter{position:relative;grid-column:1;grid-row:2;display:grid;grid-template-columns:repeat(10,1fr);gap:2px;height:20px;pointer-events:none}
+.audio-meter::after{content:'';position:absolute;left:clamp(5px,var(--thumb,0%),calc(100% - 5px));top:50%;transform:translate(-50%,-50%);width:10px;height:25px;border:1px solid #dfffbe;border-radius:3px;background:linear-gradient(90deg,#428d26,#ddffb7 45%,#43872a);box-shadow:0 0 6px #71ff5d}
+.preview .audio-channel:has(input:disabled) .audio-meter::after{opacity:.65}
+.audio-meter i{border:1px solid #44a920;background:linear-gradient(to right,#91ff53 var(--filled),#10290a var(--filled));box-shadow:0 0 5px #61ff3145}
+.el.audio-volume-key.reference-piece{filter:none;border:0!important}
+.preview .el.audio-volume-key.reference-piece[aria-disabled="true"]{filter:brightness(.66)}
 .el.audio-volume-key,.el.audio-dock,.el.audio-dock-active{border:2px ridge #92806e!important}
 .el.audio-dock-active{box-shadow:inset 0 0 9px #29ed46,0 0 6px #32f44a!important;border-color:#9aff97!important;background-color:#12301a!important}
 .el.audio-volume-key[aria-disabled="true"]{filter:brightness(.7);cursor:default}
@@ -67,28 +73,40 @@ const templateCrops = {
   'Field Lock': [9, 7], Pack: [394, 7], Audio: [777, 7], Music: [1160, 7],
   Stream: [9, 510], Sensors: [394, 510], Power: [777, 510], More: [1160, 510]
 };
+function audioBox(x,y,w,h) {
+  const left=Math.round(x*W/376), top=Math.round(y*H/465);
+  return [left,top,Math.round((x+w)*W/376)-left,Math.round((y+h)*H/465)-top];
+}
+const audioRows = [
+  ['Master',80,133,148], ['Music',65,208,222], ['Effects',50,286,302]
+];
+const audioArtBoxes = [
+  [16,18,343,44], [20,64,335,62],
+  ...audioRows.flatMap(([, ,meter,key]) => [[97,meter,199,65],[35,key,50,49],[296,key,50,49]]),
+  ...[34,113,192,271].map(x=>[x,388,77,49])
+];
+
 function audioScreen() {
-  const component = (type, text, x, y, w, h, role, options={}) =>
-    item(type,text,x,y,w,h,{audioStyle:role,...options});
+  const art = (type,text,box,options={}) => {
+    const [x,y,w,h]=audioBox(...box);
+    return item(type,text,x,y,w,h,{artwork:'Audio',artX:x,artY:y,...options});
+  };
   const elements = [
-    component('label','▂▄▆  −58 dBm      ▰ 78% ⚡',32,13,346,44,'status',{binding:'watch_status',font:21}),
-    component('crt','♧   AUDIO MIXER',20,70,370,55,'title',{font:29}),
-    component('panel','',20,129,370,281,'frame'),
+    art('image','Mixer frame',[0,0,376,465],{locked:true,audioBackplate:true}),
+    art('label','▂▄▆  −58 dBm      ▰ 78% ⚡',audioArtBoxes[0],{binding:'watch_status',font:21}),
+    art('crt','AUDIO MIXER',audioArtBoxes[1],{font:29})
   ];
-  for (const [index, [name, value]] of [['Master',80], ['Music',65], ['Effects',50]].entries()) {
-    const y=137+89*index;
-    const slider=component('slider',name.toUpperCase(),88,y,234,83,'channel',
-      {sliderStart:value,sliderStep:5,sliderChannel:name.toLowerCase(),font:20});
+  for(const [name,value,y,keyY] of audioRows){
+    const slider=item('slider',name.toUpperCase(),...audioBox(97,y,199,65),
+      {audioStyle:'channel',sliderStart:value,sliderStep:5,sliderChannel:name.toLowerCase(),font:20});
     elements.push(slider);
-    for (const [delta,x,text] of [[-1,32,'−'],[1,330,'+']]) {
-      elements.push(component('button',text,x,y+22,48,48,'volume-key',
-        {action:delta<0?'volume_down':'volume_up',sliderLink:slider.id,sliderDelta:delta,
-          font:32}));
+    for (const [delta,x,text] of [[-1,35,'−'],[1,296,'+']]) {
+      elements.push(art('button',text,[x,keyY,50,49],
+        {audioStyle:'volume-key',action:delta<0?'volume_down':'volume_up',sliderLink:slider.id,sliderDelta:delta,font:32}));
     }
   }
   for(const [index,target] of ['Pack','Audio','Music','More'].entries()){
-    elements.push(component('button',target.toUpperCase(),22+93*index,422,87,51,
-      target==='Audio'?'dock-active':'dock',{target,font:17}));
+    elements.push(art('button',target.toUpperCase(),audioArtBoxes[11+index],{target,font:17}));
   }
   return elements;
 }
@@ -243,6 +261,14 @@ function paintArtwork(node,e) {
   if(e.type==='slider'&&preview || preview&&e.bindingFormat&&e.bindingFormat!=='design') return;
   paint.style.backgroundImage = 'url("' + starterArtwork + '")';
   paint.style.backgroundSize = (1539*W/376)+'px '+(1022*H/465)+'px';
+  if (e.audioBackplate) {
+    const fill='linear-gradient(#fff 0 0)';
+    paint.style.mask = [fill,...audioArtBoxes.map(box=>{
+      const [x,y,w,h]=audioBox(...box);
+      return fill+' '+x+'px '+y+'px / '+w+'px '+h+'px no-repeat';
+    })].join(',');
+    paint.style.maskComposite='exclude';
+  }
   paint.style.backgroundPosition = (-crop[0]*W/376-e.artX)+'px '+(-crop[1]*H/465-e.artY)+'px';
 }
 
@@ -569,6 +595,19 @@ function renderSlider(node, e) {
   output.setAttribute('aria-live', 'polite');
   const status = document.createElement('small');
   status.setAttribute('role','status');
+  const meter = document.createElement('div');
+  meter.className='audio-meter';
+  meter.setAttribute('aria-hidden','true');
+  if(e.audioStyle==='channel') {
+    meter.append(...Array.from({length:10},()=>document.createElement('i')));
+  }
+  const paintMeter = value => {
+    const level = (value-min)/(max-min)*10;
+    meter.style.setProperty('--thumb',level*10+'%');
+    for(const [index,block] of [...meter.children].entries()){
+      block.style.setProperty('--filled',Math.max(0,Math.min(1,level-index))*100+'%');
+    }
+  };
   function update() {
     const busy = state.value !== state.target;
     const offline = feedbackMode === 'offline';
@@ -576,6 +615,7 @@ function renderSlider(node, e) {
     const pending = busy || locked();
     input.disabled = !preview || pending || offline;
     output.textContent = state.value + unit;
+    paintMeter(state.value);
     status.textContent = preview ? (offline ? 'Disconnected' : state.message ||
       (busy ? 'Setting ' + state.target + unit + ' · locked' : locked() ? 'Audio locked' : '')) : '';
     status.hidden = !status.textContent;
@@ -589,6 +629,7 @@ function renderSlider(node, e) {
   input.addEventListener('pointerdown', event => event.stopPropagation());
   input.oninput = () => {
     status.textContent = 'Target ' + input.value + unit;
+    paintMeter(input.valueAsNumber);
     status.hidden = false;
   };
   input.onchange = () => {
@@ -618,7 +659,8 @@ function renderSlider(node, e) {
     state.timer = timer;
   };
   update();
-  node.replaceChildren(title, input, output, status);
+  if(e.audioStyle==='channel') node.replaceChildren(title,meter,input,output,status);
+  else node.replaceChildren(title,input,output,status);
 }
 
 function simulate(e){
