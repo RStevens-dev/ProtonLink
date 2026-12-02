@@ -143,3 +143,8 @@
 #watch .approved-card strong{font-size:23px;margin-top:5px}
 #watch .approved-diagnostics div{display:flex;justify-content:space-between;margin:5px 0}
 #watch .approved-power{background:#041004}
+
+#watch .approved-unavailable{padding:110px 35px;color:#91f59a;font:16px monospace}
+#watch button.approved-menu{background:#0e171a;border:1px solid #334348;color:#e0ecec;font:12px ui-monospace,monospace}
+#watch button.approved-menu:disabled{opacity:.5}
+#watch button.approved-menu.approved-selected{background:#27443c;border-color:#537c68}

@@ -2,7 +2,7 @@
 import {escapeHTML as esc} from './library.js';
 
 export const approvedPages=["native-field","native-pack","native-audio","native-music","native-more",
- "native-stream","native-sensors","native-diagnostics","native-power","native-audio-options"];
+ "native-stream","native-sensors","native-diagnostics","native-power","native-audio-options","library","settings","display"];
 export const approvedOrder=["native-pack","native-audio","native-music","native-stream","native-more"];
 const dockNames=["Pack","Audio","Music","More"], channels=["master","effects","music"];
 const streams=["Proton","Stasis","Slime","Meson","Spectral","Halloween","Christmas","Custom"];
@@ -12,7 +12,7 @@ const text=(r,value,cls="",extra="")=>'<div class="approved-text '+cls+'" style=
 const button=(r,label,action,options={})=>{
  const attrs=options.hold?'data-quick="'+esc(action)+'"':'data-act="'+esc(action)+'"';
  const art=options.image?' style="--approved-normal:url('+options.image+');--approved-pressed:url('+options.pressed+');'+position(r)+'"':' style="'+position(r)+'"';
- return '<button type="button" class="approved-hit '+(options.image?'approved-command ':'')+(options.visible?'approved-visible ':'')+(options.selected?'approved-selected':'')+'" '+attrs+art+' aria-label="'+esc(label)+'"'+(options.disabled?' disabled':'')+'>'+(options.visible?esc(label):'')+(options.hold?'<span class="approved-progress"></span>':'')+'</button>';
+ return '<button type="button" class="approved-hit '+(options.image?'approved-command ':'')+(options.visible?'approved-visible ':'')+(options.menu?'approved-menu ':'')+(options.selected?'approved-selected':'')+'" '+attrs+art+' aria-label="'+esc(label)+'"'+(options.disabled?' disabled':'')+'>'+(options.visible?esc(label):'')+(options.hold?'<span class="approved-progress"></span>':'')+'</button>';
 };
 export function approvedMarkup(assets,page,ctx){
  const {s,can,holdAllowed,trackTitle,link,busy,readOnly,volumeQueue,reduced}=ctx;
@@ -62,6 +62,35 @@ export function approvedMarkup(assets,page,ctx){
   });
   ["prev",s.playing?"pause":"play","stop","next"].forEach((type,i)=>content+=button(g.music_transport[i],["PREVIOUS",s.playing?(s.paused?"RESUME":"PAUSE"):"PLAY","STOP","NEXT"][i],type,{visible:true,disabled:!enabled(type)||(i===2&&!s.playing)||!s.first}));
   content+=button(g.music_library[0],"Track list","go:library")+nav(g.music_dock);break;
+ case "library":{
+  const menu=(r,label,act,disabled=false,selected=false)=>button(r,label,act,{visible:true,menu:true,disabled,selected});
+  content=text([20,12,370,30],"AUX TRACK DATABASE","approved-center")+
+   menu([30,49,350,39],"RETURN TO MUSIC","go:native-music")+
+   menu([30,96,170,34],ctx.libraryFilter==="favorites"?"FAVORITES":"ALL TRACKS","libraryfilter:toggle")+
+   menu([210,96,170,34],ctx.favorite?"UNSTAR CURRENT":"STAR CURRENT","starcurrent",!s.first)+
+   menu([30,141,170,34],"SEARCH / TRACK TOOLS","trackmanager")+
+   menu([210,141,170,34],"TRACK PROFILES","fieldsetup")+
+   text([30,184,350,20],online?trackTitle:"TRACK UNAVAILABLE","approved-small");
+  ctx.ids.slice(ctx.libraryOffset,ctx.libraryOffset+7).forEach((id,i)=>{content+=menu([30,205+i*32,350,30],id+"  "+ctx.titleFor(id),"track:"+id,!enabled("track"),id===s.track)});
+  if(!ctx.ids.length)content+=text([30,246,350,36],"NO MATCHING TRACKS","approved-center");
+  content+=menu([45,434,155,48],"PREVIOUS PAGE","librarypage:-1",ctx.libraryOffset===0)+menu([210,434,155,48],"NEXT PAGE","librarypage:1",ctx.libraryOffset+7>=ctx.ids.length);
+  break;
+ }
+ case "settings":
+ case "display":{
+  const menu=(r,label,act,selected=false)=>button(r,label,act,{visible:true,menu:true,selected});
+  content=text([110,16,190,44],page==="display"?"DISPLAY":"SETUP","approved-center")+
+    menu([36,16,72,45],"BACK","go:"+(page==="display"?"settings":"native-more"))+menu([302,16,72,45],"LOCK","lock");
+  if(page==="settings"){
+    content+=menu([24,78,362,45],"REDUCED MOTION: "+(ctx.reduceMotion?"ON":"OFF"),"motion")+
+      menu([24,133,362,45],"DISPLAY SETTINGS","go:display")+text([24,192,362,18],"DEFAULT SCREEN","approved-small");
+    approvedOrder.forEach((dest,i)=>content+=menu([24+73*i,211,70,44],["PACK","AUDIO","MUSIC","STREAM","MORE"][i],"sethome:"+dest,dest===ctx.home));
+    content+=text([24,342,362,28],"PROTONLINK / WATCH CONTROLLER","approved-small");
+  }else{
+    content+=menu([24,85,362,45],"REDUCED MOTION: "+(ctx.reduceMotion?"ON":"OFF"),"motion")+
+      text([24,150,362,80],"Additional native display controls are not yet implemented in the browser.","approved-small");
+  }break;
+ }
  case "native-more":
   background="approved-more";content=text([126,33,250,24],watchStatus,"approved-small");
   ["native-stream","native-sensors","native-power","settings"].forEach((dest,i)=>content+=button(g.more_keys[i],["Stream","Sensors","Power","Setup"][i],"go:"+dest));
@@ -83,7 +112,7 @@ export function approvedMarkup(assets,page,ctx){
   background=index===2?"approved-power":"approved-sensors";
   content=text([126,33,250,24],watchStatus,"approved-small");
   if(index===0){
-   const values=ctx.liveMode?[s.batteryVoltage,s.packTempC,s.wandCurrent,s.canChangeStream]:[null,null,null,null];
+   const values=ctx.liveMode?[s.battVoltage,s.packTempC,s.wandAmps,s.canChangeStream]:[null,null,null,null];
    g.sensor_fields.forEach(([x,y,w,h],i)=>{
     const v=values[i];content+='<div class="approved-card" style="'+position([x,y,w,h])+'"><small>'+["PACK BATTERY","PACK TEMP","WAND CURRENT","STREAM WINDOW"][i]+'</small><strong>'+esc(v==null?"--":String(v))+'</strong></div>';
    });
@@ -99,5 +128,5 @@ export function approvedMarkup(assets,page,ctx){
  }
  default:return null;
  }
- return {background:img[background],content};
+ return {background:background?img[background]:null,content};
 }
