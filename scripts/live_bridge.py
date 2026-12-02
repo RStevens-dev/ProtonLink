@@ -111,7 +111,7 @@ def handler_for(target, port, allowed_hosts, commands=False):
                 file = ROOT / "simulator/index.html"
             elif re.fullmatch(r"/simulator/[A-Za-z0-9_.-]+\.js", url.path):
                 file = ROOT / url.path.lstrip("/")
-            elif url.path == "/assets/branding/ProtonLink.png":
+            elif url.path in ("/simulator/styles.css", "/assets/branding/ProtonLink.png"):
                 file = ROOT / url.path.lstrip("/")
             else:
                 return self.error_json(404, "Not found")
