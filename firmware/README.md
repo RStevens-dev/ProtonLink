@@ -64,16 +64,16 @@ The native Mac executable can now connect to the **local ProtonLink bridge** and
 Connect the Mac to the Attenuator's Wi-Fi. In a Terminal inside the ProtonLink source checkout start the bridge **with command support**:
 
 ```sh
-python3 scripts/live_bridge.py --enable-commands
+python3 scripts/live_bridge.py --host DEVICE.local --enable-commands
 ```
 
-The bridge defaults to `protonpack_ryan.local` and resolves its current private IP for each request, so a DHCP address change does not require editing ProtonLink. If your Attenuator advertises a different `.local` hostname, supply `--host DEVICE.local`. The `.local` hostname is **not** your Wi-Fi SSID; the Mac must already be connected to a network that can reach the Attenuator. In a second Terminal, from the directory containing the native Mac executable:
+Replace DEVICE.local with your actual Attenuator hostname or use its IP address with --host. The bridge resolves the hostname for each request; the default example is 192.168.1.2. The `.local` hostname is **not** your Wi-Fi SSID; the Mac must already be connected to a network that can reach the Attenuator. In a second Terminal, from the directory containing the native Mac executable:
 
 ```sh
 ./ProtonLinkDesktop --live-control
 ```
 
-The app shows **LIVE GPSTAR CONTROL** in its window title. On macOS, **No Internet Connection** while joined to `ProtonPack_Ryan` is expected for an isolated pack network. You must still start the Python bridge separately. The watch's Connection screen is not used to connect the live Mac app. For telemetry-only native desktop testing, use `--live` and omit `--enable-commands` on the bridge. The desktop connects only to `127.0.0.1` and port `8080` by default; use `--bridge-port 8081` with a bridge started with `--port 8081` if port 8080 is occupied. It does not connect directly to the Attenuator and does not store the equipment password. The `Connection` screen is used by the physical watch, not by this native desktop bridge mode.
+The app shows **LIVE GPSTAR CONTROL** in its window title. On macOS, **No Internet Connection** while joined to the Attenuator Wi-Fi is expected for an isolated pack network. You must still start the Python bridge separately. The watch's Connection screen is not used to connect the live Mac app. For telemetry-only native desktop testing, use `--live` and omit `--enable-commands` on the bridge. The desktop connects only to `127.0.0.1` and port `8080` by default; use `--bridge-port 8081` with a bridge started with `--port 8081` if port 8080 is occupied. It does not connect directly to the Attenuator and does not store the equipment password. The `Connection` screen is used by the physical watch, not by this native desktop bridge mode.
 
 Live telemetry polls every two seconds; lost or stale telemetry locks the controls. Commands require the Field Lock unlock gesture, the existing command eligibility checks, a new fresh status check before submission and a bridge started with `--enable-commands`. START, STOP and VENT still require their one-second holds. Volume requests advance only after checking each reported step; no blind retries are made. Explicitly check the pack after any unknown or merely acknowledged outcome. Optional controls are enabled only when advertised in OpenAPI and permitted by telemetry; unavailable routes remain disabled. The desktop remains a development controller, not a field-ready safety device.
 
