@@ -26,7 +26,7 @@ FetchContent_MakeAvailable(cjson)
 add_library(protonlink_json STATIC ${cjson_SOURCE_DIR}/cJSON.c)
 target_include_directories(protonlink_json PUBLIC ${cjson_SOURCE_DIR})
 find_package(CURL REQUIRED)
-add_executable(ProtonLinkDesktop desktop.c mock.c live.c ../main/ui.c ../main/control.c ../main/connection.c ../main/catalog.c ../main/faces.c ../main/options.c ../main/telemetry.c
+add_executable(ProtonLinkDesktop desktop.c mock.c live.c ../main/ui.c ../main/ui_widgets.c ../main/control.c ../main/connection.c ../main/catalog.c ../main/faces.c ../main/options.c ../main/telemetry.c
     ../main/fonts/pl_mono_12.c ../main/fonts/pl_mono_16.c
     ../main/fonts/pl_mono_24.c ../main/fonts/pl_mono_48.c)
 set(GPSTAR_STATUS_FIXTURE "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/fixtures/gpstar-v6.2.2-status.json")
