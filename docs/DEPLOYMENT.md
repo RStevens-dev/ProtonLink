@@ -20,4 +20,4 @@ Several November 26, 2026 runs passed tests but failed in custom artifact discov
 
 Public URL: https://rstevens-dev.github.io/ProtonLink/
 
-The entire public branch may be served by Pages; do not commit private credentials or personal configuration. The simulator remains offline-only. The final branding image is optional and loaded from assets/branding/ProtonLink.png when present.
+The entire public branch may be served by Pages; do not commit private credentials or personal configuration. The public simulator defaults to offline simulation. Live equipment mode requires a locally operated bridge and explicit connection; commands require separate opt-in. The final branding image is optional and loaded from assets/branding/ProtonLink.png when present.
