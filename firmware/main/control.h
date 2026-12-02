@@ -7,6 +7,11 @@ const char *pl_command_path(pl_action_t action, const protonlink_status_t *s);
 bool pl_request(pl_action_t action);
 void pl_set_unlocked(bool unlocked);
 bool pl_is_unlocked(void);
+/* Reauthorize only with a fresh equipment snapshot, outside connection tools. */
+static inline bool pl_should_rearm(bool field_locked, bool online, bool connection_tools, bool armed)
+{
+    return !field_locked && online && !connection_tools && !armed;
+}
 
 // Channel order: master, effects, music.
 int pl_volume_value(const protonlink_status_t *s, int channel);

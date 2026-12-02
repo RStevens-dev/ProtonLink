@@ -14,6 +14,7 @@
 
 void pl_catalog_load(void);
 bool pl_catalog_saved(void);
+bool pl_catalog_sync_saved(void);
 bool pl_catalog_range(int first, int last);
 const char *pl_catalog_title(int id, int first, char fallback[24]);
 bool pl_catalog_edit(int id, const char *title);
