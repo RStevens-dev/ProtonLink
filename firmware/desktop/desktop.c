@@ -262,8 +262,11 @@ static bool check_gpstar_status(void)
         return false;
     status.advertised_options = (1u << PL_OPT_STASIS) | (1u << PL_OPT_PROTON) |
                                 (1u << PL_OPT_2021) | (1u << PL_OPT_2024);
+    if (pl_option_path(PL_OPT_PROTON,&status)) return false; /* Fixture lacks an identified pack generation. */
+    status.pack_generation_known=true;
     if (pl_option_path(PL_OPT_STASIS, &status) || !pl_option_path(PL_OPT_PROTON, &status)) return false;
-    status.pack_on = false;
+    status.pack_on=false;
+    if (strcmp(pl_option_lock_reason(PL_OPT_PROTON,&status),"PACK OFF")) return false;
     status.modern_pack = true;
     status.pack_generation_known = true;
     strcpy(status.wand_power, "Idle");
@@ -363,9 +366,16 @@ static int run_smoke(void)
     if (!display) return 1;
     lv_display_set_buffers(display, smoke_buffer, NULL, sizeof(smoke_buffer), LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, smoke_flush);
-    if(!check_track_formats() || !check_optional_telemetry() || !check_connection_settings() || !check_openapi_discovery() || !check_gpstar_status() || !check_option_guards()) {
-        fprintf(stderr,"Track import or option guard regression failed\n");
-        return 1;
+    const struct { const char *name; bool (*run)(void); } checks[]={
+        {"track formats",check_track_formats},{"optional telemetry",check_optional_telemetry},
+        {"connection settings",check_connection_settings},{"OpenAPI discovery",check_openapi_discovery},
+        {"GPStar status",check_gpstar_status},{"option guards",check_option_guards}
+    };
+    for(size_t i=0;i<sizeof checks/sizeof checks[0];i++) {
+        if(!checks[i].run()) {
+            fprintf(stderr,"Smoke check failed: %s\n",checks[i].name);
+            return 1;
+        }
     }
     protonlink_ui_create();
     lv_indev_t *pointer=lv_indev_create();
@@ -391,7 +401,7 @@ static int run_smoke(void)
     touch(300,250,true,100); touch(160,250,true,100); touch(160,250,false,300);
     if(!pl_is_unlocked()) { fprintf(stderr,"Field Lock hold/swipe failed\n"); return 1; }
     /* V2 opens Music by default, then navigate to Pack. */
-    if(!find_visible_button(lv_screen_active(),"PLAY") || !press_button("PACK",100)) return 1;
+    if(!find_visible_button(lv_screen_active(),"PLAY / PAUSE") || !press_button("PACK",100)) return 1;
     const char *names[]={"START","VENT","STOP"};
     protonlink_status_t sample;
     if(!press_button("START",250) || !protonlink_snapshot(&sample) || sample.pack_on) {
@@ -414,7 +424,23 @@ static int run_smoke(void)
         }
     }
     puts("Pack START / VENT / STOP pointer regression passed");
-    if(!press_button("SYS",100) || !press_button("LEGACY",100) || !check_volume_drag()) { fprintf(stderr,"Drag-to-target volume regression failed\n"); return 1; }
+    if(!press_button("MORE",100) || !press_button("STREAM",100)) return 1;
+    lv_obj_t *stasis=find_visible_button(lv_screen_active(),"Stasis Stream");
+    if(!stasis || !lv_obj_has_state(stasis,LV_STATE_DISABLED)) return 1;
+    if(!press_button("PACK",100) || !press_button("START",1200) ||
+       !press_button("MORE",100) || !press_button("STREAM",100) ||
+       !press_button("Stasis Stream",250) || !protonlink_snapshot(&sample) || !strcmp(sample.stream,"Stasis Stream") ||
+       !press_button("Stasis Stream",1200) || !protonlink_snapshot(&sample) || strcmp(sample.stream,"Stasis Stream")) {
+        fprintf(stderr,"Approved Stream hold or pack-on check failed\n"); return 1;
+    }
+    if(!press_button("PACK",100) || !press_button("STOP",1200) || !press_button("AUDIO",100)) return 1;
+    if(!press_button("+",100)) return 1;
+    lv_obj_t *minus=find_visible_button(lv_screen_active(),"−");
+    if(!minus || !lv_obj_has_state(minus,LV_STATE_DISABLED)) return 1;
+    advance(2200);
+    if(lv_obj_has_state(minus,LV_STATE_DISABLED)) return 1;
+    puts("Approved Stream power/hold checks and shared Audio lock passed");
+    if(!press_button("MORE",100) || !press_button("LEGACY",100) || !press_button("LEGACY",100) || !check_volume_drag()) { fprintf(stderr,"Drag-to-target volume regression failed\n"); return 1; }
     puts("Drag-to-target volume stepped through telemetry to the selected level");
     if(!check_menus()) { fprintf(stderr,"Subsystem regression failed\n"); return 1; }
     if(!check_catalog_ui() || !render_faces()) {
@@ -429,7 +455,7 @@ static int run_smoke(void)
     touch(205,250,true,2200); touch(205,250,false,100);
     if(!centered_prompt("RELEASE, THEN SWIPE LEFT")) return 1;
     touch(300,250,true,100); touch(160,250,true,100); touch(160,250,false,300);
-    if(pl_is_unlocked() || !find_visible_button(lv_screen_active(),"PLAY") || !press_button("PACK",100)) {
+    if(pl_is_unlocked() || !find_visible_button(lv_screen_active(),"PLAY / PAUSE") || !press_button("PACK",100)) {
         fprintf(stderr,"Offline navigation or equipment disarm failed\n"); return 1;
     }
     lv_obj_t *offline_start=find_visible_button(lv_screen_active(),"START");

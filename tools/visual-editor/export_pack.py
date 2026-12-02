@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the actual editor DOM into native LVGL 9 RGB565 assets (Pack pilot)."""
+"""Render the approved editor layout into native LVGL 9 watch assets."""
 import argparse
 import hashlib
 import io
@@ -47,21 +47,100 @@ def rgb565(im):
     return bytes(out)
 
 
-def descriptor(name, im):
+def descriptor(name, im, *, indexed=False):
     w, h = im.size
-    data = rgb565(im)
+    color_format, stride = "LV_COLOR_FORMAT_RGB565", w * 2
+    if indexed:
+        palette_image = im.convert("RGB").quantize(colors=256, method=Image.Quantize.MEDIANCUT)
+        palette = palette_image.getpalette()
+        data = bytes(channel for r, g, b in zip(palette[0::3], palette[1::3], palette[2::3])
+                     for channel in (b, g, r, 255)) + palette_image.tobytes()
+        color_format, stride = "LV_COLOR_FORMAT_I8", w
+    else:
+        data = rgb565(im)
     rows = ["    " + ",".join(f"0x{x:02x}" for x in data[i:i+24]) + ","
             for i in range(0, len(data), 24)]
     return (f"static const uint8_t {name}_data[] __attribute__((aligned(4))) = {{\n"
             + "\n".join(rows) + "\n};\n"
             + f"static const lv_image_dsc_t {name} = {{\n"
-            + f"    .header = {{ .magic=LV_IMAGE_HEADER_MAGIC, .cf=LV_COLOR_FORMAT_RGB565, .w={w}, .h={h}, .stride={w*2} }},\n"
+            + f"    .header = {{ .magic=LV_IMAGE_HEADER_MAGIC, .cf={color_format}, .w={w}, .h={h}, .stride={stride} }},\n"
             + f"    .data_size=sizeof({name}_data), .data={name}_data\n}};\n")
 
 
 def crop(im, e):
     x, y, w, h = rect(e)
     return im.crop((x, y, x+w, y+h))
+
+
+STREAM_ACTIONS = ("proton", "stasis", "slime", "meson", "spectral", "halloween", "christmas", "custom")
+
+
+def approved_assets(page, design, capture, dest):
+    """Export static art separately from live LVGL widgets."""
+    screens = {screen["name"]: screen["els"] for screen in design["screens"]}
+    stream, audio, field = (screens[name] for name in ("Stream", "Audio", "Field Lock"))
+    streams = [unique(stream, "action", "stream_" + name) for name in STREAM_ACTIONS]
+    sliders = [unique(audio, "sliderChannel", name) for name in ("master", "effects", "music")]
+    pairs = [[next(e for e in audio if e.get("sliderLink") == slider["id"] and e.get("sliderDelta") == direction)
+              for direction in (-1, 1)] for slider in sliders]
+    music, more, sensors, power = (screens[name] for name in ("Music", "More", "Sensors", "Power"))
+    selection = unique(stream, "streamSelection", True)
+    unlock = unique(field, "action", "unlock")
+    if any(e["hold"] != 1000 or min(e["w"], e["h"]) < 48 for e in streams) or unlock["hold"] != 2000:
+        raise ValueError("Approved layout requires 1 s Stream and 2 s Field Lock holds and usable touch targets")
+    groups = {
+        "stream_buttons": streams,
+        "stream_dock": [unique(stream, "target", name) for name in DESTINATIONS],
+        "stream_header": [selection],
+        "audio_sliders": sliders,
+        "audio_keys": [e for pair in pairs for e in pair],
+        "audio_dock": [unique(audio, "target", name) for name in DESTINATIONS],
+        "field_unlock": [unlock],
+        "music_keys": [unique(music, "action", name) for name in ("previous", "play_pause", "next")],
+        "music_library": [unique(music, "target", "Library")],
+        "music_dock": [unique(music, "target", name) for name in DESTINATIONS],
+        "more_keys": [unique(more, "target", name) for name in ("Stream", "Sensors", "Power", "Settings", "Legacy", "About")],
+        "more_dock": [unique(more, "target", name) for name in DESTINATIONS],
+        "sensor_fields": [unique(sensors, "binding", name) for name in
+                          ("pack_voltage", "pack_temperature", "wand_current", "stream_window")],
+        "sensor_keys": [unique(sensors, "target", name) for name in ("Power", "System")],
+        "sensor_dock": [unique(sensors, "target", name) for name in DESTINATIONS],
+        "power_fields": [unique(power, "binding", name) for name in
+                         ("watch_battery", "watch_voltage", "usb_power", "watch_charging", "pmic_temperature", "system_temperature")],
+        "power_keys": [e for e in power if e.get("target")],
+    }
+    for name in ("stream_buttons", "stream_dock", "audio_sliders", "audio_keys", "audio_dock"):
+        items = groups[name]
+        if any(overlap(e, other) for i, e in enumerate(items) for other in items[i+1:]):
+            raise ValueError(f"Overlapping touch targets: {name}")
+    output = ["/* Generated approved layout assets. */\n#pragma once\n"]
+    for name, items in groups.items():
+        output.append(f"static const pl_pack_rect_t pl_approved_{name}[] = {{\n")
+        output.extend("    {" + ",".join(map(str, rect(e))) + "},\n" for e in items)
+        output.append("};\n")
+    for name, hidden in (("Stream", []), ("Audio", sliders), ("Field Lock", []), ("Music", []),
+                         ("More", []), ("Sensors", groups["sensor_fields"]), ("Power", groups["power_fields"])):
+        page.evaluate("""([name, ids]) => {
+            screen=name; selected=null; preview=true; safe=false; render();
+            document.querySelectorAll('.gpstar-selected').forEach(tile=>tile.classList.remove('gpstar-selected'));
+            document.querySelectorAll('.stream-header').forEach(header=>header.style.visibility='hidden');
+            for(const id of ids) document.querySelector('[data-id="'+id+'"]').style.visibility='hidden';
+            const paint = (x,y,w,h,bg) => {
+                const patch=document.createElement('div');
+                Object.assign(patch.style,{position:'absolute',left:x+'px',top:y+'px',width:w+'px',height:h+'px',background:bg});
+                document.getElementById('watch').append(patch);
+            };
+            paint(112,24,270,38,'#040904');
+            if(name==='Stream') paint(122,79,262,41,'#021003');
+            if(name==='Music') paint(54,143,302,96,'#030b04');
+            if(name==='Field Lock') paint(126,306,169,123,'#030a03');
+        }""", [name, [e["id"] for e in hidden]])
+        image = capture()
+        name = name.lower().replace(" ", "_")
+        image.save(dest / f"approved-{name}.png")
+        output.append(descriptor("pl_approved_" + name, image, indexed=True))
+        page.evaluate("document.querySelectorAll('#watch > div:not(.el):not(#safe)').forEach(node=>node.remove())")
+    (dest / "pl_approved_assets.h").write_text("".join(output))
 
 
 def main():
@@ -78,6 +157,7 @@ def main():
         browser = p.chromium.launch(headless=True, executable_path=args.chromium)
         page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
         page.set_content((ROOT/"tools/visual-editor/index.html").read_text(encoding="utf-8"), wait_until="load")
+        starter = page.evaluate("() => JSON.parse(JSON.stringify(project))")
         if args.project:
             design = json.loads(args.project.read_text())
             if (design.get("width"), design.get("height"), design.get("version")) != (W,H,1):
@@ -173,8 +253,10 @@ def main():
         (args.out/"pl_pack_assets.h").write_text("".join(out))
         (args.out/"pack-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
         (args.out/"design.json").write_text(json.dumps(design,indent=2)+"\n")
+        page.evaluate("p => {project=p; render();}", starter)
+        approved_assets(page, starter, capture, args.out)
         browser.close()
-    print("Generated Pack background, 9 command-state assets, native header and manifest.")
+    print("Generated Pack command states and all eight approved LVGL screen backgrounds.")
 
 
 if __name__ == "__main__":
