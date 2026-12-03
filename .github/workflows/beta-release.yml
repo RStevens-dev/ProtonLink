@@ -49,6 +49,27 @@ jobs:
 
           Automated browser, native Mac, and firmware build checks passed. Physical validation of this beta remains pending. See the firmware README for full-image flashing and partition details.
           NOTES
+          if [ "$GITHUB_REF_NAME" = "v2.0.0-beta.2" ]; then
+            cat >> /tmp/protonlink-beta-notes.md <<'NOTES'
+
+          ## Beta 2 changes
+
+          - Automatically rearm after fresh equipment status returns while Field Lock is released and connection tools are closed. No automatic command replay; all existing command checks remain.
+          - Persist synchronized track names in separate per-profile ESP32 storage, preserve manual overrides, and report storage errors. Profile switching is blocked during synchronization.
+          - Make the published Beta 1 artwork the sole browser watch layout. Minor browser/native visual and utility-screen differences are tracked in issue #27; native firmware and Mac remain the reference.
+          - Consolidate documentation and repository structure; extract shared native UI widgets without intending to change native behavior.
+
+          ## Required hardware acceptance
+
+          - Verify cold boot starts locked, commands remain blocked while locked, and reconnecting while unlocked rearms only after fresh status.
+          - Confirm reconnecting while locked does not rearm or replay commands.
+          - Synchronize track titles, reboot without erasing NVS, and verify titles, manual overrides and profile isolation.
+          - Confirm supported pack, music and manual vent controls on a controlled bench. GPStar II motion is not validated.
+          - Record board revisions, Attenuator build/protocol, firmware tag and observations.
+
+          Back up existing flash/settings before updating; follow the full-image flashing instructions and do not erase NVS when testing persistence. Beta 2 is a test prerelease, not a stable release.
+          NOTES
+          fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
             --title "ProtonLink 2.0 Beta (${GITHUB_REF_NAME##*.})" \
             --notes-file /tmp/protonlink-beta-notes.md release/*
