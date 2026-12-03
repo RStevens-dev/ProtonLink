@@ -32,3 +32,14 @@ python -m playwright install chromium
 python tools/visual-editor/export_pack.py
 ```
 The exporter also accepts `--project path/to/design.json`, `--chromium /path/to/chromium` and `--out directory`. Default output is firmware/main/generated/. The generated assets are build products; do not manually edit the header. Build workflow artifacts retain the 410 x 502 preview, background, PNG command states, manifest, project JSON, and generated C header. Native image-based screens reuse the exported backgrounds and control geometry.
+
+## Browser visual parity
+
+The browser's approved mode uses the same exported PNG backgrounds, command-state images and geometry as native firmware, with existing browser telemetry and guarded command callbacks overlaid. The sole supported browser watch layout is the published v2.0.0-beta.1 design. There is no legacy layout switch or fallback. Artwork load failures disable watch controls. Native utility pages and LVGL-specific rendering are not yet pixel-identical; do not claim complete parity until verified. The native Mac simulator remains the reference for exact firmware interaction.
+
+Generate the browser asset module together with the native images:
+```sh
+python tools/visual-editor/export_pack.py --browser-out simulator/approved-assets.js
+```
+
+The generated ES module contains no executable equipment actions and is committed for static GitHub Pages and the loopback bridge. Regenerate it whenever the editor project or export processing changes.

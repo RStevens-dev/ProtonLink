@@ -10,10 +10,6 @@ ProtonLink brings pack status, audio, music and guarded equipment controls to th
 
 [Try the browser demo](https://rstevens-dev.github.io/ProtonLink/) · [Download releases](https://github.com/RStevens-dev/ProtonLink/releases) · [Get started](docs/GETTING_STARTED.md)
 
-<img src="docs/images/industrial-control.jpg" width="345" alt="Browser Industrial Control with volume, music and guarded pack switches">
-
-*Browser bench preview; the native watch and Mac share a separate LVGL interface.*
-
 ## Choose your starting point
 
 | I want to… | Start here |

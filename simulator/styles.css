@@ -109,3 +109,42 @@
 #developerToggle { align-self: flex-start; font-size: 12px; }
 [data-view="overview"] { line-height: 1.55; }
 [data-view="overview"] a { color: var(--amber); }
+
+/* The editor-exported 410 x 502 raster is the visual authority. Only live text and hit targets are overlaid. */
+#watch.approved-mode{display:block;padding:0;background:#000}
+#watch.approved-mode>header,#watch.approved-mode>footer{display:none}
+#watch.approved-mode>main.approved-screen{position:absolute;inset:0;display:block;padding:0;margin:0;overflow:hidden;background-size:410px 502px;background-repeat:no-repeat;touch-action:none}
+#watch .approved-text,#watch .approved-hit,#watch .approved-channel,#watch .approved-card,#watch .approved-diagnostics,#watch .approved-unlock,#watch .approved-volume-note{position:absolute;box-sizing:border-box}
+#watch .approved-text{display:flex;align-items:center;justify-content:flex-start;white-space:pre-line;overflow:hidden;text-align:left;color:#91f59a;font:16px ui-monospace,Consolas,monospace}
+#watch .approved-small{font-size:12px}#watch .approved-center{justify-content:center;text-align:center}#watch .approved-crt{font-size:24px}#watch .approved-track{font-size:16px}
+#watch button.approved-hit{margin:0;padding:0;min-height:0;min-width:0;border:0;border-radius:8px;background:transparent;box-shadow:none;color:#b1edb1;font:12px ui-monospace,Consolas,monospace;transform:none;touch-action:none}
+#watch button.approved-hit:disabled{background:#0007;filter:none;cursor:default}
+#watch button.approved-hit:active{background:#0003;transform:none}
+#watch button.approved-command{background:var(--approved-normal) center/100% 100% no-repeat}
+#watch button.approved-command:disabled{background:var(--approved-normal) center/100% 100% no-repeat}
+#watch button.approved-command.holding{background:var(--approved-pressed) center/100% 100% no-repeat}
+#watch button.approved-selected{outline:2px solid #8bd89f;outline-offset:-3px}
+#watch button.approved-visible{display:flex;align-items:center;justify-content:center}
+#watch .approved-progress{position:absolute;bottom:5px;left:10px;height:4px;width:0;background:#edc261;pointer-events:none}
+#watch .holding .approved-progress{width:calc(100% - 20px);transition:width 1s linear}
+#watch .approved-unlock{touch-action:none;cursor:pointer}
+#watch .approved-unlock #holdRing{position:absolute;bottom:8px;left:4px;height:4px;width:0;background:#edc261}
+#watch .approved-channel{color:#9fe2b4;font:14px ui-monospace,Consolas,monospace}
+#watch .approved-channel-name{position:absolute;top:2px;width:100%;text-align:center}
+#watch .approved-channel strong{position:absolute;right:3px;top:27px;font-size:24px}
+#watch .approved-meter{position:absolute;left:5px;right:57px;top:29px;height:30px;display:flex;align-items:center;gap:2px;touch-action:none;cursor:ew-resize}
+#watch .approved-meter i{flex:1;height:21px;background:#142310;border:1px solid #44962e}
+#watch .approved-meter{background:linear-gradient(90deg,#91ed65 var(--level),transparent var(--level));background-size:100% 21px;background-repeat:no-repeat;background-position:center}
+#watch .approved-meter i{background:#14231088}
+#watch .approved-meter span{position:absolute;left:var(--level);top:5px;width:5px;height:21px;background:#dbffb7;transform:translateX(-50%)}
+#watch .approved-volume-note{font:10px ui-monospace,Consolas,monospace;color:#f5c06a;overflow:hidden}
+#watch .approved-card,#watch .approved-diagnostics{background:#061806;border:1px solid #334348;color:#9fe2b4;border-radius:8px;text-align:left;padding:7px;font:12px ui-monospace,Consolas,monospace}
+#watch .approved-card small,#watch .approved-card strong{display:block}
+#watch .approved-card strong{font-size:23px;margin-top:5px}
+#watch .approved-diagnostics div{display:flex;justify-content:space-between;margin:5px 0}
+#watch .approved-power{background:#041004}
+
+#watch .approved-unavailable{padding:110px 35px;color:#91f59a;font:16px monospace}
+#watch button.approved-menu{background:#0e171a;border:1px solid #334348;color:#e0ecec;font:12px ui-monospace,monospace}
+#watch button.approved-menu:disabled{opacity:.5}
+#watch button.approved-menu.approved-selected{background:#27443c;border-color:#537c68}

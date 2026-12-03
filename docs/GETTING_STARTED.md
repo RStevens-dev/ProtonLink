@@ -2,7 +2,7 @@
 
 ## Try it without equipment
 
-Open the [browser simulator](https://rstevens-dev.github.io/ProtonLink/). It starts offline, with a simulated pack. Hold the watch face for two seconds to unlock and explore the controls. This is a behavior demonstration, not an exact preview of every native screen. The [Mac simulator](../firmware/README.md#native-macos-simulator) shares the native watch UI.
+Open the [browser simulator](https://rstevens-dev.github.io/ProtonLink/). It starts offline, with a simulated pack. Hold the watch face for two seconds to unlock and explore the controls. The browser targets the last published Beta 1 artwork. Some native utility controls and rendering still need parity verification. The [Mac simulator](../firmware/README.md#native-macos-simulator) shares the native watch UI.
 
 ## Install the physical watch
 

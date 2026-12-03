@@ -3,50 +3,7 @@ import {spawn} from 'node:child_process';
 let server;
 test.beforeAll(async()=>{server=spawn('python',['-m','http.server','8765','--bind','127.0.0.1'],{stdio:'ignore'});for(let i=0;i<40;i++){try{if((await fetch('http://127.0.0.1:8765/simulator/')).ok)return}catch{}await new Promise(r=>setTimeout(r,250))}throw Error('Server unavailable')});
 test.afterAll(()=>server?.kill());
-test('boot, unlock, industrial transport and lock',async({page})=>{const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.setViewportSize({width:1500,height:900});await page.goto('http://127.0.0.1:8765/');await expect(page).toHaveURL('http://127.0.0.1:8765/simulator/');await expect(page.locator('#watch')).toHaveCSS('width','410px');await expect(page.locator('#watch')).toHaveCSS('height','502px');await expect(page.locator('#fieldCanvas')).toBeVisible();await expect(page.locator('#bootLayer')).toBeHidden();const r=await page.locator('#body').boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.mouse.up();await expect(page.locator("#fieldCanvas")).toBeVisible();await page.mouse.down();await expect(page.locator(".quick-channel")).toHaveCount(3);await page.mouse.up();await expect(page.locator('[data-quick="vent"]')).toBeVisible();await expect(page.locator('.quick-transport')).toBeVisible();await page.locator('.quick-keys [data-act="play"]').click();await expect(page.locator('.quick-keys [data-act="stop"]')).toBeVisible();await page.locator('#quickDots').click();await expect(page.locator('#fieldCanvas')).toBeVisible();await page.locator('#quickDots').click();await expect(page.locator('.quick-transport')).toBeVisible();expect(errors).toEqual([])});
-
-test('native hold, vent recovery, and drag-to-target volume behavior',async({page})=>{
- await page.setViewportSize({width:1500,height:900});
- await page.goto('http://127.0.0.1:8765/simulator/');
- await expect(page.locator('#bootLayer')).toBeHidden();
- const hold=async(locator,ms)=>{
-  const rect=await locator.boundingBox();
-  await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
-  await page.mouse.down();
-  await page.waitForTimeout(ms);
-  await page.mouse.up();
- };
- await hold(page.locator('#body'),2100);
- const start=page.locator('[data-quick="on"]'),stop=page.locator('[data-quick="off"]');
- await expect(start).toBeEnabled();
- await hold(start,200);
- await expect(stop).toBeDisabled();
- await hold(start,1100);
- await expect(stop).toBeEnabled();
- await page.locator('.system-entry').click();
- await page.locator('[data-act="go:pack"]').first().click();
- await expect(page.locator('.pack-vent')).toBeEnabled();
- await hold(page.locator('.pack-vent'),1100);
- await expect(page.locator('.pack-vent')).toBeDisabled();
- await page.locator('#head [data-act="go:home"]').click();
- await page.locator('#foot [data-act="go:quick"]').click();
- await expect(stop).toBeDisabled();
- await expect(stop).toBeEnabled({timeout:6500});
- const slider=page.locator('[data-fader="master"]');
- const fader=await slider.boundingBox();
- await page.mouse.move(fader.x+fader.width*.75,fader.y+fader.height/2);
- await page.mouse.down();
- await page.mouse.move(fader.x+fader.width*.35,fader.y+fader.height/2,{steps:6});
- await expect(slider).toHaveAttribute('aria-valuenow','35');
- await page.mouse.up();
- await expect(page.locator('#volumeStatus')).toHaveText('Volume synchronized');
- await expect(slider).toHaveAttribute('aria-valuenow','35');
- await page.locator('#reset').click();
- await expect(page.locator('#fieldCanvas')).toBeVisible();
- await expect(start).toHaveCount(0);
-});
-
-test('field setup persists module visibility and favorites',async({page})=>{await page.setViewportSize({width:1500,height:900});await page.goto('http://127.0.0.1:8765/simulator/');await page.locator('[data-tab="field"]').click();await expect(page.locator('#moduleOrder input')).toHaveCount(4);await page.locator('#moduleOrder input').first().uncheck();await page.locator('#fieldSearch').fill('503');await expect(page.locator('#fieldTracks button')).toHaveCount(1);await page.locator('#fieldTracks button').click();await expect(page.locator('#fieldTracks button')).toHaveText('★');await page.reload();await page.locator('[data-tab="field"]').click();await expect(page.locator('#moduleOrder input').first()).not.toBeChecked()});
+test('favorites remain available in pack tools',async({page})=>{await page.setViewportSize({width:1500,height:900});await page.goto('http://127.0.0.1:8765/simulator/');await page.locator('[data-tab="field"]').click();await page.locator('#fieldSearch').fill('503');await expect(page.locator('#fieldTracks button')).toHaveCount(1);await page.locator('#fieldTracks button').click();await expect(page.locator('#fieldTracks button')).toHaveText('★');await page.reload();await page.locator('[data-tab="field"]').click();await page.locator('#fieldSearch').fill('503');await expect(page.locator('#fieldTracks button')).toHaveText('★')});
 
 test('display preferences, startup and observed session panel',async({page})=>{await page.setViewportSize({width:1500,height:900});await page.goto('http://127.0.0.1:8765/simulator/');await expect(page.locator('#bootLayer')).toBeHidden();await page.locator('[data-tab="immersion"]').click();await page.locator('#finishPick').selectOption('tactical');await expect(page.locator('#watch')).toHaveAttribute('data-finish','tactical');await page.locator('#filterPick').check();await expect(page.locator('#packGraphic')).toContainText('N-FILTER');await page.locator('#replayBoot').click();await expect(page.locator('#bootLayer')).toBeVisible();await page.locator('#skipBoot').click();await expect(page.locator('#bootLayer')).toBeHidden();await expect(page.locator('#fieldStats')).toContainText('Observed pack on');await page.reload();await expect(page.locator('#watch')).toHaveAttribute('data-finish','tactical')});
 
@@ -120,3 +77,42 @@ test('current GPStar telemetry recovers after Attenuator reports a pack version 
  await expect(page.locator('[data-tab="api"]')).toBeHidden();
  expect(hardwareRequests).toEqual([]);
  });
+
+ test('approved watch uses exported artwork and guarded pack controls', async ({page})=>{
+ await page.setViewportSize({width:1500,height:900});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto('http://127.0.0.1:8765/');
+ await expect(page).toHaveURL('http://127.0.0.1:8765/simulator/');
+ await expect(page.locator('#layoutStatus')).toContainText('APPROVED ARTWORK');
+ await expect(page.locator('#body')).toHaveAttribute('data-page','native-field');
+ await expect(page.locator('#body')).toHaveCSS('background-image',/^url\("data:image\/png;base64,/);
+ const hold=async(locator,ms)=>{const r=await locator.boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.waitForTimeout(ms);await page.mouse.up()};
+ await hold(page.locator('#approvedUnlock'),2100);
+ await expect(page.locator('#body')).toHaveAttribute('data-page','native-music');
+ await page.getByRole('button',{name:'Pack',exact:true}).click();
+ await expect(page.locator('#body')).toHaveAttribute('data-page','native-pack');
+ const start=page.getByRole('button',{name:'Hold to start'}), stop=page.getByRole('button',{name:'Hold to stop'});
+ await expect(start).toBeEnabled();await expect(stop).toBeDisabled();
+ await hold(start,200);await expect(stop).toBeDisabled();
+ await hold(start,1100);await expect(stop).toBeEnabled();
+ await page.getByRole('button',{name:'Audio',exact:true}).click();
+ await expect(page.locator('#body')).toHaveAttribute('data-page','native-audio');
+ await expect(page.locator('[data-fader]')).toHaveCount(3);
+ const slider=page.locator('[data-fader="master"]'),r=await slider.boundingBox();
+ await page.mouse.move(r.x+r.width*.35,r.y+r.height/2);await page.mouse.down();await page.mouse.up();
+ await expect(slider).toHaveAttribute('aria-valuenow','35');
+ await expect(page.locator('#volumeStatus')).toHaveText('Volume synchronized');
+ await page.getByRole('button',{name:'More',exact:true}).click();
+ await page.getByRole('button',{name:'FIELD LOCK',exact:true}).click();
+ await expect(page.locator('#body')).toHaveAttribute('data-page','native-field');
+ expect(errors).toEqual([]);
+ });
+
+test('artwork failure disables controls rather than showing obsolete UI',async({page})=>{
+ await page.route('**/approved-assets.js',r=>r.abort());
+ await page.goto('http://127.0.0.1:8765/simulator/?layout=legacy');
+ await expect(page.locator('#layoutStatus')).toContainText('controls disabled');
+ await expect(page.locator('#body')).toHaveAttribute('data-page','artwork-unavailable');
+ await expect(page.locator('#watch button[data-act],#watch [data-quick]')).toHaveCount(0);
+ await expect(page.locator('#layoutToggle')).toHaveCount(0);
+});
