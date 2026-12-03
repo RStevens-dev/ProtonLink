@@ -1,12 +1,12 @@
 import {decodeStatus,capabilitySummary,ReadOnlyTransport} from './live.js';
-import {normalizeVisual,equipmentState,illumination,activeFace,scanRate,eventChanges,emptyStats,accumulate,hardwareMarkup} from './immersion.js';
+import {normalizeVisual,equipmentState,illumination,activeFace,scanRate,eventChanges,emptyStats,accumulate} from './immersion.js';
 import {normalizeField,gesturePage,selectTracks,readiness,reduceAudio,equipmentSnapshot,equipmentPlan} from './field.js';
 import {fresh,linked,classify,commandGuard,backup,parseBackup,scenarios,runScenario} from './reliability.js';
 import {isQuick,toggleQuick,unlockPage,idlePage,allowed as quickAllowed,intent as quickIntent,quickHeader,quickBody,quickTransport} from './quick.js';
 import {fromDevice,trackTitle,importTracks,fromFilenames,escapeHTML} from './library.js';
 import {initial,dispatch,canChangeStream} from './model.js';
 import {exchange,route,connect,status,sync} from './protocol.js';
-import {simulate,diff,defaults,readPreview} from './lab.js';
+import {simulate,diff,defaults,readPreview,routes,intentFor} from './lab.js';
 import {volumeTarget,nextVolumeIntent,queueVolume,dueVolumes} from './volume.js';
 import {faces,DEFAULT_FACE,resolveFace,normalizeColor,hsv,radarContacts,needleWobble,wheelPick} from './faces.js';
 const open=()=>dispatch(initial(),{type:'unlock'});
@@ -123,7 +123,7 @@ cases.push(
  ["PKE sweep accelerates with equipment condition",()=>{check(scanRate({...open(),pack:true,firing:true})>scanRate(open())&&scanRate({...open(),online:false})===0,"scan")}],
  ["Event overlays only reflect observed changes",()=>{const s=open();check(eventChanges(s,{...s,pack:true,track:503}).join()==="PACK ACTIVATED,AUDIO TRACK 503"&&eventChanges(s,{...s,online:false,pack:true}).join()==="LINK LOST","events")}],
  ["Session statistics separate observed and unknown time",()=>{const s={...open(),pack:true,firing:true,level:3};let n=accumulate(emptyStats(),s,{...s,temperature:"Venting"},1000);n=accumulate(n,s,{...s,online:false},2000);check(n.packMs===1000&&n.firingMs===1000&&n.vents===1&&n.levels[2]===1000&&n.unknownMs===2000,"stats")}],
- ["Hardware previews only draw selected optional components",()=>{check(!hardwareMarkup(open(),{}).includes("N-FILTER")&&hardwareMarkup(open(),{filter:true}).includes("N-FILTER"),"hardware")}]
+ ["Endpoint explorer excludes invented or persistent configuration writes",()=>{check(routes.every(([m,path])=>m==="GET"||m==="PUT"&&!path.startsWith("/config/")&&!path.startsWith("/eeprom/"))&&intentFor("/config/pack/save",open())===null,"unsupported configuration route")}]
 );
 cases.push(
  ["Live status mapping uses reported equipment state",()=>{const raw=status({...open(),pack:true,level:4,track:503});const x=decodeStatus(raw);check(x.pack&&x.level===4&&x.track===503&&x.locked,"mapping")}],

@@ -11,7 +11,7 @@ The reference rig is **GPStar I (Gen 1)** with a non-motion Neutrona wand and a 
 | Stream selection | The reference rig allows stream selection with the pack powered on. ProtonLink checks that telemetry reports stream changes allowed and that the connected device advertises the requested mode before enabling its control. |
 | Movie era | Shown in Pack Info. Live year selection still depends on a supported route and the required pack state. |
 | Smoke and vibration | Dedicated toggles are unavailable on this rig. Manual Vent is a separate command. |
-| Equipment settings | Available pack, wand and smoke preferences can be read. Lighting previews and local presets do not write persistent equipment settings. |
+| Equipment settings | Available pack, wand and smoke preferences can be read. The browser illustrates reported pack/wand status and does not offer speculative accessory controls or LED hardware configuration. Persistent equipment configuration is outside ProtonLink. |
 | Native watch | Flashable LVGL firmware targets the Waveshare 2.06. The beta build enables supported commands after Field Lock unlock and live capability checks. Beta 1 field testing confirmed track sync after correcting the list and command rearming after cycling Field Lock. Beta 2 automatic rearming and reboot persistence remain unverified on hardware. |
 | GPStar II motion | Outside current live support. |
 
