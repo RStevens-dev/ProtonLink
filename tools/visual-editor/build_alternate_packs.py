@@ -192,13 +192,15 @@ def bounds(e):
     return tuple(e[k] for k in ("x","y","w","h"))
 
 
-def page_art(theme, name, items):
-    a = Art(theme)
+def page_art(theme, name, items, art_class=Art):
+    a = art_class(theme)
     labels = {"Pack": "", "Music": "", "Stream": "", "Field Lock": "FIELD LOCK",
               "Audio": "AUDIO MIXER", "More": "EQUIPMENT", "Sensors": "SENSORS",
               "Power": "POWER & SYSTEM", "Audio Options": "AUDIO OPTIONS"}
     a.bezel(labels[name])
-    if name == "Field Lock":
+    if name == "Field Lock" and hasattr(a, "field_lock"):
+        a.field_lock()
+    elif name == "Field Lock":
         a.group("field-lock-mark")
         a.text(205, 127, theme.subtitle, 9, theme.edge, spacing=1.15)
         a.instrument(205, 185, 48)
@@ -297,7 +299,7 @@ def verify_runtime_geometry(target):
         raise ValueError("Alternate pack changed the runtime asset names")
 
 
-def package_one(theme, out, browser, chromium, design):
+def package_one(theme, out, browser, chromium, design, artwork=None):
     target = out / theme.name
     art = target / "editable-art"
     art.mkdir(parents=True, exist_ok=True)
@@ -307,10 +309,14 @@ def package_one(theme, out, browser, chromium, design):
     page = browser.new_page(viewport={"width": W, "height": H}, device_scale_factor=1)
     for name in (*SCREENS, "Audio Options"):
         key = slug(name)
-        svg = page_art(theme, name, screens.get(name, []))
+        items = screens.get(name, [])
+        if artwork:
+            svg, render_svg = artwork(theme, name, items, art)
+        else:
+            svg = render_svg = page_art(theme, name, items)
         png = art / (key+".png")
         (art / (key+".svg")).write_text(svg, encoding="utf-8")
-        rasterize(page, svg, png)
+        rasterize(page, render_svg, png)
         if name in SCREENS:
             design["themeArt"][key] = "data:image/png;base64," + base64.b64encode(png.read_bytes()).decode()
     page.close()
@@ -342,6 +348,8 @@ def package_one(theme, out, browser, chromium, design):
             zip_out.write(target / "generated" / Path(header).name, header)
         for path in sorted(art.glob("*.svg")):
             zip_out.write(path, "source/editable-art/" + path.name)
+        for path in sorted((art / "base").glob("*.png")):
+            zip_out.write(path, "source/editable-art/base/" + path.name)
         zip_out.writestr("SWAP-IN.txt",
                          f"{theme.title} | original ProtonLink artwork\n\n"
                          "Open source/visual-editor.html, then load source/design.json.\n"
