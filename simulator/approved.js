@@ -90,8 +90,11 @@ export function approvedMarkup(assets,page,ctx){
     if(showConnection)content+=connection([24,266,144,46]);
     content+=text([24,342,362,28],"PROTONLINK / WATCH CONTROLLER","approved-small");
   }else{
-    content+=menu([24,85,362,45],"REDUCED MOTION: "+(ctx.reduceMotion?"ON":"OFF"),"motion")+
-      text([24,150,362,80],"Additional native display controls are not yet implemented in the browser.","approved-small");
+    content+=button([24,85,362,45],"FACE: NATIVE ONLY","",{visible:true,menu:true,disabled:true})+
+      button([24,144,362,45],"DYNAMIC FACES: NATIVE ONLY","",{visible:true,menu:true,disabled:true})+
+      button([24,203,362,45],"PKE CONTACT LABELS: NATIVE ONLY","",{visible:true,menu:true,disabled:true})+
+      button([24,262,362,45],"MARQUEE COLOR: NATIVE ONLY","",{visible:true,menu:true,disabled:true})+
+      menu([24,321,362,45],"SWIPE NAVIGATION: "+(ctx.gestures?"ON":"OFF"),"swipenav");
   }break;
  }
  case "native-more":
