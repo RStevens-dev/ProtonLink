@@ -4,7 +4,7 @@
 #include "json_input.h"
 #include "nvs.h"
 #include "esp_heap_caps.h"
-#include "bsp/display.h"
+#include "bsp/esp-bsp.h"
 #include "control.h"
 #include "cJSON.h"
 #include "esp_log.h"
