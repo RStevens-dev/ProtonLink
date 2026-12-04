@@ -148,3 +148,24 @@ test('offline Field Lock connection opens bridge tools without unlocking or requ
  await expect(page.locator('#connectionMode')).toHaveText('SIMULATION');
  expect(requests).toEqual([]);
 });
+
+test('native display menu controls swipe navigation and identifies native-only settings',async({page})=>{
+ await page.setViewportSize({width:1500,height:900});
+ await page.goto('http://127.0.0.1:8765/simulator/');
+ const unlock=async()=>{const r=await page.locator('#approvedUnlock').boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.waitForTimeout(2100);await page.mouse.up()};
+ const display=async()=>{await page.getByRole('button',{name:'More',exact:true}).click();await page.getByRole('button',{name:'Setup',exact:true}).click();await page.getByRole('button',{name:'DISPLAY SETTINGS',exact:true}).click()};
+ await unlock();await display();
+ for(const name of ['FACE: NATIVE ONLY','DYNAMIC FACES: NATIVE ONLY','PKE CONTACT LABELS: NATIVE ONLY','MARQUEE COLOR: NATIVE ONLY'])await expect(page.getByRole('button',{name,exact:true})).toBeDisabled();
+ await expect(page.locator('#dynamicPick,#ambientPick,#detailPick,#firingFacePick,#ventFacePick,#alarmFacePick')).toHaveCount(0);
+ await page.getByRole('button',{name:'SWIPE NAVIGATION: ON',exact:true}).click();
+ await expect(page.getByRole('button',{name:'SWIPE NAVIGATION: OFF',exact:true})).toBeVisible();
+ await page.reload();await unlock();await display();
+ await expect(page.getByRole('button',{name:'SWIPE NAVIGATION: OFF',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'BACK',exact:true}).click();await page.getByRole('button',{name:'BACK',exact:true}).click();
+ await page.getByRole('button',{name:'Music',exact:true}).click();
+ const swipe=async()=>{const r=await page.locator('#body').boundingBox();await page.mouse.move(r.x+r.width*.75,r.y+r.height*.14);await page.mouse.down();await page.mouse.move(r.x+r.width*.25,r.y+r.height*.14,{steps:6});await page.mouse.up()};
+ await swipe();await expect(page.locator('#body')).toHaveAttribute('data-page','native-music');
+ await display();await page.getByRole('button',{name:'SWIPE NAVIGATION: OFF',exact:true}).click();
+ await page.getByRole('button',{name:'BACK',exact:true}).click();await page.getByRole('button',{name:'BACK',exact:true}).click();await page.getByRole('button',{name:'Music',exact:true}).click();
+ await swipe();await expect(page.locator('#body')).toHaveAttribute('data-page','native-stream');
+});
