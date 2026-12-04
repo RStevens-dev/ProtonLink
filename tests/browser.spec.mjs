@@ -133,3 +133,18 @@ test('approved watch keeps native proportions on a phone viewport',async({page})
  expect(watch.x).toBeGreaterThanOrEqual(-1);
  expect(watch.x+watch.width).toBeLessThanOrEqual(391);
 });
+
+test('offline Field Lock connection opens bridge tools without unlocking or requesting hardware',async({page})=>{
+ await page.setViewportSize({width:1500,height:900});
+ const requests=[];await page.route('**/bridge/**',r=>{requests.push(r.request().url());return r.abort()});
+ await page.goto('http://127.0.0.1:8765/simulator/');
+ await expect(page.getByRole('button',{name:'CONNECTION',exact:true})).toHaveCount(0);
+ await page.locator('#scenario').selectOption('offline');
+ const connection=page.getByRole('button',{name:'CONNECTION',exact:true});
+ await expect(connection).toBeVisible();
+ await connection.click();
+ await expect(page.locator('[data-view="connection"]')).toBeVisible();
+ await expect(page.locator('#body')).toHaveAttribute('data-page','native-field');
+ await expect(page.locator('#connectionMode')).toHaveText('SIMULATION');
+ expect(requests).toEqual([]);
+});
