@@ -74,3 +74,7 @@ Transit Dispatch, Cryogenic Response, or Containment Forge.
 
 The [retro style set](REQUESTED_STYLES.md) adds Ghostbusters ’95 (MS Paint style), Slimed Style,
 and Digital Field '84 as independent swap-in packs.
+
+Making your own skin? Use the [creator template guide](CREATOR_TEMPLATE.md).
+Generate the neutral kit with
+`python tools/visual-editor/build_creator_template.py --out build/theme-template`.
