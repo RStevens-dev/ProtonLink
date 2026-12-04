@@ -43,6 +43,8 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_branch_cleanup.py'
       - name: Read-only bridge tests
         run: python -m unittest discover -s tests -p 'test_bridge.py'
+      - name: Release package verification tests
+        run: python -m unittest discover -s tests -p 'test_verify_release.py'
       - name: Browser smoke tests
         run: |
           npm install --no-save --package-lock=false @playwright/test

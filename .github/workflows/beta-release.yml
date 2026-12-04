@@ -30,22 +30,32 @@ jobs:
         with:
           name: protonlink-visual-editor
           path: release
-      - name: Package and checksum
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+      - name: Package and verify release artifacts
         run: |
-          test -s watch/flasher_args.json
-          test -s watch/bootloader/bootloader.bin
-          test -s watch/partition_table/partition-table.bin
-          test -s release/ProtonLink-Mac-arm64.zip
-          test -s release/ProtonLink-Mac-x86_64.zip
-          test -s release/ProtonLink-Visual-Editor.zip
           (cd watch && zip -qr ../release/ProtonLink-Watch-ESP32-S3.zip .)
-          (cd release && sha256sum -- *.zip > SHA256SUMS.txt)
+          python3 source/scripts/verify_release.py release \
+            --warnings-file "$RUNNER_TEMP/protonlink-flash-warnings.txt"
+          unzip -tq release/ProtonLink-Visual-Editor.zip
+          (cd release && sha256sum ProtonLink-Visual-Editor.zip >> SHA256SUMS.txt)
       - name: Publish GitHub prerelease
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          cat > /tmp/protonlink-beta-notes.md <<'NOTES'
+          warnings_file="$RUNNER_TEMP/protonlink-flash-warnings.txt"
+          : > /tmp/protonlink-beta-notes.md
+          if [ -s "$warnings_file" ]; then
+            {
+              echo '> [!WARNING]'
+              sed 's/^/> /' "$warnings_file"
+              echo
+            } >> /tmp/protonlink-beta-notes.md
+          fi
+          cat >> /tmp/protonlink-beta-notes.md <<'NOTES'
           Asset-driven beta with 16 native views. Includes the two-second Field Lock, Audio Options, inline Music controls, three Sensors pages, and offline Connection setup.
 
           The Waveshare ESP32-S3-Touch-AMOLED-2.06 build enables the supported watch commands. Field Lock, live telemetry, and equipment capability checks govern availability. Enter Attenuator settings on the watch. Pack configuration such as era, smoke and vibration is managed from mobile.
@@ -79,4 +89,6 @@ jobs:
           fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
             --title "ProtonLink 2.0 Beta (${GITHUB_REF_NAME##*.})" \
-            --notes-file /tmp/protonlink-beta-notes.md release/*
+            --notes-file /tmp/protonlink-beta-notes.md \
+            release/ProtonLink-Watch-ESP32-S3.zip release/ProtonLink-Mac-arm64.zip \
+            release/ProtonLink-Mac-x86_64.zip release/ProtonLink-Visual-Editor.zip release/SHA256SUMS.txt
