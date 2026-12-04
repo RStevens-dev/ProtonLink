@@ -27,7 +27,11 @@ The entire public branch may be served by Pages; do not commit private credentia
 The beta workflow builds the watch firmware and both Mac simulator packages,
 runs regression tests, then verifies all three ZIP files before publishing the
 prerelease. Verification checks archive integrity, required executables and
-notices, and that every image in the watch's `flasher_args.json` is packaged.
+notices, and that the watch's bootloader, partition table and application match
+the supported flash layout. The application must start at, and fit within,
+the factory partition described by the packaged ESP-IDF table. The verifier
+rejects layouts that move the released NVS settings region. This is a
+preflight check, not proof of an upgrade on physical hardware.
 To run this check against a local staging directory, use Python 3.11 or later:
 
 ```sh

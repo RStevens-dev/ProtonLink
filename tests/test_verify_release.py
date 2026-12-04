@@ -1,6 +1,7 @@
 import hashlib
 import json
 from pathlib import Path
+from struct import pack
 import subprocess
 import sys
 import tempfile
@@ -8,6 +9,20 @@ import unittest
 from zipfile import ZipFile
 
 from scripts import verify_release as release
+
+
+def partition_fixture(app=0x50000, app_size=0x400000, nvs_size=0x40000, extra=()):
+    # Representative ESP-IDF binary table for the released watch layout.
+    entries = (
+        (1, 2, 0x9000, nvs_size, b"nvs"),
+        (1, 1, 0x49000, 0x1000, b"phy_init"),
+        (0, 0, app, app_size, b"factory"),
+        *extra,
+    )
+    payload = b"".join(pack("<HBBII16sI", 0x50AA, *entry, 0) for entry in entries)
+    checksum = bytes.fromhex("ebeb" + "ff" * 14)
+    table = payload + checksum + hashlib.md5(payload, usedforsecurity=False).digest()
+    return table.ljust(0xC00, bytes.fromhex("ff"))
 
 
 class VerifyReleaseTests(unittest.TestCase):
@@ -18,9 +33,10 @@ class VerifyReleaseTests(unittest.TestCase):
         self.flash_files = {
             "0x0": "bootloader/bootloader.bin",
             "0x8000": "partition_table/partition-table.bin",
-            "0x10000": "protonlink_watch.bin",
+            "0x50000": "protonlink_watch.bin",
         }
         self.watch = {name: b"firmware" for name in self.flash_files.values()}
+        self.watch[release.PARTITION_TABLE] = partition_fixture()
         self.watch["IBM-Plex-OFL.txt"] = b"font notice"
         self.write_watch()
         for filename in release.MACS:
@@ -49,20 +65,68 @@ class VerifyReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "missing or empty file: protonlink_watch"):
             release.verify_release(self.directory)
 
-    def test_requires_all_images_declared_in_esp_manifest(self):
-        self.flash_files["0x9000"] = "ota_data_initial.bin"
+    def replace_app_offset(self, offset):
+        self.flash_files[offset] = self.flash_files.pop("0x50000")
         self.write_watch()
-        with self.assertRaisesRegex(ValueError, "missing or empty file: ota_data_initial"):
+
+    def test_rejects_app_offset_inside_settings_storage(self):
+        self.replace_app_offset("0x10000")
+        with self.assertRaisesRegex(ValueError, "app offset does not match"):
             release.verify_release(self.directory)
-        self.watch["ota_data_initial.bin"] = b"ota"
-        self.write_watch()
+
+    def test_reads_factory_offset_from_partition_table(self):
+        self.watch[release.PARTITION_TABLE] = partition_fixture(app=0x60000)
+        self.replace_app_offset("0x60000")
         release.verify_release(self.directory)
 
-    def test_rejects_bad_flash_map_and_unsafe_paths(self):
-        self.flash_files["0x9000"] = "../outside.bin"
+    def test_rejects_oversized_app(self):
+        self.watch[release.PARTITION_TABLE] = partition_fixture(app_size=0x1000)
+        self.watch[release.APPLICATION] = b"x" * 0x1001
         self.write_watch()
-        with self.assertRaisesRegex(ValueError, "invalid flash file path"):
+        with self.assertRaisesRegex(ValueError, "app image exceeds"):
             release.verify_release(self.directory)
+
+    def test_rejects_shifted_bootloader_or_partition_table(self):
+        original = self.flash_files.copy()
+        for old, new in (("0x0", "0x1000"), ("0x8000", "0x9000")):
+            with self.subTest(old=old):
+                self.flash_files = original.copy()
+                self.flash_files[new] = self.flash_files.pop(old)
+                self.write_watch()
+                with self.assertRaisesRegex(ValueError, "bootloader or partition table offset"):
+                    release.verify_release(self.directory)
+
+    def test_rejects_bootloader_overlapping_table(self):
+        self.watch[release.BOOTLOADER] = b"x" * 0x8001
+        self.write_watch()
+        with self.assertRaisesRegex(ValueError, "bootloader image crosses"):
+            release.verify_release(self.directory)
+
+    def test_rejects_invalid_or_incompatible_partition_tables(self):
+        valid = partition_fixture()
+        cases = (
+            (valid[:16] + b"X" + valid[17:], "checksum mismatch"),
+            (valid[:-1], "partition table length"),
+            (partition_fixture(nvs_size=0x30000), "changes the released NVS"),
+            (partition_fixture(app=0x10000), "overlapping ESP-IDF partitions"),
+            (partition_fixture(app=0xD00000), "partition range"),
+            (partition_fixture(extra=((0, 0, 0x500000, 0x1000, b"other"),)),
+             "exactly one factory app"),
+        )
+        for table, message in cases:
+            with self.subTest(message=message):
+                self.watch[release.PARTITION_TABLE] = table
+                self.write_watch()
+                with self.assertRaisesRegex(ValueError, message):
+                    release.verify_release(self.directory)
+
+    def test_rejects_bad_flash_map_and_extra_images(self):
+        for unexpected in ("../outside.bin", "ota_data_initial.bin", release.APPLICATION):
+            with self.subTest(image=unexpected):
+                self.flash_files["0x9000"] = unexpected
+                self.write_watch()
+                with self.assertRaisesRegex(ValueError, "unexpected or duplicate flash image"):
+                    release.verify_release(self.directory)
         self.flash_files = {}
         self.write_watch()
         with self.assertRaisesRegex(ValueError, "does not reference all required watch images"):
