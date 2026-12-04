@@ -19,24 +19,24 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: protonlink-watch-build
           path: watch
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: ProtonLink-Mac-*
           path: release
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: protonlink-visual-editor
           path: release
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: protonlink-editable-theme-kits
           path: release
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           path: source
           persist-credentials: false

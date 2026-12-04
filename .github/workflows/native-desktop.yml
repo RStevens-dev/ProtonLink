@@ -19,14 +19,14 @@ jobs:
   artwork:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: pip install playwright==1.51.0 Pillow==11.2.1
       - run: python -m playwright install --with-deps chromium
       - run: python tools/visual-editor/export_pack.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: desktop-artwork
           path: firmware/main/generated/
@@ -43,8 +43,8 @@ jobs:
             arch: x86_64
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           name: desktop-artwork
           path: firmware/main/generated
@@ -96,7 +96,7 @@ jobs:
           ditto -x -k "$archive" "$isolated"
           cd "$isolated/dist"
           ./ProtonLinkDesktop --smoke
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: ProtonLink-Mac-${{ matrix.arch }}
           path: ProtonLink-Mac-${{ matrix.arch }}.zip

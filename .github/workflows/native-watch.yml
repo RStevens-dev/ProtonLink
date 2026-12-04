@@ -19,26 +19,26 @@ jobs:
   artwork:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: pip install playwright==1.51.0 Pillow==11.2.1
       - run: python -m playwright install --with-deps chromium
       - run: python -m unittest discover -s tools/visual-editor -p 'test_theme_kit.py'
       - run: python tools/visual-editor/export_pack.py --review-zip dist/protonlink-visuals-${{ github.sha }}.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: protonlink-visuals
           path: dist/protonlink-visuals-*.zip
           if-no-files-found: error
       - run: python tools/visual-editor/build_editor_release.py --out dist/ProtonLink-Visual-Editor.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: protonlink-visual-editor
           path: dist/ProtonLink-Visual-Editor.zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: pack-artwork
           path: firmware/main/generated/
@@ -47,8 +47,8 @@ jobs:
     runs-on: ubuntu-latest
     container: espressif/idf:v5.4.3
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           name: pack-artwork
           path: firmware/main/generated
@@ -74,7 +74,7 @@ jobs:
             grep -Fxq 'CONFIG_PROTONLINK_'"$setting"'=""' sdkconfig
           done
           cp main/fonts/OFL.txt build/IBM-Plex-OFL.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: protonlink-watch-build
           path: |
@@ -88,16 +88,16 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: protonlink-watch-build
           path: watch-build
@@ -115,7 +115,7 @@ jobs:
           console.log('Validated '+plan.images.length+' watch images.');
           if(plan.warning) console.log('Advisory: '+plan.warning);
           JS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: protonlink-watch-bench-candidate
           path: bench/
