@@ -30,25 +30,24 @@ def stroke_box(a, x, y, w, h, fill, upper, lower, width=3):
     a.path(f"M{x+w} {y} V{y+h} H{x}", stroke=lower, weight=width)
 
 
-PKE_SPRITE = (
-    ".....................",
-    "..R...............R..",
-    "..S...............S..",
-    "...S.............S...",
-    "...SS...........SS...",
-    "....SS...AAA...SS....",
-    ".....SS.AAAAA.SS.....",
-    "......SABBBBAAS......",
-    ".......ABGGBBA.......",
-    ".......ABGGBBA.......",
-    ".......ABBBBAA.......",
-    "........AEEAA........",
-    ".........AA..........",
-    ".........ADA.........",
-    ".........ADA.........",
-    ".........ADA.........",
-    ".........ADA.........",
-    ".........AAA.........",
+PACK_SPRITE = (
+    ".....SSSSSS..........",
+    "....SAAAAAAS.........",
+    "...SACCAAAAAS....DSD.",
+    "...SABBAEEAAS....DSD.",
+    "...SABBAAAAAS....DSD.",
+    "...SABBAAAAASE...DSD.",
+    "...SABBAAAAASDA..DSD.",
+    "...SABBAAAAASDA..DSD.",
+    "...SACCAAAADASDA.DSD.",
+    "...SAAAAADDAAASDADSD.",
+    "...SAAADDRDRDAASDASD.",
+    "...SAADADDDADAS..DD..",
+    "...SAADADDDADAS......",
+    "...SAAADRDRDAS.......",
+    "...SAAAADDAAS........",
+    "....SSAAAAASS........",
+    "......SSSSS..........",
 )
 NO_GHOST_SPRITE = (
     ".....RRRRRR.....",
@@ -135,16 +134,15 @@ class PaintArt(Art):
         for i in range(-2,3):
             self.line(x-r+4,y+i*r/4,x+r-4,y+i*r/4,"#a3a69c",.6,.55)
         px = max(2, int(r*2/24))
-        self.sprite(x,y,PKE_SPRITE,{"R":"#c72c24","S":"#666a70","A":"#22252a",
-                                  "B":"#424b46","G":"#81d361","D":"#80827b","E":"#d7ab33"},px)
+        self.sprite(x,y,PACK_SPRITE,{"R":"#e33732","S":"#767b84","A":"#22252a",
+                                  "B":"#61cef2","C":"#176a99","D":"#494e51","E":"#d7ab33"},px)
 
     def field_lock(self):
         stroke_box(self, 44, 111, 323, 111, "#e9e8df", "#717171", "#fff", 3)
         self.instrument(144, 166, 39)
-        self.text(254, 149, "P.K.E. METER", 14, "#000080", spacing=0)
-        self.text(254, 166, "FIELD SERVICE / GB95", 9, "#262626", spacing=0)
-        self.path("M203 190 H220 L226 182 L232 190 L239 177 L245 190 H301",
-                  stroke="#277732",weight=2)
+        self.text(252, 149, "PROTON PACK", 14, "#000080", spacing=0)
+        self.text(252, 166, "GPSTAR ATTENUATOR", 9, "#262626", spacing=0)
+        self.text(252, 189, "PACK CONTROL / GB95", 9, "#2b482c", spacing=0)
         self.panel(95, 244, 220, 223, active=True)
         self.rect(103, 252, 204, 26, "#000080")
         self.text(205, 269, "CONTAINMENT ACCESS", 13, "#fff", spacing=0)
@@ -195,9 +193,17 @@ class LCDArt(Art):
 
     def instrument(self, x, y, r):
         self.rect(x-r,y-r,2*r,2*r,"#aeb99b","#c9d1ba",5,2)
-        self.text(x,y+5,"PKE",max(9,int(r/2)),"#25372b",spacing=1.1)
-        for i,h in enumerate((4,7,11,16)):
-            self.rect(x-17+10*i,y+r*.58-h,5,h,"#53664c")
+        scale = max(.55, r/40)
+        self.add(f'<g transform="translate({x-17*scale} {y-22*scale}) scale({scale})">')
+        self.path("M2 6 L7 1 H20 L24 6 V34 L20 38 H6 L2 33 Z",
+                  "#354735", "#25372b", 1.5)
+        self.rect(7,6,4,15,"#bdc9ac")
+        for cx,cy in ((10,26),(17,26),(10,33),(17,33)):
+            self.rect(cx-1.3,cy-1.3,2.6,2.6,"#bdc9ac")
+        self.path("M23 31 Q33 38 33 21 V10 M30 10 H35 V23 H30 Z",
+                  stroke="#25372b",weight=1.6)
+        self.end()
+        self.text(x,y+r*.75,"GPSTAR",max(7,int(r/4)),"#25372b",spacing=.8)
 
     def segment(self, x, y, digit, size=1):
         coords=((4,0,23,4),(26,3,4,20),(26,26,4,20),(4,46,23,4),
@@ -208,11 +214,11 @@ class LCDArt(Art):
                       "#24362a" if i in lit else "#93a086",radius=size)
 
     def field_lock(self):
-        self.text(205,133,"WATER RESIST   •   FIELD LOCK",10,"#a8b4a7",spacing=1.4)
+        self.text(205,133,"GPSTAR   /   FIELD LOCK",10,"#a8b4a7",spacing=1.4)
         self.panel(94,238,223,229,active=True)
         self.rect(107,252,197,196,"#aab69b","#899979",7,3)
         self.rect(114,259,183,183,"none","#c3cba9",4,1)
-        self.text(205,281,"QUARTZ  /  PL-84",12,"#2f4032",spacing=1.4)
+        self.text(205,281,"PROTON PACK CTRL",11,"#2f4032",spacing=1.4)
         self.segment(151,293,"8",1.6)
         self.segment(209,293,"4",1.6)
         self.text(205,395,"HOLD TO UNLOCK",15,"#223729",spacing=.6)
