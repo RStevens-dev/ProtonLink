@@ -1,27 +1,27 @@
 # ProtonLink 2.0 Beta — Asset-driven interface
 
-The asset-driven beta was integrated into main via PR #20. Manual styling is superseded; PR #19 was closed without merging. The Alpha 1.4 archive (77e63199a541dfef2f5431380aecda3d196f6342) and hardware recovery Alpha 1.2 (a21a0fe1548c0645c43f88d5d792158a60dac5b9) are preserved by the [history-tag migration](BRANCH_AUDIT.md). Future work uses temporary branches from main.
-
-## Baseline
-Start with the physically exercised Alpha 1.2 revision. Its native watch build and browser regression passed, but native desktop regression failed. Port non-UI battery and RSSI support from the archived branch; the PMIC reading is not yet verified. Preserve Field Lock, reconnect grace, existing connection/USB configuration, GPStar API, catalog, capability and command guards. Do not reuse manual Alpha 1.4 styling as the visual authority.
+The approved Beta 1 artwork is the design reference. The browser has one
+watch renderer, and the native watch and Mac share the LVGL UI. The earlier
+manual and alpha layouts are historical, not alternate user modes.
 
 ## Shared source of truth
-The existing offline ProtonLink Visual Editor is the design authority. Its JSON project has a 410 x 502 portrait canvas. Next, extend export to emit raster artwork plus a versioned manifest: screen, stable element ID, geometry, visual-state assets, live telemetry binding, and action ID. Keep editable project JSON and artwork in version control. Use lossless native RGB565 conversion with explicit stride/byte order; transparent assets require an appropriate alpha format. Browser and desktop preview consume the same exported artwork. The current editor's basic C export is not the production pipeline.
 
-## Pack pilot
-Export the actual Pack artwork, not a manually reconstructed approximation. Separate decorative/static graphics from live labels, button states, and progress. Bind start/stop/vent to existing guarded actions, retaining 1-second hold, cancellation on release/movement/link loss/page change, no automatic replay, and telemetry confirmation. The 2-second Field Lock remains. UI assets cannot grant authorization. Unknown readings must never be fabricated. Preserve disabled/pressed/holding/pending/selected distinctions.
+Use the offline visual editor on the 410 × 502 canvas. Keep the static
+backgrounds, state images, live labels and action bindings separate. The
+exporter produces the native artwork/header and the browser asset module;
+the editor's simple C export is not the production pipeline. Equipment
+writes still pass through the existing command checks.
 
-## Release gates
-- 410 x 502 editor and native rendered screenshots, compared at identical fixture state and color format.
-- Rounded corner safety, large touch targets, no clipping; test all button states.
-- Desktop pointer regressions and browser regression, firmware compile, flash partition size and memory budget.
-- Confirm Wi-Fi, battery and touch on real hardware; test live commands only on a controlled bench.
-- Migrate remaining screens only after the Pack pilot matches the approved artwork.
-- No merge to main before visual parity, green checks and user approval.
+## Visual acceptance
 
-The 2.0 beta uses 16 native screens. Release automation runs browser regressions, Apple Silicon and Intel Mac build and smoke tests, and an ESP32-S3 firmware build before publishing a GitHub prerelease. The watch image enables supported commands and ships with blank connection defaults. Physical watch testing remains open.
+Compare browser, native Mac and physical watch at the same fixture state.
+Check rounded corners, text legibility, touch targets, Field Lock and command
+state cues without relying only on color. Verify pending, disabled and
+selected states, and confirm that lost telemetry never looks like a known
+reading. Mac and browser checks do not establish watch touch, battery or
+display performance. See [release gates](ROADMAP.md).
 
-## Build and edit the Pack pilot
+## Generate and edit the artwork
 
 Open `tools/visual-editor/index.html` in Chrome or Edge. Use Export asset project to save the editable JSON. Preserve the existing start/stop/vent action IDs and 1000 ms holds, four dock targets and two live bindings. To make an edited design the build source, commit the exported JSON as `tools/visual-editor/design.json`. Until that file exists the editor's built-in starter design is used. Native builds require the generated header; CI renders it with pinned Playwright and Pillow dependencies before compiling.
 

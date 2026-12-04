@@ -1,5 +1,7 @@
 # Controller V2 alpha
 
+**Historical alpha reference.** Its navigation and limitations are not current. See [native navigation](../firmware/README.md#native-navigation) and [compatibility](COMPATIBILITY.md) for the approved beta.
+
 Native 410 × 502 LVGL layout: Field Lock plus Pack, Audio, Music, Stream and System. Music is the initial unlock destination; System → Setup → Default Screen saves one of five pages in existing display NVS flags (migration defaults to Music). Legacy Industrial Control remains available via System → Legacy.
 
 Music uses a clickable track readout, combined play/pause/resume, separate stop and skip controls. Stream has eight icon-only buttons, including simplified red C9 and Halloween face. One-second holds apply to pack and stream commands; movement, release, page changes, link loss, busy state or ineligible telemetry cancel. Selection reflects reported stream, not a requested value. Unsupported options stay disabled. Existing queue and capability checks remain authoritative.

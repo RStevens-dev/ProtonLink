@@ -1,24 +1,36 @@
-# ProtonLink 2.0 public release roadmap
+# ProtonLink 2.0 release roadmap
 
-The current baseline is the tagged 2.0 Beta 1 asset-driven watch interface. The goal is a reliable, approachable local GPStar controller, not a rewrite.
+The target is a reliable, local-first GPStar controller with the approved
+industrial Beta 1 interface. See [release status](RELEASE_STATUS.md) for the
+difference between the published beta and development source.
 
-| Phase | Scope | Acceptance |
-| --- | --- | --- |
-| 1. Stabilize | Integrate Beta 1; validate rearm and track persistence in PR #21 | Green builds and physical lock/reconnect/reboot checklist |
-| 2. Repository hygiene | Consolidate to main, tag historical recovery points, review licensing and attribution; simplify CI | No unique work lost; tagged recovery baseline; license chosen by owner |
-| 3. Firmware | Extract cohesive screen, transport and storage modules | Same UI and command guards; host tests and native builds pass |
-| 4. Simulator | Separate markup, styles and app logic; distinguish public demo and developer bench | Existing behavior and bridge access pass browser tests; later visual parity |
-| 5. Documentation | Clear getting started, hardware/compatibility, troubleshooting and contributor guides | Fresh checkout and first-run steps reviewed |
-| 6. Sharing | Settings-preserving installation, verified downloads, hardware acceptance | Versioned checksums, release notes and explicit tested/untested capabilities |
+| Track | Current state and exit criteria |
+| --- | --- |
+| Watch reliability | Rearm and track retention fixes are integrated in source. Pass the physical checklist below without losing settings or replaying work. |
+| GPStar compatibility | Legacy Gen 1 capture and pinned v6.2.2 API checks are in CI. Record exact rig revisions and do not generalize results to untested equipment. |
+| Firmware and browser | Keep the existing command guards and shared visual assets. Check display/touch, offline and reconnect behavior, and native-only vs browser-only UI. Track outstanding parity rather than adding a second renderer. |
+| Installation and distribution | Verify watch and both Mac packages, upgrade and recovery steps, and checksums. Version-qualified notes must identify tested and untested features. |
+| Project readiness | Resolve licensing and asset attribution with the owner. Keep main as the sole permanent branch and retain the verified historical tags. |
 
-Keep the approved visual editor, LVGL, offline defaults and equipment safety gates. Do not enable unsupported GPStar features, replay interrupted commands or require accounts/cloud services. The owner selects the project license. The single-main branch migration has been approved; execution must verify remote recovery tags before deleting audited branch references. The [historical roadmap](archive/ROADMAP_PRE_2.0.md) is retained.
+Do not enable unsupported controls, replay interrupted requests, or add a
+cloud-account requirement. Keep the current [documentation index](README.md)
+up to date. The [historical roadmap](archive/ROADMAP_PRE_2.0.md) is retained.
 
 ## Hardware acceptance checklist
 
-- [ ] Boot with Field Lock engaged; no writes while locked.
-- [ ] Unlock while online and verify supported pack and music controls.
-- [ ] Lose and restore equipment connectivity while unlocked; verify automatic rearming only after fresh status, no replay.
-- [ ] Restore connectivity while locked; verify no rearm.
-- [ ] Sync corrected titles, reboot without erasing NVS, verify titles and manual overrides.
-- [ ] Verify profile isolation and offline fallback.
-- [ ] Record pack/wand revisions, Attenuator build/protocol, watch firmware tag, RSSI and observations.
+Before the session, record the exact ProtonLink build and checksum, watch
+model/revision and touch controller, pack and wand revisions and firmware,
+Attenuator build/device protocol/audio version, and RSSI. Mark each result
+**pass**, **fail**, or **not run** with the observed behavior. Keep network
+credentials and raw backups private.
+
+- [ ] Cold boot begins in Field Lock; status can be read but no command is issued while locked.
+- [ ] Unlock only after fresh telemetry; verify the supported controls against subsequent status.
+- [ ] While unlocked, disconnect and reconnect. Confirm rearm requires fresh status and that no in-flight command is replayed.
+- [ ] Reconnect while locked. Confirm it stays locked and no command is sent.
+- [ ] Sync titles, apply a local override, and use two profiles. Reboot without erasing NVS; verify synced names, override precedence, and profile isolation.
+- [ ] Check offline UI, touch targets, alert legibility, and connection setup on the physical display.
+- [ ] Verify a settings-preserving upgrade and record the recovery path. Do not count a simulator test as a bench result.
+
+Use the [firmware guide](../firmware/README.md) to select the matching build
+and the [compatibility matrix](COMPATIBILITY.md) to record coverage.

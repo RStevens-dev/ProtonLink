@@ -1,5 +1,7 @@
 # Roadmap
 
+**Historical snapshot.** Use the [current roadmap and hardware checklist](../ROADMAP.md) for release planning.
+
 - v0.1: offline simulator, documentation, branding handoff.
 - v0.2: complete UI navigation, native-resolution layout regression, face selection, gesture and accessibility testing.
 - v0.3: scenario fixtures, capability model, transport contract, error handling, track library and favorites.

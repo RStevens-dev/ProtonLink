@@ -1,15 +1,43 @@
 # Connecting to equipment
 
-Start the Python 3 bridge on a computer connected to the Attenuator’s network.
+The physical watch connects to the Attenuator directly; it does not need this
+bridge. The browser bench and Mac simulator start in simulation. Use the
+bridge only on a computer joined to the Attenuator's network.
+
+## Start read-only
+
+From the ProtonLink source checkout:
 
 ```sh
 python3 scripts/live_bridge.py --host YOUR_ATTENUATOR_HOSTNAME
 ```
 
-Open http://127.0.0.1:8080/simulator/ and connect in the Equipment connection panel. The bridge resolves the supplied hostname or local IPv4 address at startup. The browser subscribes directly to that address at /ws. Each complete status frame updates the watch and equipment diagram. The bridge reads /status every two seconds, including when the browser or firmware cannot open the socket. Socket retries back off from half a second to fifteen seconds. Disconnecting returns to simulation and cancels retries.
+Use your Attenuator's resolvable hostname or private IPv4 address, without
+`http://` or `/status`. Use `--upstream-port` if the Attenuator is not on port
+80. The bridge only listens on loopback; `--port` changes its default port of
+8080. It validates the host at startup and resolves it again for each proxied
+request.
 
-Loss of authoritative HTTP telemetry locks controls. Recovery reads preferences again. Synchronized LED counts, custom spectral colors and brightness drive the diagnostic illustration. LED animation is illustrative. The gateway reports equipment state and configuration, not individual LED pixels.
+- **Browser:** Open [the local simulator](http://127.0.0.1:8080/simulator/),
+  choose **Equipment connection → Connect via local bridge**. Do not launch
+  live mode from the public GitHub Pages URL.
+- **Mac:** Start the unpacked simulator with `./ProtonLinkDesktop --live`.
+  Match `--bridge-port` to the bridge if you changed its listener port.
+- **Watch:** See [direct telemetry](../firmware/README.md#direct-telemetry).
 
-For hardware testing, the optional --enable-commands flag enables the existing allowlisted PUT routes. Live commands require a fresh status read, an unlocked watch, and the relevant equipment conditions. An acknowledged command triggers another status read for verification. Reconnection does not replay commands. Legacy firmware can omit state fields required to validate particular operations.
+Browser live mode polls `/status` through the bridge and can subscribe directly
+to the Attenuator WebSocket when available. Polling continues without the socket.
+Fresh, complete status is authoritative; animated lights are an illustration,
+not measured LED output. **Return to simulation** stops live polling and socket
+retries.
 
-[Upstream Attenuator implementation](https://github.com/gpstar81/GPStar-proton-pack/blob/main/source/Attenuator/include/Webhandler.h)
+## Opt in to commands only when needed
+
+Restart the bridge with `--enable-commands` for eligible operations. On Mac
+also use `--live-control` instead of `--live`. Live requests are subject to
+Field Lock, fresh status, route allowlists and equipment-state checks. An
+acknowledgement does not prove the state changed; verify it in subsequent
+telemetry. No queued command is replayed after reconnect. Unsupported or
+unknown capabilities remain blocked.
+
+See [compatibility](COMPATIBILITY.md) and [troubleshooting](TROUBLESHOOTING.md).

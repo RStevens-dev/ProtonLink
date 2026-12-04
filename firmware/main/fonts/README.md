@@ -9,3 +9,6 @@ subset appear at the top of its generated C file.
 
 Montserrat remains available for interface icons, proportional labels, and
 fallback glyphs.
+
+See the bundled [SIL Open Font License](OFL.txt) for redistribution terms.
+Preview truncation and legibility on the native display when changing a subset.

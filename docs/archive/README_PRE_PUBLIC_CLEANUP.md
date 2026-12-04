@@ -1,13 +1,15 @@
 # ProtonLink
 
+**Historical snapshot.** For current setup see the [project README](../../README.md) and [documentation index](../README.md).
+
 [![Regression tests](https://github.com/RStevens-dev/ProtonLink/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/RStevens-dev/ProtonLink/actions/workflows/pages.yml)
 
 ProtonLink is a wrist-sized controller for GPStar prop electronics. The primary target is the **Waveshare ESP32-S3-Touch-AMOLED-2.06** (ESP32-S3R8, 410 × 502 AMOLED), using ESP-IDF, Waveshare's board support package and LVGL 9.5. The Industrial Control panel includes three volume faders, music transport and guarded pack controls.
 
 | To do this | Start here |
 | --- | --- |
-| Build and flash the Waveshare watch | [Firmware setup and hardware checks](firmware/README.md#build--flash) |
-| Try the watch UI on a Mac | [Native LVGL simulator](firmware/README.md#native-macos-simulator) |
+| Build and flash the Waveshare watch | [Firmware setup and hardware checks](../../firmware/README.md#build--flash) |
+| Try the watch UI on a Mac | [Native LVGL simulator](../../firmware/README.md#native-macos-simulator) |
 | Try the watch and bench in a browser | [Open the browser simulator](https://rstevens-dev.github.io/ProtonLink/) |
 | Connect the browser to an Attenuator | [Local bridge setup](#connect-the-browser-to-your-pack) |
 
@@ -29,11 +31,11 @@ python3 scripts/live_bridge.py --host 192.168.1.2 --enable-commands
 
 *Industrial Control in the simulator. The pack’s reported state determines which switches are available.*
 
-To view telemetry only, omit `--enable-commands`. Press **Ctrl+C** in the terminal to stop the bridge. [Live connection guide](docs/LIVE_INTEGRATION.md)
+To view telemetry only, omit `--enable-commands`. Press **Ctrl+C** in the terminal to stop the bridge. [Live connection guide](../../docs/LIVE_INTEGRATION.md)
 
 ## GPStar version and compatibility
 
-The reference rig is **GPStar I (Gen 1)** with a non-motion Neutrona wand and a Wi-Fi Attenuator. Its captured status reports **Super Hero** mode. The exact pack board revision and the installed firmware releases for the pack, wand and Attenuator are still unknown. The movie year on the display is the selected era. [Reference status capture](tests/fixtures/legacy-gen1-status.json)
+The reference rig is **GPStar I (Gen 1)** with a non-motion Neutrona wand and a Wi-Fi Attenuator. Its captured status reports **Super Hero** mode. The exact pack board revision and the installed firmware releases for the pack, wand and Attenuator are still unknown. The movie year on the display is the selected era. [Reference status capture](../../tests/fixtures/legacy-gen1-status.json)
 
 | Feature | Gen 1 support |
 | --- | --- |
@@ -54,7 +56,7 @@ The current GPStar Attenuator source exposes `GET /status`, `GET /config/device`
 
 Record the **pack and wand board revisions**, their firmware releases and the **Attenuator build** separately. Start read-only and capture sanitized status, preferences and advertised API paths. Compare missing fields, units and types with the Gen 1 fixture before enabling controls.
 
-For a changed command, check its HTTP method, route, required pack state and reported outcome. Update the bridge allowlist, command mapping and UI availability together. Live era selection requires confirmed ESP32 pack preferences and an advertised year-specific route. Streams are checked individually; smoke and vibration each require both on and off routes. Add a fixture for the revision, run both profiles through the tests, then verify each new control on hardware before marking it confirmed. [API reference](docs/API.md) · [Bridge](scripts/live_bridge.py) · [Command mapping](simulator/commands.js)
+For a changed command, check its HTTP method, route, required pack state and reported outcome. Update the bridge allowlist, command mapping and UI availability together. Live era selection requires confirmed ESP32 pack preferences and an advertised year-specific route. Streams are checked individually; smoke and vibration each require both on and off routes. Add a fixture for the revision, run both profiles through the tests, then verify each new control on hardware before marking it confirmed. [API reference](../../docs/API.md) · [Bridge](../../scripts/live_bridge.py) · [Command mapping](../../simulator/commands.js)
 
 ## Beta downloads
 
@@ -64,15 +66,15 @@ For a changed command, check its HTTP method, route, required pack state and rep
 
 Open a pull request with the change and what you expected it to do. **GitHub Actions automatically runs the simulator, bridge and browser tests on pull requests.** Look for the green check under **Simulator regression tests** in the pull request. A green check covers automated behavior; physical results belong in the change description.
 
-If you tested with equipment, **one sentence is enough**: “Tested on [pack generation and firmware, if known]; [action tried] produced [observed result].” Simulator-only contributions are welcome. [Development workflow](docs/DEVELOPMENT.md) · [Test runs](https://github.com/RStevens-dev/ProtonLink/actions/workflows/pages.yml)
+If you tested with equipment, **one sentence is enough**: “Tested on [pack generation and firmware, if known]; [action tried] produced [observed result].” Simulator-only contributions are welcome. [Development workflow](../../docs/DEVELOPMENT.md) · [Test runs](https://github.com/RStevens-dev/ProtonLink/actions/workflows/pages.yml)
 
 ## Project guides
 
 | For | Start here |
 | --- | --- |
-| Operating the watch | [Industrial Control](docs/QUICK_CONTROL.md) · [Field Lock faces](docs/FIELD_FACES.md) · [Track library](docs/TRACK_LIBRARY.md) |
-| Personalizing a rig | [Field setup, presets and favorites](docs/FIELD_SETUP.md) · [Display options](docs/IMMERSION.md) |
-| Understanding the equipment | [Equipment audit](docs/EQUIPMENT.md) · [Architecture](docs/ARCHITECTURE.md) · [Communications](docs/COMMUNICATIONS.md) |
-| Working on ProtonLink | [Simulator lab](docs/LAB.md) · [Deployment](docs/DEPLOYMENT.md) · [Roadmap](docs/ROADMAP.md) |
+| Operating the watch | [Industrial Control](../../docs/QUICK_CONTROL.md) · [Field Lock faces](../../docs/FIELD_FACES.md) · [Track library](../../docs/TRACK_LIBRARY.md) |
+| Personalizing a rig | [Field setup, presets and favorites](../../docs/FIELD_SETUP.md) · [Display options](../../docs/IMMERSION.md) |
+| Understanding the equipment | [Equipment audit](../../docs/EQUIPMENT.md) · [Architecture](../../docs/ARCHITECTURE.md) · [Communications](../../docs/COMMUNICATIONS.md) |
+| Working on ProtonLink | [Simulator lab](../../docs/LAB.md) · [Deployment](../../docs/DEPLOYMENT.md) · [Roadmap](../../docs/ROADMAP.md) |
 
 ProtonLink is an independent project. GPStar and Ghostbusters names identify compatibility and inspiration. Upstream GPStar firmware is GPL-3.0; ProtonLink does not vendor that firmware. A ProtonLink license has yet to be selected. [Original GPStar source](https://github.com/gpstar81/GPStar-proton-pack) · [Current GPStar source](https://github.com/GPStarTechnologies/GPStar-Core-Source) · [Waveshare board guide](https://www.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-2.06)

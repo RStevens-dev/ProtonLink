@@ -4,11 +4,14 @@
 
 [![Simulator regression](https://github.com/RStevens-dev/ProtonLink/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/RStevens-dev/ProtonLink/actions/workflows/pages.yml) [![Native watch](https://github.com/RStevens-dev/ProtonLink/actions/workflows/native-watch.yml/badge.svg?branch=main)](https://github.com/RStevens-dev/ProtonLink/actions/workflows/native-watch.yml) [![Mac simulator](https://github.com/RStevens-dev/ProtonLink/actions/workflows/native-desktop.yml/badge.svg?branch=main)](https://github.com/RStevens-dev/ProtonLink/actions/workflows/native-desktop.yml)
 
-ProtonLink brings pack status, audio, music and guarded equipment controls to the Waveshare ESP32-S3-Touch-AMOLED-2.06 watch. It works locally with a GPStar Wi-Fi Attenuator, without a cloud account. Hardware capability checks and Field Lock govern command availability.
+ProtonLink brings pack status, audio, music and guarded equipment controls to the Waveshare ESP32-S3-Touch-AMOLED-2.06 watch. It works locally with a GPStar Wi-Fi Attenuator, without a cloud account. The browser starts in simulation. Live commands depend on Field Lock, fresh telemetry and equipment capability checks.
 
-**Beta software:** automated builds and simulator tests are not a substitute for physical validation. The published Beta 1 has known rearming and track-cache issues; fixes are integrated in source for the next beta. See the release notes before flashing.
+**Release status:** [2.0 Beta 1](https://github.com/RStevens-dev/ProtonLink/releases/tag/v2.0.0-beta.1)
+is a public prerelease. The reconnect and track-title persistence fixes are in
+development source, not in that download. See [release status](docs/RELEASE_STATUS.md)
+for the tested build and remaining hardware checks.
 
-[Try the browser demo](https://rstevens-dev.github.io/ProtonLink/) · [Download releases](https://github.com/RStevens-dev/ProtonLink/releases) · [Get started](docs/GETTING_STARTED.md)
+[Try the browser demo](https://rstevens-dev.github.io/ProtonLink/) · [Download releases](https://github.com/RStevens-dev/ProtonLink/releases) · [Browse the documentation](docs/README.md)
 
 ## Choose your starting point
 
@@ -22,12 +25,12 @@ ProtonLink brings pack status, audio, music and guarded equipment controls to th
 | Fix a problem | [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | Develop or contribute | [Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) |
 
-## What ProtonLink supports
+## What ProtonLink does
 
 - Read-only pack and wand status, with unknown values kept unknown.
 - Guarded pack start, stop and manual vent; three independent audio volume channels.
 - Music transport, track selection, imported or synchronized names, favorites and local profiles.
-- Optional controls gated by advertised GPStar routes, hardware generation and equipment state.
+- Optional controls gated by advertised GPStar routes, reported hardware and equipment state. Availability depends on the platform and firmware; see [compatibility](docs/COMPATIBILITY.md).
 
 The reference rig uses GPStar I, a non-motion wand and an Attenuator reporting build `V6_20260714071426`, device protocol `60607` and audio version `111`. Other configurations require their own validation. See the [compatibility guide](docs/COMPATIBILITY.md) for limitations.
 

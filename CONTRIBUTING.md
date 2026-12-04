@@ -8,7 +8,9 @@ You do not need physical equipment to contribute. Start with the browser simulat
 - Use sanitized equipment fixtures; do not include Wi-Fi passwords, private network details or personal logs.
 - Report simulator tests separately from physical hardware observations.
 
-Run `npm test` and `python -m unittest discover -s tests -p 'test_bridge.py'` from the repository root. See [development](docs/DEVELOPMENT.md) and [firmware setup](firmware/README.md) for native and browser build steps. GitHub Actions runs additional checks on PRs. The project license remains an owner decision; do not submit third-party artwork or code without clear permission and attribution.
+Run `npm test` and `python3 -m unittest discover -s tests` from the repository root. See [development](docs/DEVELOPMENT.md) and [firmware setup](firmware/README.md) for native and browser build steps. GitHub Actions runs additional checks on PRs. The project license remains an owner decision; do not submit third-party artwork or code without clear permission and attribution.
+
+For documentation changes, check local links, exact UI labels, and distinctions between the published prerelease, current source, simulation and hardware observations. Start with the [documentation index](docs/README.md).
 
 ## Reporting a bug
 

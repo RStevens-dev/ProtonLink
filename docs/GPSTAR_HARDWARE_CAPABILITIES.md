@@ -4,6 +4,8 @@ ProtonLink is an external controller, not firmware for a GPStar pack. A recent
 Attenuator firmware version does **not** make an original GPStar I pack into
 GPStar II hardware.
 
+This is a source-derived capability matrix, not a physical certification. See [compatibility](COMPATIBILITY.md) and [release status](RELEASE_STATUS.md) for observed evidence.
+
 ## Hardware identification (authoritative)
 
 - `GET /config/pack`, after `GET /settings/pack` asks the Attenuator to refresh preferences
@@ -49,13 +51,13 @@ from `/config/device` reflects user-enabled wand modes.
 
 ### Display behavior
 
-Native Mac simulator and ESP32 UI now show **all optional buttons** (rather
-than silently hiding unavailable ones) with a disabled state and a reason
+Native Mac simulator and ESP32 UI can show optional controls
+in a disabled state with a reason
 suffix such as `[NO API]`, `[PACK UNKNOWN]`, `[PACK BUSY]`,
 `[MUST BE IDLE]`, `[STREAM LOCK]`, `[MODE LOCK]` or `[ALREADY SET]`.
 A greyed-out button never sends a request.
 
-**Pack Info → Live Sensors** displays the pack **and wand** classifications
+The native diagnostics display pack **and wand** classifications
 independently, as well as separate Wi-Fi hardware capability fields. For
 GPStar I the built-in Wi-Fi capability is marked `LOCK: GPStar II`;
 external Attenuator control remains supported. GPStar II has built-in
@@ -80,6 +82,6 @@ native hardware controls have been validated.
 
 ## Upstream source references
 
-- https://github.com/GPStarTechnologies/GPStar-Core-Source/blob/main/source/Attenuator/include/Webhandler.h
-- https://github.com/GPStarTechnologies/GPStar-Core-Source/blob/main/source/Attenuator/include/Webrouting.h
+- https://github.com/GPStarTechnologies/GPStar-Core-Source/blob/1a5601b7aaacd6839ed4423051ddc08680303b44/source/Attenuator/include/Webhandler.h
+- https://github.com/GPStarTechnologies/GPStar-Core-Source/blob/1a5601b7aaacd6839ed4423051ddc08680303b44/source/Attenuator/include/Webrouting.h
 - https://gpstartechnologies.github.io/GPStar-Core-Source/PACK_2_PCB/

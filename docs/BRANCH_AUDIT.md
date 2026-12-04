@@ -1,5 +1,7 @@
 # Branch audit — single-main strategy (2026-12-02)
 
+**Historical audit.** The remote refs were checked on 2026-12-04: all four recovery tags resolve to the audited commits, and none of the removal candidates remains a branch. The web flasher is still a separate temporary branch. The execution notes below are retained for provenance; do not rerun the cleanup for this audit.
+
 Baseline: `c69855713fb5d82f3e8943f4e577118a83b1e4ea`. The original audit found 24 ancestors of main, three diverged branch names (two share the same commit), and main itself. Develop was fast-forwarded without losing work. The owner subsequently approved replacing the seven-branch retention plan with **main as the sole permanent branch**.
 
 ## Retain only active work
@@ -52,7 +54,7 @@ The redundant feature/controller-v2 branch shares the archived Alpha 1.4 commit.
 | `recovery/alpha-1.2` | `a21a0fe1548c0645c43f88d5d792158a60dac5b9` |
 | `release/waveshare-amoled-206` | `2f250ee5448f6c8586e5355eed71286b2b99c76a` |
 
-## Owner execution
+## Original owner execution plan
 
 The connected GitHub interface cannot create tags, delete branches or change repository settings directly. From a trusted local clone of the original repository, after this PR is merged:
 
@@ -71,5 +73,3 @@ python3 scripts/prune_historical_branches.py --apply
 On Windows use `py -3` instead of `python3` if needed. The script checks the original fetch and push URLs, exact audited branch tips, ancestry and remote recovery tags. It creates tags in an atomic push before deleting branches in a separate atomic, lease-guarded push. A changed tip or conflicting tag stops the operation. Existing release tags are not altered. Preview does not change remote refs.
 
 Do not execute while collaborators have active work on candidates. After the cleanup PRs merge, enable **Automatically delete head branches** under [repository settings](https://github.com/RStevens-dev/ProtonLink/settings) and remove any remaining merged temporary branches after checking their ancestry. Keep the web-flasher branch until its work is integrated. Do not treat the retained history tags as stable releases.
-
-The strategy and script are committed for review; remote tag creation/deletion is not complete until the owner executes it successfully.

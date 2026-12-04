@@ -1,21 +1,21 @@
 # Architecture
 
-## Layers
-1. UI: display-only state, touch gestures, screen stack and intent dispatch.
-2. Command policy: locked/offline/stale/unsupported guards, confirmation, equipment eligibility.
-3. State store: normalized telemetry with timestamps, unknown values and capability flags.
-4. Transport interface: read status/configuration, discover, submit intent, subscribe to updates.
-5. Local simulator: independent deterministic state reducer; no network.
-6. Attenuator adapters: native HTTP polling in firmware/main/network.c; browser HTTP/WebSocket and a loopback Python bridge; native desktop uses the bridge.
-7. Board abstraction: display/touch, Wi-Fi, NVS, power management, optional microphone.
+| Layer | Current implementation |
+| --- | --- |
+| Watch and native Mac UI | LVGL at 410 × 502 logical pixels, with generated artwork and separate live labels, gestures and button states. The Mac simulator builds the shared UI with a mock backend by default. |
+| Browser bench | Static HTML/CSS and ES modules. The approved artwork renderer is the only watch layout; the equipment bench and developer tools are separate from it. |
+| State | Decoded telemetry, capabilities, freshness and connection generation. A missing field is unknown, not a false value or a permission to write. |
+| Command policy | Field Lock, link freshness, capability and equipment-state checks, guarded gestures, queue invalidation and outcome reconciliation. UI assets never grant access. |
+| Transport | Native watch polls the Attenuator directly. Browser and Mac use the loopback bridge when live; browser can also use a direct Attenuator WebSocket for updates. Mac defaults to its in-process simulator. |
+| Storage | Watch saves configuration and per-profile library state in NVS. Native Mac simulation uses in-memory stores. Browser data is local to the origin. |
 
-Keep all write routes behind command policy. Do not let UI widgets call HTTP directly. Voice requests use the same guard. Read-only updates remain enabled while locked. On disconnect cancel pending gestures, invalidate queued requests and suspend writes. Current main allows the physical watch to rearm after fresh telemetry only while Field Lock remains released and outside connection tools. Do not replay or automatically undo equipment actions.
+Keep requests out of UI widgets. Invalidate queued work on a link interruption,
+never replay or automatically undo a request, and retire stale session data.
+Current watch source may rearm after fresh telemetry when still unlocked and
+outside connection tools; the published Beta 1 behavior is different. See
+[release status](RELEASE_STATUS.md).
 
-## Display
-410 × 502 logical pixels. Reserve approximately 50 px header, 380 px content and 72 px navigation with rounded-corner insets. Use a fixed viewport and flexible/scrollable content. Lock face can use full-screen layout. Main pages use launcher shortcuts and horizontal swipes; lists retain vertical scroll. Native hardware dimensions and touch transform must be validated.
-
-## State and compatibility
-Unknown fields stay unknown. No assumption that all upstream shared mock values exist on Gen 1. Detect available API paths when possible and allow explicit legacy capability profile; do not send probes with side effects. Keep secrets in local storage outside the repository. Never publish personal connection details.
-
-## Testing
-Simulator tests are not hardware tests. Add UI viewport regression, gesture cancellation, disconnect/stale state, command timeout, partial preset failure, track boundary and firmware capability fixtures. Later add hardware-in-loop tests with owner-controlled prop, verifying that no command is sent while locked and that physical controls remain usable.
+For source entry points and checks, see [development](DEVELOPMENT.md). For the
+rendering and export pipeline, see [asset-driven UI](ASSET_DRIVEN_UI.md).
+Mic/voice is not a supported command path. Native and simulated behavior must
+be validated independently; see the [bench checklist](ROADMAP.md#hardware-acceptance-checklist).

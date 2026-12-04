@@ -2,11 +2,37 @@
 
 Target: Waveshare ESP32-S3-Touch-AMOLED-2.06 with a 410 × 502 QSPI AMOLED and 8 MB octal PSRAM. The Waveshare BSP v2 initializes the panel and touch. BSP 2.0.1 probes CST820B- and FT5x06-compatible touch controllers. Record the detected controller from the boot log when validating a board revision. ESP-IDF Component Manager installs it and LVGL 9.5.0. The vendor lists 32 MB flash and configures its LVGL demo for 16 MB. ProtonLink uses the same 16 MB flash setting and reserves space for a 4 MiB factory app and four local track-library profiles.
 
-## Build / flash
+## Install a release ZIP
 
-Install [ESP-IDF 5.4.3](https://docs.espressif.com/projects/esp-idf/en/v5.4.3/esp32s3/get-started/index.html), matching CI, and activate its environment. Connect the watch over USB with a data cable.
+Use a USB data cable and the exact Waveshare ESP32-S3-Touch-AMOLED-2.06. Verify
+the ZIP using the [published checksum](../docs/DEPLOYMENT.md#verify-a-download)
+before extracting. Check the [release status](../docs/RELEASE_STATUS.md) to
+avoid confusing a CI artifact with a public release. If upgrading, make a
+flash backup first using [Espressif's read-flash instructions](https://docs.espressif.com/projects/esptool/en/release-v4/esp32s3/esptool/basic-commands.html#read-flash-contents-read-flash).
+Keep backups private: they may contain Wi-Fi credentials and saved settings.
+Do not erase the whole flash to upgrade. Preserving NVS sectors is not a
+guarantee that settings migrate across partition layouts.
+
+With the ESP-IDF 5.4.3 environment active, run the following **from the
+extracted Beta 1 watch ZIP directory**, replacing `YOUR_PORT` with the watch
+serial port (for example `/dev/cu.usbmodem…` on macOS or `COM5` on Windows):
 
 ```sh
+esptool.py --chip esp32s3 --port YOUR_PORT write_flash --flash_mode dio --flash_size 16MB --flash_freq 80m 0x0 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin 0x50000 protonlink_watch.bin
+```
+
+Those addresses and flags were checked against Beta 1's packaged
+`flasher_args.json`; for any other build, use that build's own manifest.
+After restart, confirm Field Lock before connecting to equipment. If it does
+not boot, stop and confirm the board model, image manifest, and serial port
+before trying again; do not erase flash as a first recovery step.
+
+## Build / flash
+
+Install [ESP-IDF 5.4.3](https://docs.espressif.com/projects/esp-idf/en/v5.4.3/esp32s3/get-started/index.html), matching CI, and activate its environment. From the repository root, install the [artwork exporter prerequisites](../docs/ASSET_DRIVEN_UI.md#generate-and-edit-the-artwork) before building. Connect the watch over USB with a data cable.
+
+```sh
+python tools/visual-editor/export_pack.py
 cd firmware
 idf.py set-target esp32s3
 idf.py build
@@ -112,4 +138,4 @@ The 2 MiB pool is a provisional UI regression budget, not a model of total ESP32
 
 ### Beta follow-up: reconnection and track cache
 
-The physical watch restores command authorization after a verified equipment status response when Field Lock is already released, except in connection setup and Wi-Fi scan screens. Field Lock remains authoritative; queued commands from an interrupted connection are not replayed. Device track titles are saved separately per pack profile in watch NVS after a successful sync; local title overrides still take priority. A failed import keeps the previous cache; a failed flash write is reported explicitly. The desktop test backend simulates profile storage in memory, not across process restarts. Reflash without erasing NVS to preserve saved settings and titles.
+The physical watch restores command authorization after a verified equipment status response when Field Lock is already released, except in connection setup and Wi-Fi scan screens. Field Lock remains authoritative; queued commands from an interrupted connection are not replayed. Device track titles are saved separately per pack profile in watch NVS after a successful sync; local title overrides still take priority. A failed import keeps the previous cache; a failed flash write is reported explicitly. The desktop test backend simulates profile storage in memory, not across process restarts. Bench-test a compatible upgrade without erasing NVS to verify that saved settings and titles survive; do not assume preservation across partition changes.

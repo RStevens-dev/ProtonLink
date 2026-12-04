@@ -2,9 +2,9 @@
 
 The reference rig is **GPStar I (Gen 1)** with a non-motion Neutrona wand and a Wi-Fi Attenuator. Its captured status reports **Super Hero** mode. The exact pack and wand board revisions and firmware releases remain unknown. The reference Attenuator returned build `V6_20260714071426`, device protocol `60607` and audio version `111` during physical Beta 1 testing. The movie year on the display is the selected era. [Reference status capture](../tests/fixtures/legacy-gen1-status.json)
 
-| Feature | Gen 1 support |
+| Feature | Gen 1 implementation and evidence |
 | --- | --- |
-| Field Lock and telemetry | The reference capture includes pack and wand power, firing, cable, lid, temperature, track and three volume levels. The bridge polls status; the browser can also receive WebSocket updates. |
+| Field Lock and telemetry | The reference capture includes pack and wand power, firing, cable, lid, temperature, track and three volume levels. The watch polls directly, the browser and Mac live clients poll through the bridge, and the browser can also receive WebSocket updates. |
 | Pack power and manual vent | START, STOP and VENT are implemented with hold confirmation and state checks. Vent requires the pack to be on. Physical vent confirmation on the reference rig is pending. |
 | Audio mixer | System Output adjusts master volume. Discharge Effects adjusts the **sound effects volume**. Auxiliary Audio adjusts music volume. Live faders request steps and check the reported level. |
 | Music and library | Start/stop, pause/resume, previous/next and track selection are implemented. The reference rig reports tracks 500–514. Other rigs supply their own range. Playback behavior still needs verification per firmware build. |
@@ -12,7 +12,7 @@ The reference rig is **GPStar I (Gen 1)** with a non-motion Neutrona wand and a 
 | Movie era | Shown in Pack Info. Live year selection still depends on a supported route and the required pack state. |
 | Smoke and vibration | Dedicated toggles are unavailable on this rig. Manual Vent is a separate command. |
 | Equipment settings | Available pack, wand and smoke preferences can be read. The browser illustrates reported pack/wand status and does not offer speculative accessory controls or LED hardware configuration. Persistent equipment configuration is outside ProtonLink. |
-| Native watch | Flashable LVGL firmware targets the Waveshare 2.06. The beta build enables supported commands after Field Lock unlock and live capability checks. Beta 1 field testing confirmed track sync after correcting the list and command rearming after cycling Field Lock. Beta 2 automatic rearming and reboot persistence remain unverified on hardware. |
+| Native watch | Flashable LVGL firmware targets the Waveshare 2.06. The beta build enables supported commands after Field Lock unlock and live capability checks. Beta 1 field testing confirmed track sync after correcting the list and command rearming after cycling Field Lock. Automatic rearming and reboot persistence are in development source and still need hardware verification. No public Beta 2 is assumed; see [release status](RELEASE_STATUS.md). |
 | GPStar II motion | Outside current live support. |
 
 ### Supporting a later revision
