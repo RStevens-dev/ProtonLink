@@ -185,3 +185,19 @@ test('watch track search and title editing use the approved catalog without equi
  await expect(watch).toContainText('Local title saved');await key('BACK').click();await key('RETURN TO MUSIC').click();await expect(watch).toContainText('Custom Theme');
  await page.reload();await unlock();await expect(watch).toContainText('Custom Theme');expect(requests).toEqual([]);
 });
+
+
+test('obsolete display preferences cannot restore a retired renderer',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.setItem('protonlink.preferences',JSON.stringify({faceId:'pke',preferences:{mainMode:'field',dock:'effects',followEra:true}}));
+  localStorage.setItem('protonlink.immersion',JSON.stringify({visual:{dynamic:true,ambient:true,boot:false}}));
+  localStorage.setItem('protonlink.beta.home','quick');
+ });
+ await page.goto('http://127.0.0.1:8765/simulator/?layout=legacy');
+ const watch=page.locator('#watch');
+ await expect(page.locator('#body')).toHaveAttribute('data-page','native-field');
+ await expect(watch.locator('#fieldCanvas,#colorWheel,.ambient-display,.play-deck')).toHaveCount(0);
+ const r=await page.locator('#approvedUnlock').boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.waitForTimeout(2100);await page.mouse.up();
+ await expect(page.locator('#body')).toHaveAttribute('data-page','native-music');
+ await expect(watch.locator('#fieldCanvas,#colorWheel,.ambient-display,.play-deck')).toHaveCount(0);
+});
