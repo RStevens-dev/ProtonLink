@@ -169,3 +169,19 @@ test('native display menu controls swipe navigation and identifies native-only s
  await page.getByRole('button',{name:'BACK',exact:true}).click();await page.getByRole('button',{name:'BACK',exact:true}).click();await page.locator('#watch').getByRole('button',{name:'Music',exact:true}).click();
  await swipe();await expect(page.locator('#body')).toHaveAttribute('data-page','native-stream');
 });
+
+test('watch track search and title editing use the approved catalog without equipment requests',async({page})=>{
+ await page.setViewportSize({width:1500,height:900});const requests=[];await page.route('**/bridge/**',r=>{requests.push(r.request().url());return r.abort()});
+ await page.goto('http://127.0.0.1:8765/simulator/');
+ const watch=page.locator('#watch'), key=name=>watch.getByRole('button',{name,exact:true});
+ const unlock=async()=>{const r=await page.locator('#approvedUnlock').boundingBox();await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.waitForTimeout(2100);await page.mouse.up()};
+ await unlock();await key('Track list').click();await key('SEARCH').click();await watch.getByRole('textbox',{name:'Track search'}).fill('504');
+ // A telemetry render while the Apply button has focus must not replace the editor.
+ await key('APPLY').focus();await page.evaluate(()=>document.getElementById('poll').click());
+ await expect(watch.getByRole('textbox',{name:'Track search'})).toHaveValue('504');
+ await key('APPLY').click();await expect(page.locator('#body')).toHaveAttribute('data-page','library');
+ await expect(watch.locator('[data-act^="track:"]')).toHaveCount(1);await expect(watch.locator('[data-act="track:504"]')).toBeVisible();
+ await key('TRACK TOOLS').click();await key('EDIT CURRENT TRACK TITLE').click();await watch.getByRole('textbox',{name:'Track title'}).fill('Custom Theme');await key('APPLY').click();
+ await expect(watch).toContainText('Local title saved');await key('BACK').click();await key('RETURN TO MUSIC').click();await expect(watch).toContainText('Custom Theme');
+ await page.reload();await unlock();await expect(watch).toContainText('Custom Theme');expect(requests).toEqual([]);
+});

@@ -153,3 +153,6 @@
 #watch button.approved-lock-caption{font-size:16px;padding-top:32px;line-height:1;}
 
 #watch button.approved-hit[data-act="connection"]{font-size:16px;}
+
+#watch .approved-catalog-input{position:absolute;box-sizing:border-box;resize:none;background:#0e171a;border:1px solid #537c68;border-radius:8px;padding:10px;color:#e0ecec;font:16px ui-monospace,Consolas,monospace;touch-action:auto;}
+#watch button.approved-menu[data-act^="track:"]{display:block;overflow:hidden;white-space:pre;text-overflow:ellipsis;padding:0 10px;text-align:left;}
