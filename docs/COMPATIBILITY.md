@@ -19,9 +19,12 @@ The reference rig is **GPStar I (Gen 1)** with a non-motion Neutrona wand and a 
 
 The current GPStar Attenuator source exposes `GET /status`, `GET /config/device` and `GET /openapi.json`, as well as the legacy pack, volume-step and music routes. Use the installed Attenuator's reported capabilities to enable optional controls. [Upstream Attenuator routes](https://github.com/GPStarTechnologies/GPStar-Core-Source/blob/1a5601b7aaacd6839ed4423051ddc08680303b44/source/Attenuator/include/Webrouting.h)
 
-Record the **pack and wand board revisions**, their firmware releases and the **Attenuator build** separately. Start read-only and capture sanitized status, preferences and advertised API paths. Compare missing fields, units and types with the Gen 1 fixture before enabling controls.
+Record the **pack and wand board revisions**, their firmware releases and the **Attenuator build** separately. Capture sanitized status, preferences and advertised API paths. Compare missing fields, units and types with the Gen 1 fixture. Test supported live operations with the existing Field Lock, fresh-telemetry and capability checks in place; there is no separate read-only rollout requirement. Keep hardware claims specific to that rig and firmware.
 
 For a changed command, check its HTTP method, route, required pack state and reported outcome. Update the bridge allowlist, command mapping and UI availability together. Live era selection requires confirmed ESP32 pack preferences and an advertised year-specific route. Streams are checked individually; smoke and vibration each require both on and off routes. Add a fixture for the revision, run both profiles through the tests, then verify each new control on hardware before marking it confirmed. [API reference](API.md) · [Bridge](../scripts/live_bridge.py) · [Command mapping](../simulator/commands.js)
 
 
 See also [GPStar hardware capability audit](GPSTAR_HARDWARE_CAPABILITIES.md). Treat untested capabilities as implemented or unknown, not hardware verified.
+
+
+Use the [rig test report form](https://github.com/RStevens-dev/ProtonLink/issues/new?template=rig-verification.yml) to contribute a tested combination. Until this form is promoted to the default branch, use [the compatibility issue](https://github.com/RStevens-dev/ProtonLink/issues/40).

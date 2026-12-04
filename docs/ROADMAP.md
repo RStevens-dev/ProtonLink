@@ -16,6 +16,24 @@ Do not enable unsupported controls, replay interrupted requests, or add a
 cloud-account requirement. Keep the current [documentation index](README.md)
 up to date. The [historical roadmap](archive/ROADMAP_PRE_2.0.md) is retained.
 
+## Self-serve GPStar rollout
+
+Use [the roadmap tracker](https://github.com/RStevens-dev/ProtonLink/issues/36)
+to follow the owner-facing work. Start with setup and distribution, then expand
+hardware evidence and field usability. Issue state reflects verified work, not
+just an implementation landing in `dev`.
+
+- [Editable theme downloads and proof sheets](https://github.com/RStevens-dev/ProtonLink/issues/37)
+- [Compatibility and first connection](https://github.com/RStevens-dev/ProtonLink/issues/38)
+- [Browser install, upgrade and recovery](https://github.com/RStevens-dev/ProtonLink/issues/39)
+- [Rig validation and volunteer test checklist](https://github.com/RStevens-dev/ProtonLink/issues/40)
+- [Connection state and capability explanations](https://github.com/RStevens-dev/ProtonLink/issues/41)
+- [Shareable diagnostics](https://github.com/RStevens-dev/ProtonLink/issues/42)
+- [Convention display, battery and reconnect tests](https://github.com/RStevens-dev/ProtonLink/issues/43)
+- [Rig profiles and settings portability](https://github.com/RStevens-dev/ProtonLink/issues/44)
+- [Guided simulator walkthroughs](https://github.com/RStevens-dev/ProtonLink/issues/45)
+- [Owner release notes, licensing and contributions](https://github.com/RStevens-dev/ProtonLink/issues/46)
+
 ## Hardware acceptance checklist
 
 Before the session, record the exact ProtonLink build and checksum, watch

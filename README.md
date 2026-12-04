@@ -18,7 +18,7 @@ for the tested build and remaining hardware checks.
 | I want to… | Start here |
 | --- | --- |
 | Explore without hardware | [Browser simulator](https://rstevens-dev.github.io/ProtonLink/) |
-| Install or update a watch | [Getting started](docs/GETTING_STARTED.md) · [Firmware details](firmware/README.md) |
+| Install or update a watch | [Getting started and hardware photos](docs/GETTING_STARTED.md) · [Firmware details](firmware/README.md) |
 | Run the actual watch UI on Mac | [Native simulator](firmware/README.md#native-macos-simulator) |
 | Connect a computer to my pack | [Local bridge](docs/LIVE_INTEGRATION.md) |
 | Check equipment compatibility | [Compatibility](docs/COMPATIBILITY.md) |
@@ -35,6 +35,10 @@ for the tested build and remaining hardware checks.
 - Optional controls gated by advertised GPStar routes, reported hardware and equipment state. Availability depends on the platform and firmware; see [compatibility](docs/COMPATIBILITY.md).
 
 The reference rig uses GPStar I, a non-motion wand and an Attenuator reporting build `V6_20260714071426`, device protocol `60607` and audio version `111`. Other configurations require their own validation. See the [compatibility guide](docs/COMPATIBILITY.md) for limitations.
+
+## Build with us
+
+Follow the [GPStar self-serve roadmap](https://github.com/RStevens-dev/ProtonLink/issues/36) or use the [rig report checklist](docs/ROADMAP.md#hardware-acceptance-checklist) to share what passed, what failed, and exactly what equipment you tested.
 
 ## Contributing and attribution
 

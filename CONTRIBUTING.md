@@ -24,3 +24,17 @@ results do not resolve a hardware-acceptance issue.
 ## Reporting a bug
 
 Include ProtonLink release, device type, GPStar pack/wand generation if known, Attenuator firmware/build and device protocol, steps to reproduce, expected and observed results. For connection problems include RSSI and whether the enclosure is metal. Remove credentials before posting.
+
+## Submitting a theme or rig result
+
+For artwork, use the [visual editor kit](tools/visual-editor/README.md).
+Supply editable sources, a preview and the provenance of any imported assets.
+Match the existing slot names and dimensions and keep layout and behavior intact.
+Only submit material you can contribute; a source URL alone is not permission
+to redistribute. See [branding provenance](docs/BRANDING.md).
+
+For a rig test, use the [hardware acceptance checklist](docs/ROADMAP.md#hardware-acceptance-checklist)
+and record pass, fail or not run with the exact board and firmware versions.
+Post to [the compatibility tracker](https://github.com/RStevens-dev/ProtonLink/issues/40)
+or use the rig-test issue form when available. Omit credentials, private
+network identifiers and backup images. Do not count simulation as a rig test.
