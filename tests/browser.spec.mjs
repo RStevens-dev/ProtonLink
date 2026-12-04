@@ -103,7 +103,11 @@ test('current GPStar telemetry recovers after Attenuator reports a pack version 
  await expect(slider).toHaveAttribute('aria-valuenow','35');
  await expect(page.locator('#volumeStatus')).toHaveText('Volume synchronized');
  await page.getByRole('button',{name:'More',exact:true}).click();
- await page.getByRole('button',{name:'FIELD LOCK',exact:true}).click();
+ const lockButton=page.getByRole('button',{name:'FIELD LOCK',exact:true});
+ await expect(lockButton).toHaveCount(1);
+ await expect(lockButton).toHaveCSS('font-size','16px');
+ await expect(lockButton).toHaveCSS('padding-top','32px');
+ await lockButton.click();
  await expect(page.locator('#body')).toHaveAttribute('data-page','native-field');
  expect(errors).toEqual([]);
  });
@@ -118,3 +122,14 @@ test('artwork failure disables controls rather than showing obsolete UI',async({
 });
 
  test('retired virtual equipment cannot be restored from saved preferences',async({page})=>{await page.addInitScript(()=>localStorage.setItem('protonlink.immersion',JSON.stringify({hardware:{profile:'rgb',inner:true,filter:true,cavity:true,fan:true}})));await page.goto('http://127.0.0.1:8765/simulator/');await expect(page.locator('#packGraphic svg')).toBeVisible();await expect(page.locator('#packGraphic .physical-cell')).toHaveCount(13);await expect(page.locator('#packGraphic [aria-label="Optional simulated hardware"]')).toHaveCount(0);await page.locator('#developerToggle').click();await page.locator('[data-tab="api"]').click();await expect(page.locator('#apiRoute option[value^="POST "]')).toHaveCount(0);});
+
+test('approved watch keeps native proportions on a phone viewport',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('http://127.0.0.1:8765/simulator/');
+ await expect(page.locator('#body')).toHaveAttribute('data-page','native-field');
+ const watch=await page.locator('#watch').boundingBox();
+ expect(watch.width).toBeGreaterThan(0);
+ expect(Math.abs(watch.width/watch.height-410/502)).toBeLessThan(.02);
+ expect(watch.x).toBeGreaterThanOrEqual(-1);
+ expect(watch.x+watch.width).toBeLessThanOrEqual(391);
+});

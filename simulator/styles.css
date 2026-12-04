@@ -148,3 +148,6 @@
 #watch button.approved-menu{background:#0e171a;border:1px solid #334348;color:#e0ecec;font:12px ui-monospace,monospace}
 #watch button.approved-menu:disabled{opacity:.5}
 #watch button.approved-menu.approved-selected{background:#27443c;border-color:#537c68}
+
+/* The native Beta 1 lock caption is centered 16 px below the tile center. */
+#watch button.approved-lock-caption{font-size:16px;padding-top:32px;line-height:1;}

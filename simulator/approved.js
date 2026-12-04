@@ -12,7 +12,7 @@ const text=(r,value,cls="",extra="")=>'<div class="approved-text '+cls+'" style=
 const button=(r,label,action,options={})=>{
  const attrs=options.hold?'data-quick="'+esc(action)+'"':'data-act="'+esc(action)+'"';
  const art=options.image?' style="--approved-normal:url('+options.image+');--approved-pressed:url('+options.pressed+');'+position(r)+'"':' style="'+position(r)+'"';
- return '<button type="button" class="approved-hit '+(options.image?'approved-command ':'')+(options.visible?'approved-visible ':'')+(options.menu?'approved-menu ':'')+(options.selected?'approved-selected':'')+'" '+attrs+art+' aria-label="'+esc(label)+'"'+(options.disabled?' disabled':'')+'>'+(options.visible?esc(label):'')+(options.hold?'<span class="approved-progress"></span>':'')+'</button>';
+ return '<button type="button" class="approved-hit '+(options.image?'approved-command ':'')+(options.visible?'approved-visible ':'')+(options.lockCaption?'approved-lock-caption ':'')+(options.menu?'approved-menu ':'')+(options.selected?'approved-selected':'')+'" '+attrs+art+' aria-label="'+esc(label)+'"'+(options.disabled?' disabled':'')+'>'+(options.visible?esc(label):'')+(options.hold?'<span class="approved-progress"></span>':'')+'</button>';
 };
 export function approvedMarkup(assets,page,ctx){
  const {s,can,holdAllowed,trackTitle,link,busy,readOnly,volumeQueue,reduced}=ctx;
@@ -94,7 +94,7 @@ export function approvedMarkup(assets,page,ctx){
  case "native-more":
   background="approved-more";content=text([126,33,250,24],watchStatus,"approved-small");
   ["native-stream","native-sensors","native-power","settings"].forEach((dest,i)=>content+=button(g.more_keys[i],["Stream","Sensors","Power","Setup"][i],"go:"+dest));
-  content+=button(g.more_keys[4],"FIELD LOCK","lock",{visible:true})+nav(g.more_dock);break;
+  content+=button(g.more_keys[4],"FIELD LOCK","lock",{visible:true,lockCaption:true})+nav(g.more_dock);break;
  case "native-stream":
   background="approved-stream";content=text([126,33,250,24],watchStatus,"approved-small");
   {const [x,y,w,h]=g.stream_header[0];const i=streams.indexOf(s.stream);content+=text([x+4,y+1,w-8,h-6],online?(s.stream||"UNKNOWN").toUpperCase():"LINK LOST","approved-crt", "color:"+(streamColors[i]||"#91a6ac"));}
