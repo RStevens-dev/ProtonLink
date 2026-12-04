@@ -60,7 +60,10 @@ def validate_theme(design, reference):
     art = design.get("themeArt", {})
     if not isinstance(art, dict) or set(art) - {slug(s) for s in SCREENS}:
         raise ValueError("Use only approved screen names for replacement artwork")
-    for screen, source in art.items():
+    artwork = dict(art)
+    if "themeAudioOptions" in design:
+        artwork["audio-options"] = design["themeAudioOptions"]
+    for screen, source in artwork.items():
         match = ART_URL.fullmatch(source) if isinstance(source, str) else None
         if not match or len(match[2]) > 2_666_668:
             raise ValueError(f"{screen}: invalid or oversized raster artwork")

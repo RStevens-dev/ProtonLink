@@ -16,7 +16,7 @@ import {status,route,push,sync,connect} from './protocol.js';
 import {channels,volumeTarget,nextVolumeIntent,queueVolume,dueVolumes,VOLUME_DEBOUNCE_MS} from './volume.js';
 import {profiles,defaults,diff,simulate,readPreview,routes,intentFor} from './lab.js';
 import {approvedMarkup,approvedPages,approvedOrder} from './approved.js';
-let approvedAssets=null;
+let approvedAssets=null, originalArtwork=null, themeId="original";
 let approvedHome='native-music', libraryOffset=0;
 try{const home=localStorage.getItem('protonlink.beta.home');if(approvedOrder.includes(home))approvedHome=home}catch{}
 let s=initial(),page="native-field",hold=null,start=null;
@@ -208,7 +208,52 @@ async function sendIntent(intent){if(liveMode)return sendRealIntent(intent);cons
 $("focusWatch").onclick=()=>{const on=document.querySelector(".workspace").classList.toggle("focus-watch");$("focusWatch").textContent=on?"Restore bench":"Focus watch";fitWatch()};
 
 
-function updateLayoutLabel(){$("layoutStatus").textContent=approvedAssets?"BETA 1 · APPROVED ARTWORK":"Approved beta artwork unavailable · controls disabled"}
+const catalog=globalThis.ProtonLinkThemes;
+const themePicker=$("watchTheme");
+const storedThemeKey="protonlink.watch-artwork";
+function themeLabel(id){return catalog?.presets.find(p=>p.id===id)?.label||"Original Beta 1"}
+function updateLayoutLabel(){
+ $("layoutStatus").textContent=approvedAssets
+  ? (themeId==="original"?"BETA 1 · APPROVED ARTWORK":themeLabel(themeId)+" · WATCH ARTWORK")
+  : "Approved beta artwork unavailable · controls disabled";
+}
+const themeBusy=()=>hold||quickHold||pending||volumeDrag||volumeFlushing||confirmation||replaying||start;
+async function chooseWatchArtwork(id) {
+ if(!originalArtwork||!catalog) return;
+ if(themeBusy()) {
+  themePicker.value=themeId;
+  $("layoutStatus").textContent="Artwork unchanged · finish the current interaction first";
+  return;
+ }
+ themePicker.disabled=true;
+ try {
+  let next=originalArtwork;
+  if(id!=="original"){
+   $("layoutStatus").textContent="Loading "+themeLabel(id)+"…";
+   const {images}=await catalog.load(id);
+   const keys=Object.keys(originalArtwork.images);
+   if(keys.length!==Object.keys(images).length||!keys.every(k=>Object.hasOwn(images,k))){
+    throw Error("Artwork does not match the approved asset names");
+   }
+   await Promise.all(keys.map(async key=>{
+    const im=new Image();im.src=images[key];await im.decode();
+   }));
+   // Only the image dictionary changes. Never read geometry or bindings from a skin.
+   next={...originalArtwork,images};
+  }
+  if(themeBusy()) throw Error("Finish the current interaction first");
+  approvedAssets=next;
+  themeId=id;
+  try{localStorage.setItem(storedThemeKey,id)}catch{}
+  updateLayoutLabel();
+  render();
+ }catch{
+  $("layoutStatus").textContent="Artwork unchanged · could not switch themes";
+ }finally{
+  themePicker.value=themeId;
+  themePicker.disabled=false;
+ }
+}
 
 for(const id of ["latency","loss"])$(id).oninput=()=>{cfg[id]=Number($(id).value);$(id+"Value").textContent=cfg[id]+(id==="latency"?" ms":"%")};
 $("fault").onchange=()=>cfg.fault=$("fault").value;
@@ -394,5 +439,15 @@ startPreferred();render();fitWatch();record(connect(s));if(trackStore.auto)syncT
 updateLayoutLabel();
 import('./approved-assets.js').then(({approvedAssets:bundle})=>{
  if(bundle?.version!==1||bundle.width!==410||bundle.height!==502)throw Error("Invalid artwork bundle");
- approvedAssets=bundle;lock();updateLayoutLabel();render();
+ originalArtwork=approvedAssets=bundle;lock();updateLayoutLabel();render();
+ if(catalog){
+  themePicker.replaceChildren(...catalog.presets.map(({id,label})=>new Option(label,id)));
+  themePicker.disabled=false;
+  themePicker.addEventListener("change",()=>void chooseWatchArtwork(themePicker.value));
+  let saved;try{saved=localStorage.getItem(storedThemeKey)}catch{}
+  if(saved&&saved!=="original"&&catalog.presets.some(p=>p.id===saved)){
+   themePicker.value=saved;
+   void chooseWatchArtwork(saved);
+  }
+ }
 }).catch(()=>{approvedAssets=null;updateLayoutLabel();render()});

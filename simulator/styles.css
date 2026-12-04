@@ -156,3 +156,8 @@
 
 #watch .approved-catalog-input{position:absolute;box-sizing:border-box;resize:none;background:#0e171a;border:1px solid #537c68;border-radius:8px;padding:10px;color:#e0ecec;font:16px ui-monospace,Consolas,monospace;touch-action:auto;}
 #watch button.approved-menu[data-act^="track:"]{display:block;overflow:hidden;white-space:pre;text-overflow:ellipsis;padding:0 10px;text-align:left;}
+
+/* Artwork is a local presentation choice, not a GPStar equipment setting. */
+.watch-tools { flex-wrap: wrap; align-items: center; gap: .5rem; }
+.watch-tools label[for="watchTheme"] { color: #abb9b2; font-size: .8rem; }
+#watchTheme { max-width: 100%; }

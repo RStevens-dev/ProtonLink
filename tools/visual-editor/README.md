@@ -4,6 +4,21 @@ This kit changes the artwork on the watch and its simulators, not the GPStar
 pack's settings, lights, commands or firmware. The default look is the
 approved industrial Beta 1 artwork.
 
+## Switch built-in artwork
+
+Open the standalone **ProtonLink Visual Editor** ZIP, keep its JS files beside
+`visual-editor.html`, and use **Artwork preset**. Each theme keeps a separate
+draft in the current tab. **Save project** before closing the tab. Themes
+include the original, both sets of alternates, and the Creator Template.
+The editor runs offline; themes never talk to equipment. Saved presets carry
+Audio Options artwork too, unless the exporter receives an explicit
+`--audio-options` override.
+
+In the browser simulator, **Watch artwork** switches the display without
+altering equipment status, Field Lock, or the current watch page. The choice
+is saved per browser. The layouts, commands, and holds stay fixed. Native
+watch artwork still requires a rebuild.
+
 ## Edit without building
 
 1. Open `source/visual-editor.html` in Chrome or Edge. In a source checkout,
@@ -78,3 +93,9 @@ and Digital Field '84 as independent swap-in packs.
 Making your own skin? Use the [creator template guide](CREATOR_TEMPLATE.md).
 Generate the neutral kit with
 `python tools/visual-editor/build_creator_template.py --out build/theme-template`.
+
+To regenerate the built-in catalog after changing an approved design, run
+`python tools/visual-editor/build_theme_catalog.py --work build/theme-catalog`.
+Commit the generated `simulator/theme-<id>.js` files. To package the offline
+editor locally, run `python tools/visual-editor/build_editor_release.py
+--out build/ProtonLink-Visual-Editor.zip` on one command line.

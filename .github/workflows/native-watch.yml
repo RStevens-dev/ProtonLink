@@ -6,6 +6,7 @@ on:
     paths:
       - 'firmware/**'
       - 'tools/visual-editor/**'
+      - 'simulator/theme-*.js'
       - '.github/workflows/native-watch.yml'
   workflow_dispatch:
   workflow_call:
@@ -30,6 +31,12 @@ jobs:
         with:
           name: protonlink-visuals
           path: dist/protonlink-visuals-*.zip
+          if-no-files-found: error
+      - run: python tools/visual-editor/build_editor_release.py --out dist/ProtonLink-Visual-Editor.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: protonlink-visual-editor
+          path: dist/ProtonLink-Visual-Editor.zip
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:

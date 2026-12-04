@@ -26,6 +26,10 @@ jobs:
           pattern: ProtonLink-Mac-*
           path: release
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: protonlink-visual-editor
+          path: release
       - name: Package and checksum
         run: |
           test -s watch/flasher_args.json
@@ -33,6 +37,7 @@ jobs:
           test -s watch/partition_table/partition-table.bin
           test -s release/ProtonLink-Mac-arm64.zip
           test -s release/ProtonLink-Mac-x86_64.zip
+          test -s release/ProtonLink-Visual-Editor.zip
           (cd watch && zip -qr ../release/ProtonLink-Watch-ESP32-S3.zip .)
           (cd release && sha256sum -- *.zip > SHA256SUMS.txt)
       - name: Publish GitHub prerelease
@@ -45,6 +50,8 @@ jobs:
 
           The Waveshare ESP32-S3-Touch-AMOLED-2.06 build enables the supported watch commands. Field Lock, live telemetry, and equipment capability checks govern availability. Enter Attenuator settings on the watch. Pack configuration such as era, smoke and vibration is managed from mobile.
 
+          The offline Visual Editor ZIP includes all built-in watch artwork presets. Unzip it and open visual-editor.html.
+
           The Mac downloads default to simulation. Live control requires explicit opt-in through the local bridge. These are ad-hoc-signed development executables.
 
           Automated browser, native Mac, and firmware build checks passed. Physical validation of this beta remains pending. See the firmware README for full-image flashing and partition details.
@@ -56,7 +63,7 @@ jobs:
 
           - Automatically rearm after fresh equipment status returns while Field Lock is released and connection tools are closed. No automatic command replay; all existing command checks remain.
           - Persist synchronized track names in separate per-profile ESP32 storage, preserve manual overrides, and report storage errors. Profile switching is blocked during synchronization.
-          - Make the published Beta 1 artwork the sole browser watch layout. Minor browser/native visual and utility-screen differences are tracked in issue #27; native firmware and Mac remain the reference.
+          - Keep the approved Beta 1 control layout while allowing alternate browser artwork. Minor browser/native visual and utility-screen differences are tracked in issue #27; native firmware and Mac remain the reference.
           - Consolidate documentation and repository structure; extract shared native UI widgets without intending to change native behavior.
 
           ## Required hardware acceptance

@@ -264,8 +264,7 @@ def main():
     ap.add_argument("--chromium", help="Optional installed Chromium executable")
     ap.add_argument("--browser-out", type=Path, help="Write the same backgrounds, command states and geometry as a browser ES module")
     ap.add_argument("--audio-options", type=Path,
-                    default=Path(__file__).with_name("artwork") / "audio-options.png",
-                    help="Optional 410 x 502 replacement Audio Options artwork")
+                    help="Override the project's 410 x 502 Audio Options artwork")
     ap.add_argument("--review-zip", type=Path, help="Write an editable visual handoff ZIP")
     args = ap.parse_args()
     canonical = ROOT/"tools/visual-editor/design.json"
@@ -373,13 +372,21 @@ def main():
         (args.out/"pl_pack_assets.h").write_text("".join(out))
         (args.out/"pack-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
         (args.out/"design.json").write_text(json.dumps(design,indent=2)+"\n")
-        geometry = approved_assets(page, design, capture, args.out, args.audio_options,
+        audio_options_path = args.audio_options
+        if audio_options_path is None and design.get("themeAudioOptions"):
+            data = base64.b64decode(design["themeAudioOptions"].split(",",1)[1],validate=True)
+            audio_options_path = args.out / "theme-audio-options.png"
+            with Image.open(io.BytesIO(data)) as image:
+                image.convert("RGB").save(audio_options_path)
+        if audio_options_path is None:
+            audio_options_path = Path(__file__).with_name("artwork") / "audio-options.png"
+        geometry = approved_assets(page, design, capture, args.out, audio_options_path,
                                    review=bool(args.review_zip))
         if args.review_zip:
             write_review_kit(args.review_zip, args.out, manifest, {
                 "source/design.json": args.out / "design.json",
                 "source/visual-editor.html": Path(__file__).with_name("index.html"),
-                "source/artwork/audio-options.png": args.audio_options,
+                "source/artwork/audio-options.png": audio_options_path,
                 "README.md": Path(__file__).with_name("README.md"),
             })
         if args.browser_out:

@@ -201,3 +201,74 @@ test('obsolete display preferences cannot restore a retired renderer',async({pag
  await expect(page.locator('#body')).toHaveAttribute('data-page','native-music');
  await expect(watch.locator('#fieldCanvas,#colorWheel,.ambient-display,.play-deck')).toHaveCount(0);
 });
+
+test('watch artwork presets preserve page, controls, lock, and equipment state', async ({page}) => {
+  const calls=[];
+  await page.route('**/bridge/**', async route=>{calls.push(route.request().url());await route.abort()});
+  await page.setViewportSize({width:1500,height:900});
+  await page.goto('http://127.0.0.1:8765/simulator/');
+  const picker=page.locator('#watchTheme'), body=page.locator('#body');
+  await expect(picker).toBeEnabled();
+  await expect(picker.locator('option')).toHaveCount(8);
+  const before=await body.evaluate(el=>el.style.backgroundImage);
+  await picker.selectOption('made-in-ms-paint');
+  await expect(page.locator('#layoutStatus')).toHaveText('Ghostbusters ’95 · WATCH ARTWORK');
+  await expect(body).toHaveAttribute('data-page','native-field');
+  expect(await body.evaluate(el=>el.style.backgroundImage)!==before).toBe(true);
+  const unlock=await page.locator('#approvedUnlock').boundingBox();
+  await page.mouse.move(unlock.x+unlock.width/2,unlock.y+unlock.height/2);
+  await page.mouse.down();await page.waitForTimeout(2100);await page.mouse.up();
+  await page.getByRole('button',{name:'Pack',exact:true}).click();
+  await expect(body).toHaveAttribute('data-page','native-pack');
+  const start=page.getByRole('button',{name:'Hold to start'});
+  const rect=await start.boundingBox();
+  const equipment=await page.locator('#packData').innerText();
+  for(const [id,label] of [
+    ['slimed-style','Slimed Style'],['digital-field-84','Digital Field'],
+    ['transit-dispatch','Transit Dispatch'],['cryogenic-response','Cryogenic Response'],
+    ['containment-forge','Containment Forge'],['creator-template','Creator Template'],
+  ]){
+    await picker.selectOption(id);
+    await expect(page.locator('#layoutStatus')).toContainText(label);
+    await expect(page.locator('#layoutStatus')).toContainText('WATCH ARTWORK');
+    await expect(body).toHaveAttribute('data-page','native-pack');
+    await expect(start).toBeEnabled();
+    expect(await start.boundingBox()).toEqual(rect);
+    expect(await page.locator('#packData').innerText()).toEqual(equipment);
+  }
+  await page.reload();
+  await expect(picker).toHaveValue('creator-template');
+  await expect(page.locator('#layoutStatus')).toContainText('Creator Template');
+  await expect(body).toHaveAttribute('data-page','native-field');
+  expect(calls).toEqual([]);
+});
+
+test('failed watch artwork fetch keeps the original controls and selected theme', async ({page})=>{
+  await page.route('**/theme-slimed-style.js',r=>r.abort());
+  await page.goto('http://127.0.0.1:8765/simulator/');
+  const picker=page.locator('#watchTheme');
+  await expect(picker).toBeEnabled();
+  await picker.selectOption('slimed-style');
+  await expect(page.locator('#layoutStatus')).toContainText('Artwork unchanged');
+  await expect(picker).toHaveValue('original');
+  await expect(page.locator('#approvedUnlock')).toBeVisible();
+});
+
+test('visual editor keeps each artwork draft while changing presets', async ({page})=>{
+  await page.goto('http://127.0.0.1:8765/tools/visual-editor/index.html');
+  const picker=page.locator('#editor-theme');
+  await expect(picker.locator('option')).toHaveCount(8);
+  await picker.selectOption('made-in-ms-paint');
+  await expect(page.locator('#notice')).toContainText('Artwork switched');
+  const before=await page.evaluate(()=>project.themeArt.pack);
+  expect(before).toMatch(/^data:image\/webp;base64,/);
+  await page.evaluate(()=>{current().els[0].text='unsaved working draft'});
+  await picker.selectOption('creator-template');
+  await expect(picker).toBeEnabled();
+  expect(await page.evaluate(()=>project.themeArt.pack)).not.toBe(before);
+  expect(await page.evaluate(()=>current().els[0].text)).not.toBe('unsaved working draft');
+  await picker.selectOption('made-in-ms-paint');
+  await expect(picker).toBeEnabled();
+  expect(await page.evaluate(()=>current().els[0].text)).toBe('unsaved working draft');
+  expect(await page.evaluate(()=>project.themeAudioOptions)).toMatch(/^data:image\/webp;base64,/);
+});
