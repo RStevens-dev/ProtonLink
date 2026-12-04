@@ -159,6 +159,29 @@ def neutral_art(theme, name, items, directory):
     return svg,svg
 
 
+def package_template(built, rendered_path, deliverable):
+    """Wrap the neutral source with geometry guides and an offline editor."""
+    from build_editor_release import editor_html
+
+    rendered=runtime_data(rendered_path)
+    guides=region_map(rendered)
+    with ZipFile(built) as source, ZipFile(deliverable,"w",compression=ZIP_DEFLATED) as kit:
+        for item in source.infolist():
+            if item.filename not in {"README.md","manifest.json","SWAP-IN.txt","source/visual-editor.html"}:
+                kit.writestr(item,source.read(item))
+        manifest=json.loads(source.read("manifest.json"))
+        kit.writestr("visual-editor.html", editor_html(source.read("source/design.json")))
+        manifest["creator_geometry"]="guides/layout-map.json"
+        manifest["guide_files"]={screen:f"guides/{screen}.svg" for screen in guides}
+        kit.writestr("manifest.json",json.dumps(manifest,indent=2)+"\n")
+        kit.write(HERE/"CREATOR_TEMPLATE.md","START-HERE.md")
+        kit.writestr("guides/layout-map.json",json.dumps(
+            {"canvas_px":[410,502],"rect_order":["x","y","width","height"],"screens":guides},indent=2)+"\n")
+        for screen,regions in guides.items():
+            kit.writestr(f"guides/{screen}.svg",guide_svg(screen,regions))
+    return deliverable
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--out",type=Path,required=True)
@@ -170,23 +193,8 @@ def main():
         browser=pw.chromium.launch(headless=True,executable_path=args.chromium)
         built=package_one(TEMPLATE,out,browser,args.chromium,design,artwork=neutral_art)
         browser.close()
-    rendered=runtime_data(out/TEMPLATE.name/"approved-assets.js")
-    guides=region_map(rendered)
-    deliverable=out/"protonlink-theme-creator-template.zip"
-    with ZipFile(built) as source, ZipFile(deliverable,"w",compression=ZIP_DEFLATED) as kit:
-        for item in source.infolist():
-            if item.filename not in {"README.md","manifest.json","SWAP-IN.txt","source/visual-editor.html"}:
-                kit.writestr(item,source.read(item))
-        manifest=json.loads(source.read("manifest.json"))
-        manifest["creator_geometry"]="guides/layout-map.json"
-        manifest["guide_files"]={screen:f"guides/{screen}.svg" for screen in guides}
-        kit.writestr("manifest.json",json.dumps(manifest,indent=2)+"\n")
-        kit.write(HERE/"CREATOR_TEMPLATE.md","START-HERE.md")
-        kit.writestr("guides/layout-map.json",json.dumps(
-            {"canvas_px":[410,502],"rect_order":["x","y","width","height"],"screens":guides},indent=2)+"\n")
-        for screen,regions in guides.items():
-            kit.writestr(f"guides/{screen}.svg",guide_svg(screen,regions))
-    print(deliverable)
+    print(package_template(built, out/TEMPLATE.name/"approved-assets.js",
+                           out/"ProtonLink-Theme-Template.zip"))
 
 
 if __name__=="__main__":

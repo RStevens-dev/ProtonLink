@@ -1,12 +1,32 @@
 #!/usr/bin/env python3
 """Build the standalone Visual Editor ZIP with locally bundled theme presets."""
 import argparse
+import json
 from pathlib import Path
 import re
 from zipfile import ZIP_DEFLATED, ZipFile
 
 HERE = Path(__file__).resolve().parent
 SIM = HERE.parents[1] / "simulator"
+
+
+def editor_html(neutral_project=None):
+    """Generate editable HTML for the shared editor or a neutral, single-file kit."""
+    source = (HERE / "index.html").read_text(encoding="utf-8")
+    script = '<script src="../../simulator/theme-catalog.js"></script>'
+    if source.count(script) != 1:
+        raise ValueError("Unexpected theme catalog path")
+    if neutral_project is None:
+        return source.replace(script, '<script src="./theme-catalog.js"></script>')
+
+    startup = "let project=starterTemplate()"
+    if source.count(startup) != 1:
+        raise ValueError("Unexpected project initialization")
+    neutral = json.dumps(json.loads(neutral_project), separators=(",", ":")).replace("<", r"\u003c")
+    source = source.replace(script, "").replace(startup, f"let project={neutral}")
+    source = source.replace(">Original Beta 1</option>", ">Creator Template</option>")
+    # Remove the industrial reference image. The toolkit includes neutral geometry guides.
+    return re.sub(r'(<img id="reference") src="[^"]+"', r'\1', source, count=1)
 
 
 def main():
@@ -20,13 +40,9 @@ def main():
     assets = [SIM/"theme-catalog.js", *(SIM/f"theme-{t}.js" for t in themes if t!="original")]
     if missing := [p.name for p in assets if not p.is_file()]:
         raise ValueError("Missing bundled assets: " + ", ".join(missing))
-    source = (HERE / "index.html").read_text(encoding="utf-8")
-    checkout_path = 'src="../../simulator/theme-catalog.js"'
-    if source.count(checkout_path)!=1:
-        raise ValueError("Unexpected theme catalog path")
     args.out.parent.mkdir(parents=True,exist_ok=True)
     with ZipFile(args.out,"w",compression=ZIP_DEFLATED) as archive:
-        archive.writestr("visual-editor.html",source.replace(checkout_path,'src="./theme-catalog.js"'))
+        archive.writestr("visual-editor.html",editor_html())
         archive.writestr("START-HERE.md",(
             "# ProtonLink Visual Editor\n\n"
             "Unzip the whole archive, then open visual-editor.html in Chrome or Edge. "

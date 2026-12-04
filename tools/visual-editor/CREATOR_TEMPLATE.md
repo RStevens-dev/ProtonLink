@@ -17,14 +17,15 @@ not the connected GPStar equipment.
 3. Edit the artwork, then **hide or remove the guide layer**. Export a
    410 × 502 PNG. Keep control labels readable, and don't paint sample
    readings, permanent warnings, or connection states onto the background.
-4. Open `tools/visual-editor/index.html` from a ProtonLink checkout in
-   Chrome or Edge. Load `source/design.json` with **Open project**. Pick the
+4. Open the bundled `visual-editor.html` in Chrome or Edge. It starts with
+   the neutral template; use **Open project** with `source/design.json` if
+   you need a fresh copy. Pick the
    screen, choose **Replace screen art**, and import the PNG. Repeat for the
    screens you changed, then **Save project**. Keep the size, touch geometry,
    action names, and hold times. The exporter rejects changes to bound controls.
 
-The kit points to the checkout's visual editor rather than bundling its
-preloaded reference artwork. No repo access is needed to edit the SVGs.
+The editor and SVGs work offline without a checkout. You only need a
+checkout to export new simulator assets or build firmware.
 Audio Options uses a separate raster: edit `source/editable-art/audio-options.svg`
 and render it to replace `source/artwork/audio-options.png`.
 

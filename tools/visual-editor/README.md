@@ -4,6 +4,28 @@ This kit changes the artwork on the watch and its simulators, not the GPStar
 pack's settings, lights, commands or firmware. The default look is the
 approved industrial Beta 1 artwork.
 
+## Download the editable kits
+
+- **`ProtonLink-Theme-Template.zip`** is a standalone neutral starting point.
+  Open `visual-editor.html` after unzipping. It includes editable SVGs, a
+  410 × 502 project, geometry overlays, and a quick-start guide.
+- **`ProtonLink-Editable-Theme-Packs.zip`** includes all eight presets as
+  editable projects, including the neutral template. Use the bundled
+  offline editor to open `packs/<theme-id>/source/design.json`. Alternates
+  have SVG masters; the original uses editable project layers and raster
+  references. Each pack includes a manifest and preview sheet.
+
+Look for these ZIP names in [releases](https://github.com/RStevens-dev/ProtonLink/releases)
+that advertise editable kits. For development builds, the
+[Theme kits workflow](https://github.com/RStevens-dev/ProtonLink/actions/workflows/theme-kits.yml)
+produces the ZIPs as run artifacts (a GitHub sign-in may be required).
+You can also build both ZIPs with this command after installing the
+[build dependencies](#build-and-review-from-a-checkout):
+
+```sh
+python tools/visual-editor/build_editable_theme_packs.py --out build/theme-kits
+```
+
 ## Switch built-in artwork
 
 Open the standalone **ProtonLink Visual Editor** ZIP, keep its JS files beside
@@ -99,3 +121,7 @@ To regenerate the built-in catalog after changing an approved design, run
 Commit the generated `simulator/theme-<id>.js` files. To package the offline
 editor locally, run `python tools/visual-editor/build_editor_release.py
 --out build/ProtonLink-Visual-Editor.zip` on one command line.
+
+Regenerate the README proof sheets from the checked-in simulator artwork
+with `python tools/visual-editor/build_theme_proof_sheets.py`. The proof
+sheets show the Pack artwork and normal button plates, not live telemetry.

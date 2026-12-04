@@ -29,7 +29,7 @@
 
 static lv_obj_t *lock_label, *field, *library, *field_face, *display_page;
 static pl_face_t selected_face=PL_FACE_PKE;
-static bool dynamic_faces, contact_labels=true, horizontal_gestures=true;
+static bool dynamic_faces, contact_labels=true, horizontal_gestures=true, convention_display;
 static int marquee_palette;
 static const uint32_t marquee_colors[]={0xefba69,0x8bd89f,0x78cfff,0xe86b57};
 static const char *marquee_names[]={"AMBER","GREEN","BLUE","RED"};
@@ -296,7 +296,7 @@ static void refresh(lv_timer_t *timer)
     }
     if(active_page==field) {
         pl_face_t style=selected_face;
-        if(dynamic_faces && ui_online) {
+        if(dynamic_faces && ui_online && !convention_display) {
             if(!strcmp(s.cyclotron,"Critical") || !strcmp(s.cyclotron,"Warning")) style=PL_FACE_CONTAINMENT;
             else if(!strcmp(s.temperature,"Venting")) style=PL_FACE_CELL;
             else if(s.firing) style=PL_FACE_CYCLOTRON;
@@ -312,7 +312,7 @@ static void refresh(lv_timer_t *timer)
             lv_obj_add_flag(approved_field_art,LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(approved_watch[APPROVED_FIELD],LV_OBJ_FLAG_HIDDEN);
             lv_obj_remove_flag(lock_label,LV_OBJ_FLAG_HIDDEN);
-            pl_face_update(field_face,style,&s,stamp,date,reduced_motion);
+            pl_face_update(field_face,style,&s,stamp,date,reduced_motion || convention_display);
         }
     }
     if (ui_online) {
@@ -377,8 +377,9 @@ static void refresh(lv_timer_t *timer)
     if(active_page==sensor_screen && sensor_page==2) {
 #ifndef PROTONLINK_DESKTOP
         pl_power_t power=pl_power_snapshot();
-        if(power.valid && power.present && power.percent>=0) lv_label_set_text_fmt(approved_power_values[0],"%d%%",power.percent);
+        if(pl_power_has_percent(power)) lv_label_set_text_fmt(approved_power_values[0],pl_power_low(power)?"LOW %d%%":"%d%%",power.percent);
         else lv_label_set_text(approved_power_values[0],"--");
+        lv_obj_set_style_text_color(approved_power_values[0],lv_color_hex(pl_power_low(power)?MENU_AMBER:MENU_ACTIVE),0);
         lv_label_set_text(approved_power_values[2],!power.valid?"--":power.usb?"YES":"NO");
         lv_label_set_text(approved_power_values[3],!power.valid?"--":power.charging?"CHG":"IDLE");
 #else
@@ -595,7 +596,7 @@ static void save_preferences(void)
 #ifndef PROTONLINK_DESKTOP
     uint32_t flags=(uint32_t)selected_face | ((uint32_t)marquee_palette<<4) | ((uint32_t)dynamic_faces<<6) |
         ((uint32_t)!contact_labels<<7) | ((uint32_t)reduced_motion<<8) |
-        ((uint32_t)!horizontal_gestures<<10) | (1u<<27) | ((uint32_t)v2_home<<24);
+        ((uint32_t)!horizontal_gestures<<10) | ((uint32_t)convention_display<<11) | (1u<<27) | ((uint32_t)v2_home<<24);
     nvs_handle_t nvs;
     if(nvs_open("pl_display",NVS_READWRITE,&nvs)==ESP_OK) {
         if(nvs_set_u32(nvs,"settings",flags)==ESP_OK) nvs_commit(nvs);
@@ -617,6 +618,7 @@ static void load_preferences(void)
             contact_labels=!((flags>>7)&1);
             reduced_motion=(flags>>8)&1;
             horizontal_gestures=!((flags>>10)&1);
+            convention_display=(flags>>11)&1;
             if((flags&(1u<<27)) && ((flags>>24)&7)<5) v2_home=(flags>>24)&7;
         }
         nvs_close(nvs);
@@ -673,9 +675,13 @@ static void display_option(lv_event_t *e)
         marquee_palette=(marquee_palette+1)%4;
         lv_label_set_text_fmt(label,"MARQUEE COLOR: %s",marquee_names[marquee_palette]);
         break;
-    default:
+    case 3:
         horizontal_gestures=!horizontal_gestures;
         lv_label_set_text(label,horizontal_gestures?"SWIPE NAVIGATION: ON":"SWIPE NAVIGATION: OFF");
+        break;
+    case 4:
+        convention_display=!convention_display;
+        lv_label_set_text(label,convention_display?"CONVENTION DISPLAY: ON":"CONVENTION DISPLAY: OFF");
         break;
     }
     save_preferences();
@@ -770,8 +776,9 @@ static void create_subsystems(lv_obj_t *root)
     lv_obj_add_event_cb(face,pick_face,LV_EVENT_CLICKED,NULL);
     const char *display_options[]={dynamic_faces?"DYNAMIC FACES: ON":"DYNAMIC FACES: OFF",
                                    contact_labels?"PKE CONTACT LABELS: ON":"PKE CONTACT LABELS: OFF",
-                                   color_title,horizontal_gestures?"SWIPE NAVIGATION: ON":"SWIPE NAVIGATION: OFF"};
-    for(int i=0;i<4;i++) {
+                                   color_title,horizontal_gestures?"SWIPE NAVIGATION: ON":"SWIPE NAVIGATION: OFF",
+                                   convention_display?"CONVENTION DISPLAY: ON":"CONVENTION DISPLAY: OFF"};
+    for(int i=0;i<5;i++) {
         lv_obj_t *button=pl_ui_menu_button(display_page,display_options[i],362,45,NULL);
         lv_obj_set_pos(button,24,144+59*i);
         lv_obj_add_event_cb(button,display_option,LV_EVENT_CLICKED,(void *)(intptr_t)i);
@@ -1422,29 +1429,49 @@ static void pack_live_text(lv_obj_t *label,const char *value)
 {
     if(strcmp(lv_label_get_text(label),value)) lv_label_set_text(label,value);
 }
+static void watch_header(lv_obj_t *label,const char *text,bool low)
+{
+    if(!label) return;
+    /* Keep the warning readable over the themed artwork without adding
+       interactive elements or changing any command targets. */
+    if(strcmp(lv_label_get_text(label),text)) lv_label_set_text(label,text);
+    const lv_font_t *font=convention_display?&pl_mono_16:&pl_mono_12;
+    uint32_t color=low?0xffca6a:convention_display?0xffffff:0x91f59a;
+    lv_opa_t opacity=convention_display || low?LV_OPA_COVER:LV_OPA_TRANSP;
+    if(lv_obj_get_style_text_font(label,0)!=font) lv_obj_set_style_text_font(label,font,0);
+    if(!lv_color_eq(lv_obj_get_style_text_color(label,0),lv_color_hex(color)))
+        lv_obj_set_style_text_color(label,lv_color_hex(color),0);
+    if(lv_obj_get_style_bg_opa(label,0)!=opacity) {
+        lv_obj_set_style_bg_color(label,lv_color_black(),0);
+        lv_obj_set_style_bg_opa(label,opacity,0);
+    }
+}
+
 static void pack_watch_refresh(void)
 {
     char wifi[32]="WI-FI --",power[24]="BAT --",line[68];
+    bool low=false;
 #ifndef PROTONLINK_DESKTOP
     int dbm;
     if(pl_wifi_signal(&dbm)) snprintf(wifi,sizeof(wifi),"%d dBm",dbm);
     pl_power_t p=pl_power_snapshot();
-    if(p.valid && p.present && p.percent>=0 && p.percent<=100)
-        snprintf(power,sizeof(power),"%s %d%%",p.charging?"CHG":"BAT",p.percent);
+    low=pl_power_low(p);
+    if(pl_power_has_percent(p))
+        snprintf(power,sizeof(power),"%s %d%%",low?"WATCH LOW":p.charging?"CHG":"BAT",p.percent);
     else if(p.valid && p.usb && !p.present) snprintf(power,sizeof(power),"USB");
 #else
     snprintf(wifi,sizeof(wifi),ui_online?"SIM LINK":"SIM OFF");
     snprintf(power,sizeof(power),"SIM BAT 78%%");
 #endif
-    snprintf(line,sizeof(line),"%s  |  %s",wifi,power);
-    pack_live_text(pack_watch_status,line);
+    snprintf(line,sizeof(line),"%s  |  %s",ui_online?(convention_display?"PACK LINK":wifi):"NO PACK LINK",power);
+    watch_header(pack_watch_status,line,low);
     bool show_connection=connection_entry_available();
     for(int i=0;i<3;i++) {
         if(show_connection) lv_obj_remove_flag(connection_entries[i],LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(connection_entries[i],LV_OBJ_FLAG_HIDDEN);
     }
     for(int i=0;i<APPROVED_COUNT;i++)
-        pack_live_text(approved_watch[i],i==APPROVED_FIELD && show_connection?"OFFLINE":line);
+        watch_header(approved_watch[i],i==APPROVED_FIELD && show_connection ? (low?"LOW BAT":"OFFLINE") : line,low);
 }
 static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
 {

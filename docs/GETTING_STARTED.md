@@ -4,7 +4,7 @@ ProtonLink puts the status and supported controls of your GPStar **proton pack p
 
 ## Choose how to try it
 
-- **No hardware:** Open the [browser simulator](https://rstevens-dev.github.io/ProtonLink/). It starts in **OFFLINE SIMULATION**; hold the watch face for two seconds to unlock and try music or simulated pack controls.
+- **No hardware:** Open the [browser simulator](https://rstevens-dev.github.io/ProtonLink/). It starts in **OFFLINE SIMULATION**; use **Practice with a virtual pack** to rehearse setup or a dropped link, or hold the watch face for two seconds to unlock and try music or simulated pack controls.
 - **Mac:** For the native watch interface in simulation, pick the Apple Silicon or Intel build in [GitHub Releases](https://github.com/RStevens-dev/ProtonLink/releases) and see the [Mac simulator guide](../firmware/README.md#native-macos-simulator).
 - **Wearable watch:** Follow the checklist below. Check [release status](RELEASE_STATUS.md) to see what was tested in the build you can actually download.
 

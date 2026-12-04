@@ -11,8 +11,10 @@ jobs:
     uses: ./.github/workflows/native-desktop.yml
   regression:
     uses: ./.github/workflows/pages.yml
+  theme-kits:
+    uses: ./.github/workflows/theme-kits.yml
   publish:
-    needs: [watch, desktop, regression]
+    needs: [watch, desktop, regression, theme-kits]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -30,6 +32,10 @@ jobs:
         with:
           name: protonlink-visual-editor
           path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: protonlink-editable-theme-kits
+          path: release
       - uses: actions/checkout@v4
         with:
           path: source
@@ -40,7 +46,10 @@ jobs:
           python3 source/scripts/verify_release.py release \
             --warnings-file "$RUNNER_TEMP/protonlink-flash-warnings.txt"
           unzip -tq release/ProtonLink-Visual-Editor.zip
-          (cd release && sha256sum ProtonLink-Visual-Editor.zip >> SHA256SUMS.txt)
+          unzip -tq release/ProtonLink-Theme-Template.zip
+          unzip -tq release/ProtonLink-Editable-Theme-Packs.zip
+          (cd release && sha256sum ProtonLink-Visual-Editor.zip ProtonLink-Theme-Template.zip \
+            ProtonLink-Editable-Theme-Packs.zip >> SHA256SUMS.txt)
       - name: Publish GitHub prerelease
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,6 +70,8 @@ jobs:
           The Waveshare ESP32-S3-Touch-AMOLED-2.06 build enables the supported watch commands. Field Lock, live telemetry, and equipment capability checks govern availability. Enter Attenuator settings on the watch. Pack configuration such as era, smoke and vibration is managed from mobile.
 
           The offline Visual Editor ZIP includes all built-in watch artwork presets. Unzip it and open visual-editor.html.
+
+          To make your own theme, download the standalone ProtonLink-Theme-Template.zip. To remix an existing theme, download ProtonLink-Editable-Theme-Packs.zip. Both include an offline editor and editable source.
 
           The Mac downloads default to simulation. Live control requires explicit opt-in through the local bridge. These are ad-hoc-signed development executables.
 
@@ -91,4 +102,6 @@ jobs:
             --title "ProtonLink 2.0 Beta (${GITHUB_REF_NAME##*.})" \
             --notes-file /tmp/protonlink-beta-notes.md \
             release/ProtonLink-Watch-ESP32-S3.zip release/ProtonLink-Mac-arm64.zip \
-            release/ProtonLink-Mac-x86_64.zip release/ProtonLink-Visual-Editor.zip release/SHA256SUMS.txt
+            release/ProtonLink-Mac-x86_64.zip release/ProtonLink-Visual-Editor.zip \
+            release/ProtonLink-Theme-Template.zip release/ProtonLink-Editable-Theme-Packs.zip \
+            release/SHA256SUMS.txt

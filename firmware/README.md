@@ -55,12 +55,28 @@ In Mac simulation, settings stay in memory. Mac live mode uses the local bridge 
 
 Beta downloads enable GPStar commands at build time. Hold Field Lock for two seconds to unlock and hold START, STOP, or VENT for one second. Audio, Music, and Stream controls use the connected device's reported capabilities and live state. The watch checks fresh telemetry, serializes requests, and does not retry commands blindly. Current main rearms the physical watch after fresh equipment status returns if Field Lock is released, outside connection tools; stale requests are invalidated. Beta 1 requires a lock/unlock cycle after disarming. Unsupported controls stay disabled. See the [hardware capability matrix](../docs/GPSTAR_HARDWARE_CAPABILITIES.md) for the equipment distinction.
 
+## Convention display and watch battery
+
+In development builds, **Setup → Display → Convention Display** enlarges the
+watch status header and uses brighter text on black. It also suppresses
+automatic face changes and reduces face motion while enabled. The watch
+remembers the preset without changing your other display settings. Turn it
+off to restore those settings. It does not change Field Lock or any command
+permission.
+
+The watch header shows **WATCH LOW** (or **LOW BAT** next to the connection
+shortcut) at 15% or less when a valid watch battery reading is available and
+the watch is unplugged and not charging. This is the watch battery, not the
+GPStar pack battery. Check **More → Power** for the watch reading. The
+indicator is hidden for missing/unknown values; confirm the behavior on
+hardware before relying on it at an event.
+
 ## Merge gates and next steps
 
 - Flash the actual Waveshare board and record its revision, detected touch controller, cold boot, host reboot, edge touch and Field Lock hold results.
 - Verify direct read-only status and reconnect on hardware; verify setup, saved settings and reconnect after reboot.
 - Verify the native Pack and Audio layouts and touch gestures; verify command outcomes and test every supported command on GPStar V1.
-- Integrate battery/charging, dimming, sleep/wake and OTA only after board validation.
+- Verify watch battery reporting and low-battery indication on the board; validate readability outdoors and with gloves. Dimming, sleep/wake and OTA are separate follow-ups.
 - Record the installed pack, wand and Attenuator versions and verify each supported control against the resulting telemetry. Capture internal RAM and PSRAM during reconnect and track sync, then measure battery draw before tuning dimming or sleep.
 
 Reference: https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-2.06/tree/main/examples/esp-idf/02_lvgl_demo_v9

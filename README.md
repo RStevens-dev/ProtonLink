@@ -36,6 +36,20 @@ for the tested build and remaining hardware checks.
 
 The reference rig uses GPStar I, a non-motion wand and an Attenuator reporting build `V6_20260714071426`, device protocol `60607` and audio version `111`. Other configurations require their own validation. See the [compatibility guide](docs/COMPATIBILITY.md) for limitations.
 
+## Watch theme proof sheets
+
+All eight presets share the same Pack layout and controls. These proof sheets
+show the actual Pack-screen artwork, without simulated telemetry.
+
+![Pack screen comparison: Original Beta 1, Ghostbusters ’95, Slimed Style, and Digital Field ’84](docs/images/theme-proof-sheet-01.webp)
+
+![Pack screen comparison: Transit Dispatch, Cryogenic Response, Containment Forge, and Creator Template](docs/images/theme-proof-sheet-02.webp)
+
+[Get the standalone creator template or all eight editable packs](tools/visual-editor/README.md#download-the-editable-kits).
+Try the presets with **Watch artwork** in the browser simulator or **Artwork
+preset** in the offline Visual Editor. These themes change the ProtonLink
+display, not the GPStar pack.
+
 ## Build with us
 
 Follow the [GPStar self-serve roadmap](https://github.com/RStevens-dev/ProtonLink/issues/36) or use the [rig report checklist](docs/ROADMAP.md#hardware-acceptance-checklist) to share what passed, what failed, and exactly what equipment you tested.

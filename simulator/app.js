@@ -1,3 +1,5 @@
+import {exportSettings,parseSettings,MAX_SETTINGS_SIZE} from './portable-settings.js';
+import {connectionStatus,controlStatus,capabilityStatus,diagnosticReport} from './owner-tools.js';
 
 import {subscribeTelemetry} from './telemetry.js';
 import {liveStreamAllowed,commandPath,optionRoutes,sendCommand,commandedField,outcome} from './commands.js';
@@ -32,6 +34,7 @@ let quickHold=null;
 let volumeQueue={},volumeTimer=null,volumeDrag=null,volumeFlushing=false,volumeGeneration=0,volumeMessage='',volumeError=false;
 let trackStore={local:{},synced:{},auto:true},trackDraft=null;
 try{const data=JSON.parse(localStorage.getItem("protonlink.trackLibrary")||"null");if(data){trackStore={local:validateEntries(data.local||[]),synced:validateEntries(data.synced||[]),auto:data.auto!==false}}}catch{}
+let ownerConnecting=false, ownerFailure=null, activePractice=null, importingSettings=false;
 const $=id=>document.getElementById(id),note=t=>$("note").textContent=t;
 function lock(){cancelQuickHold();cancelVolumes('Pending volume adjustments cancelled by Field Lock');cancelConfirmation();if(!s.locked){epoch++;if(!liveMode)pending=false;local("Field Lock engaged · no equipment command")}clearTimeout(hold);hold=null;start=null;s=dispatch(s,{type:"lock"});page="native-field";render()}
 let logs=[],traffic=[],trafficPaused=false,sequence=0;
@@ -219,11 +222,11 @@ function updateLayoutLabel(){
 }
 const themeBusy=()=>hold||quickHold||pending||volumeDrag||volumeFlushing||confirmation||replaying||start;
 async function chooseWatchArtwork(id) {
- if(!originalArtwork||!catalog) return;
+ if(!originalArtwork||!catalog) return false;
  if(themeBusy()) {
   themePicker.value=themeId;
   $("layoutStatus").textContent="Artwork unchanged · finish the current interaction first";
-  return;
+  return false;
  }
  themePicker.disabled=true;
  try {
@@ -247,8 +250,10 @@ async function chooseWatchArtwork(id) {
   try{localStorage.setItem(storedThemeKey,id)}catch{}
   updateLayoutLabel();
   render();
+  return true;
  }catch{
   $("layoutStatus").textContent="Artwork unchanged · could not switch themes";
+  return false;
  }finally{
   themePicker.value=themeId;
   themePicker.disabled=false;
@@ -349,7 +354,86 @@ $("autoNames").onchange=()=>{trackStore.auto=$("autoNames").checked;saveTrackSto
 $("syncNames").onclick=()=>{syncTrackNames();render()};
 window.addEventListener("storage",e=>{if(e.key==="protonlink.trackLibrary"&&e.newValue){try{const data=JSON.parse(e.newValue);trackStore={local:validateEntries(data.local),synced:validateEntries(data.synced),auto:data.auto!==false};refreshTrackManager();render()}catch{}}});
 function addHealth(item){health.push({...item,at:Date.now()});if(health.length>200)health.shift()}
-function updateHealth(){const ok=linked(s,cfg);if(ok!==wasLinked){addHealth({kind:ok?"reconnect":"disconnect"});wasLinked=ok}const live=ok&&fresh(lastTelemetry);$("freshness").textContent=ok?(live?"LIVE":"STALE")+" · "+Math.max(0,Math.round((Date.now()-lastTelemetry)/1000))+"s since telemetry":"OFFLINE · cached values";$("lastCommand").textContent=commandState;$("qualityHistory").textContent=JSON.stringify(quality(health),null,2);$("watch").dataset.fresh=live?"live":ok?"stale":"offline"}
+function ownerStatus(){return connectionStatus({live:liveMode,awaiting:ownerConnecting||(liveMode&&!lastTelemetry&&!ownerFailure),failure:ownerFailure,online:s.online,gateway:cfg.gateway,gatewayPower:cfg.gatewayPower,lastTelemetry})}
+function paintOwnerStatus(){
+ const info=ownerStatus();
+ const label={connecting:"Connecting",offline:"Offline",stale:"Stale telemetry",live:liveMode?"Live status":"Simulated status","pack-disconnected":"Pack not synced","version-mismatch":"Firmware mismatch","bridge-error":"Bridge connection failed"}[info.state];
+ const target=$("ownerConnection"), text=label+(info.age===null?"":" · last status "+info.age+" s ago")+". "+info.next;
+ if(target.textContent!==text)target.textContent=text;
+ $("ownerControls").textContent=controlStatus({connection:info.state,live:liveMode,control:liveControl,locked:s.locked,pending});
+ const lines=[["Smoke","smoke"],["Vibration","vibration"],["Cyclotron direction","direction"]].map(([name,type])=>{
+  const paths=liveMode?optionRoutes(type).every(path=>livePrefs.routes?.[path]?.put&&!missingLiveRoutes.has(path)):cfg.profile!=="legacy";
+  const reason=capabilityStatus({live:liveMode,profile:cfg.profile,routes:livePrefs.routes,kind:name.toLowerCase(),paths,stateAllowed:(!liveMode||liveControl)&&supportsControl(type)});
+  return name+": "+reason;
+ });
+ const list=$("ownerCapabilities");
+ if(lines.join("|")!==list.dataset.reasons){list.dataset.reasons=lines.join("|");list.replaceChildren(...lines.map(text=>Object.assign(document.createElement("li"),{textContent:text})))}
+ $("startPractice").disabled=liveMode||ownerConnecting;
+ $("recoverPractice").disabled=liveMode||ownerConnecting;
+}
+function changeScenario(value){const select=$("scenario");select.value=value;select.dispatchEvent(new Event("change"))}
+function setPracticeNotes(steps){
+ $("practiceNotes").replaceChildren(Object.assign(document.createElement("ol"),{className:"practice-steps"}));
+ $("practiceNotes").firstChild.replaceChildren(...steps.map(text=>Object.assign(document.createElement("li"),{textContent:text})));
+}
+$("startPractice").onclick=()=>{
+ if(liveMode||ownerConnecting||replaying)return;
+ activePractice=$("practiceDemo").value;ownerFailure=null;commandState="No command";
+ cfg={...defaults()};
+ for(const id of ["latency","loss"]) {$(id).value="0";$(id).dispatchEvent(new Event("input"))}
+ $("fault").value="none";$("profile").value=cfg.profile;$("reset").click();
+ $("recoverPractice").hidden=activePractice!=="weak";
+ if(activePractice==="weak"){
+  changeScenario("offline");
+  setPracticeNotes(["The virtual Wi-Fi link is down; the watch is locked. Check this in Equipment connection.","Choose Restore virtual link. New status should arrive, but Field Lock will stay on.","With fresh status, hold the watch face for two seconds to unlock again."]);
+ }else if(activePractice==="unsupported"){
+  setPracticeNotes(["This mock GPStar I rig reports basic status but does not advertise smoke and vibration controls.","Open Equipment connection to see why those controls are unavailable.","Hold the watch face for two seconds and try music. Supported controls still work in simulation."]);
+ }else{
+  setPracticeNotes(["The virtual pack is connected. Find the current simulated status in Equipment connection.","Hold the watch face for two seconds to unlock.","Try music. The watch should reflect the virtual pack’s playback state."]);
+ }
+};
+$("recoverPractice").onclick=()=>{
+ if(liveMode||ownerConnecting||replaying||activePractice!=="weak")return;
+ changeScenario("standby");$("recoverPractice").hidden=true;
+ setPracticeNotes(["The virtual link is restored and has fresh status.","The watch is still in Field Lock. Hold the face for two seconds to unlock.","This exercise never contacts a real pack."]);
+};
+function portableMessage(text){$("portableStatus").textContent=text}
+$("exportPortable").onclick=()=>{
+ if(liveMode||ownerConnecting||importingSettings){portableMessage("Return to simulation first.");return}
+ const data=exportSettings(themeId,trackStore,fieldSettings);
+ if(new Blob([JSON.stringify(data,null,2)]).size>MAX_SETTINGS_SIZE){portableMessage("Settings exceed the 2 MB file limit.");return}
+ downloadBackup(data,"protonlink-browser-settings.json");
+ portableMessage("Settings exported. Review your custom names and titles before sharing.");
+};
+$("importPortable").onchange=async e=>{
+ const input=e.target,file=input.files?.[0];
+ input.value="";
+ if(!file)return;
+ if(liveMode||ownerConnecting||importingSettings||themeBusy()||themePicker.disabled){portableMessage("Return to simulation and finish the current interaction first.");return}
+ importingSettings=true;
+ input.disabled=true;
+ try{
+  if(file.size>MAX_SETTINGS_SIZE)throw Error("Settings file is too large.");
+  const data=parseSettings(await file.text(),catalog?.presets.map(p=>p.id)||[]);
+  if(!confirm("Replace your local theme, titles, favorites, playlists, and simulated pack profiles? Export first if you want a copy of the current settings.")){
+   portableMessage("Import cancelled. Your settings were not changed.");return;
+  }
+  if(!await chooseWatchArtwork(data.artwork))throw Error("Could not load the saved artwork. No settings were imported.");
+  const previous=fieldSettings.packs;
+  // Existing host labels are local-only. Never accept a host supplied by the file.
+  fieldSettings=normalizeField({...fieldSettings,activePack:"Default",favorites:data.favorites,playlists:data.playlists,
+   packs:data.packProfiles.map(p=>({name:p.name,host:previous.find(old=>old.name===p.name)?.host||"",tracks:{local:p.tracks}}))});
+  trackStore={...trackStore,local:data.tracks};
+  saveField();const stored=saveTrackStore();refreshTrackManager();refreshField();render();
+  portableMessage(stored?"Imported local settings. No equipment connection or commands changed.":"Imported in this session, but browser storage is unavailable.");
+ }catch(error){portableMessage(error.message)}
+ finally{importingSettings=false;input.disabled=false}
+};
+$("saveDiagnostics").onclick=()=>{
+ const info=ownerStatus();
+ downloadBackup(diagnosticReport({live:liveMode,deviceBuild:liveConfig?.buildDate,connection:info.state,age:info.age,locked:s.locked,commandsEnabled:liveControl,failure:ownerFailure,commandStatus:commandState}),"protonlink-diagnostics.json");
+};
+function updateHealth(){paintOwnerStatus();const ok=linked(s,cfg);if(ok!==wasLinked){addHealth({kind:ok?"reconnect":"disconnect"});wasLinked=ok}const live=ok&&fresh(lastTelemetry);$("freshness").textContent=ok?(live?"LIVE":"STALE")+" · "+Math.max(0,Math.round((Date.now()-lastTelemetry)/1000))+"s since telemetry":"OFFLINE · cached values";$("lastCommand").textContent=commandState;$("qualityHistory").textContent=JSON.stringify(quality(health),null,2);$("watch").dataset.fresh=live?"live":ok?"stale":"offline"}
 function downloadBackup(data,name){const u=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 $("backupAll").onclick=()=>downloadBackup({...backup(faceId,preferences,trackStore),field:fieldSettings,visual:visualSettings},"protonlink-backup.json");
 $("restoreAll").onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>1000000)throw Error("Backup too large");const raw=await f.text(),x=parseBackup(raw);const restoredField=normalizeField(JSON.parse(raw).field),restoredVisual=normalizeVisual(JSON.parse(raw).visual);faceId=resolveFace(x.faceId);preferences={...preferences,...x.preferences};preferences.marqueeColor=normalizeColor(preferences.marqueeColor);trackStore=x.trackStore;fieldSettings=restoredField;saveField();visualSettings=restoredVisual;saveVisual();refreshVisual();savePrefs();saveTrackStore();refreshTrackManager();render();$("backupStatus").textContent="Restored local configuration; no equipment commands sent"}catch(err){$("backupStatus").textContent=err.message}finally{e.target.value=""}};
@@ -393,8 +477,8 @@ function paintLiveControls(){for(const el of document.querySelectorAll("#physica
 function setLiveButtons(active){$("connectReal").disabled=active;$("disconnectReal").disabled=!active;$("liveReadNow").disabled=!active;$("liveReadConfig").disabled=!active}
 function realMessage(message){$("liveMessage").textContent=message}
 function applySample(raw, source) {
- liveRaw=raw; $("liveRaw").textContent=JSON.stringify(raw,null,2);
  const next=decodeStatus(raw), recovered=!s.online;
+ ownerFailure=null;liveRaw=raw; $("liveRaw").textContent=JSON.stringify(raw,null,2);
  next.locked=!liveControl || s.locked || recovered;
  s=next; cached={...next}; lastTelemetry=Date.now();
  record([{kind:source,direction:"Attenuator → Watch",summary:source==="WS"?"/ws · status":"200 OK · /status",body:raw}]);
@@ -407,19 +491,19 @@ async function describeUnsyncedPack(generation) {
  try {
   const config=await liveTransport.get("config/device");
   if(!liveMode||generation!==liveGeneration||s.online)return;
-  if(config.packConn==="Disconnected")realMessage("Attenuator online · pack disconnected");
-  if(config.packConn==="Version Mismatch")realMessage("Attenuator online · pack firmware version mismatch");
+  if(config.packConn==="Disconnected"){ownerFailure="pack-disconnected";realMessage("Attenuator online · pack disconnected");paintOwnerStatus()}
+  if(config.packConn==="Version Mismatch"){ownerFailure="version-mismatch";realMessage("Attenuator online · pack firmware version mismatch");paintOwnerStatus()}
  } catch { /* Preserve the telemetry error when the device is unreachable. */ }
 }
-async function pollReal(){if(!liveMode||liveBusy)return false;const generation=liveGeneration;liveBusy=true;record([{kind:"HTTP",direction:"Bridge → Attenuator",summary:"GET /status",body:null}]);try{const raw=await liveTransport.get("status");if(!liveMode||generation!==liveGeneration)return;return applySample(raw,"HTTP")}catch(e){if(liveMode&&generation===liveGeneration){if(s.online){preferenceEpoch++;liveDiscoveryBusy=false;livePrefs={};cancelConfirmation()}s={...s,online:false,locked:true};liveCommanded={};cancelVolumes("Link lost");cached={...cached,online:false};record([{kind:"FAULT",direction:"Bridge",summary:"Live status unavailable",body:{error:e.message}}]);realMessage("No valid live telemetry: "+e.message);render();await describeUnsyncedPack(generation)}}finally{if(generation===liveGeneration)liveBusy=false}}
-async function readRealConfig(){if(!liveMode||!s.online||liveDiscoveryBusy)return;liveDiscoveryBusy=true;const generation=liveGeneration, revision=preferenceEpoch;try{const config=await liveTransport.get("config/device");if(!liveMode||(generation!==liveGeneration||revision!==preferenceEpoch))return;liveConfig=config;record([{kind:"HTTP",direction:"Attenuator → Bridge",summary:"200 OK · /config/device",body:config}]);if(validRange(cached.first,cached.last)){const {names,warnings}=deviceTracks(config,cached.first,cached.last);trackStore.synced=names;refreshTrackManager();liveConfig.trackWarnings=warnings}let api=null;try{api=await liveTransport.get("openapi.json")}catch{}if(!liveMode||(generation!==liveGeneration||revision!==preferenceEpoch))return;const prefs=await discover(liveTransport,()=>liveMode&&(generation===liveGeneration&&revision===preferenceEpoch));if(!liveMode||(generation!==liveGeneration||revision!==preferenceEpoch))return;livePrefs={...prefs,routes:api?.paths};$("liveCapabilities").textContent=JSON.stringify({...capabilitySummary(config,api),trackWarnings:config.trackWarnings,preferences:prefs,configured:configured(prefs)},null,2);realMessage("Discovery complete; unavailable preferences remain unknown");render()}catch(e){if(liveMode&&(generation===liveGeneration&&revision===preferenceEpoch))realMessage("Configuration unavailable: "+e.message)}finally{if((generation===liveGeneration&&revision===preferenceEpoch))liveDiscoveryBusy=false}}
-$("connectReal").onclick=async()=>{let socketUrl;if(liveMode||replaying)return;if(!isLocal(location.hostname)){realMessage("Use the locally hosted bridge, not GitHub Pages");return}try{const response=await fetch("/bridge/info",{cache:"no-store",signal:AbortSignal.timeout(3000)});const info=await response.json();if(!response.ok||!["read-only","control"].includes(info.mode))throw Error("Bridge not found");socketUrl=info.websocket;
- liveControl=info.mode==="control"}catch(e){realMessage("Start the local bridge first: "+e.message);return}if(liveMode)return;epoch++;pending=false;cancelVolumes("Live mode");cancelConfirmation();cancelQuickHold();liveSaved={s:{...s},cached:{...cached},cfg:{...cfg},tracks:{...trackStore,synced:{...trackStore.synced}}};missingLiveRoutes.clear();liveMode=true;liveGeneration++;liveBusy=false;cfg={...defaults(),gateway:true,gatewayPower:true};s={...initial(),online:false,locked:true};cached={...s};trackStore={local:{},synced:{},auto:false};lastTelemetry=0;lastObserved=null;stats=emptyStats();traffic=[];page="native-field";setLiveButtons(true);lock();const generation=liveGeneration;
+async function pollReal(){if(!liveMode||liveBusy)return false;const generation=liveGeneration;liveBusy=true;record([{kind:"HTTP",direction:"Bridge → Attenuator",summary:"GET /status",body:null}]);try{const raw=await liveTransport.get("status");if(!liveMode||generation!==liveGeneration)return;return applySample(raw,"HTTP")}catch(e){if(liveMode&&generation===liveGeneration){if(s.online){preferenceEpoch++;liveDiscoveryBusy=false;livePrefs={};cancelConfirmation()}s={...s,online:false,locked:true};liveCommanded={};cancelVolumes("Link lost");cached={...cached,online:false};record([{kind:"FAULT",direction:"Bridge",summary:"Live status unavailable",body:{error:e.message}}]);ownerFailure="telemetry-unavailable";realMessage("No valid live telemetry: "+e.message);render();await describeUnsyncedPack(generation)}}finally{if(generation===liveGeneration)liveBusy=false}}
+async function readRealConfig(){if(!liveMode||!s.online||liveDiscoveryBusy)return;liveDiscoveryBusy=true;const generation=liveGeneration, revision=preferenceEpoch;try{const config=await liveTransport.get("config/device");if(!liveMode||(generation!==liveGeneration||revision!==preferenceEpoch))return;liveConfig=config;record([{kind:"HTTP",direction:"Attenuator → Bridge",summary:"200 OK · /config/device",body:config}]);if(validRange(cached.first,cached.last)){const {names,warnings}=deviceTracks(config,cached.first,cached.last);trackStore.synced=names;refreshTrackManager();liveConfig.trackWarnings=warnings}let api=null;try{api=await liveTransport.get("openapi.json")}catch{}if(!liveMode||(generation!==liveGeneration||revision!==preferenceEpoch))return;const prefs=await discover(liveTransport,()=>liveMode&&(generation===liveGeneration&&revision===preferenceEpoch));if(!liveMode||(generation!==liveGeneration||revision!==preferenceEpoch))return;livePrefs={...prefs,routes:api?.paths};$("liveCapabilities").textContent=JSON.stringify({...capabilitySummary(config,api),trackWarnings:config.trackWarnings,preferences:prefs,configured:configured(prefs)},null,2);realMessage("Discovery complete; unavailable preferences remain unknown");render()}catch(e){if(liveMode&&(generation===liveGeneration&&revision===preferenceEpoch)){ownerFailure="configuration-unavailable";realMessage("Configuration unavailable: "+e.message);paintOwnerStatus()}}finally{if((generation===liveGeneration&&revision===preferenceEpoch))liveDiscoveryBusy=false}}
+$("connectReal").onclick=async()=>{let socketUrl;if(liveMode||ownerConnecting||importingSettings||replaying)return;if(!isLocal(location.hostname)){ownerFailure="local-bridge-required";realMessage("Use the locally hosted bridge, not GitHub Pages");paintOwnerStatus();return}ownerConnecting=true;ownerFailure=null;$("connectReal").disabled=true;paintOwnerStatus();try{const response=await fetch("/bridge/info",{cache:"no-store",signal:AbortSignal.timeout(3000)});const info=await response.json();if(!response.ok||!["read-only","control"].includes(info.mode))throw Error("Bridge not found");socketUrl=info.websocket;
+ liveControl=info.mode==="control"}catch(e){ownerFailure="bridge-unavailable";$("connectReal").disabled=false;realMessage("Start the local bridge first: "+e.message);return}finally{ownerConnecting=false;paintOwnerStatus()}if(liveMode)return;epoch++;pending=false;cancelVolumes("Live mode");cancelConfirmation();cancelQuickHold();liveSaved={s:{...s},cached:{...cached},cfg:{...cfg},tracks:{...trackStore,synced:{...trackStore.synced}}};missingLiveRoutes.clear();commandState="No command";liveMode=true;liveGeneration++;liveBusy=false;cfg={...defaults(),gateway:true,gatewayPower:true};s={...initial(),online:false,locked:true};cached={...s};trackStore={local:{},synced:{},auto:false};lastTelemetry=0;lastObserved=null;stats=emptyStats();traffic=[];page="native-field";setLiveButtons(true);lock();const generation=liveGeneration;
  if(socketUrl) stopTelemetry=subscribeTelemetry(socketUrl,raw=>liveMode&&generation===liveGeneration&&!liveBusy&&!pending&&applySample(raw,"WS"));
  liveTimer=setInterval(()=>{if(!pending)void pollReal()},2000);
  await pollReal();
 };
-$("disconnectReal").onclick=()=>{if(!liveMode)return;clearInterval(liveTimer);stopTelemetry?.();stopTelemetry=null;liveGeneration++;liveMode=false;liveControl=false;liveCommanded={};pending=false;cancelVolumes("Disconnected");livePrefs={};liveDiscoveryBusy=false;liveBusy=false;liveRaw=null;liveConfig=null;s=liveSaved.s;cached=liveSaved.cached;cfg=liveSaved.cfg;trackStore=liveSaved.tracks;liveSaved=null;lastTelemetry=Date.now();lastObserved=null;stats=emptyStats();traffic=[];for(const el of document.querySelectorAll("#physical button,#level,#scenario,#reset,#gatewayPower,#gatewayToggle,#gatewayMusic,#profile,#fault,#latency,#loss,#runScenarios,#replayBoot"))el.disabled=false;$("watch").dataset.live="false";delete $("watch").dataset.readonly;$("connectionMode").textContent="SIMULATION";$("benchMode").textContent="OFFLINE SIMULATION";$("trafficLegend").textContent="SIMULATED WIRE TRAFFIC";$("liveRaw").textContent="";$("liveCapabilities").textContent="";setLiveButtons(false);realMessage("Returned to simulation; equipment untouched");lock();refreshTrackManager();render()};
+$("disconnectReal").onclick=()=>{if(!liveMode)return;clearInterval(liveTimer);stopTelemetry?.();stopTelemetry=null;liveGeneration++;liveMode=false;liveControl=false;ownerFailure=null;commandState="No command";liveCommanded={};pending=false;cancelVolumes("Disconnected");livePrefs={};liveDiscoveryBusy=false;liveBusy=false;liveRaw=null;liveConfig=null;s=liveSaved.s;cached=liveSaved.cached;cfg=liveSaved.cfg;trackStore=liveSaved.tracks;liveSaved=null;lastTelemetry=Date.now();lastObserved=null;stats=emptyStats();traffic=[];for(const el of document.querySelectorAll("#physical button,#level,#scenario,#reset,#gatewayPower,#gatewayToggle,#gatewayMusic,#profile,#fault,#latency,#loss,#runScenarios,#replayBoot"))el.disabled=false;$("watch").dataset.live="false";delete $("watch").dataset.readonly;$("connectionMode").textContent="SIMULATION";$("benchMode").textContent="OFFLINE SIMULATION";$("trafficLegend").textContent="SIMULATED WIRE TRAFFIC";$("liveRaw").textContent="";$("liveCapabilities").textContent="";setLiveButtons(false);realMessage("Returned to simulation; equipment untouched");lock();refreshTrackManager();render()};
 $("liveReadNow").onclick=pollReal;$("liveReadConfig").onclick=readRealConfig;
 // Capture all watch input and simulated equipment controls during this read-only phase.
 for(const event of ["click","pointerdown","pointerup","pointermove","keydown","change","input"])document.addEventListener(event,e=>{if(!liveMode)return;if((!liveControl&&e.target.closest("#watch")&&!e.target.closest('[data-act="connection"]'))||e.target.closest("#physical,#level,#scenario,#reset,#gatewayPower,#gatewayToggle,#gatewayMusic,[data-view=api],[data-view=field],[data-view=library]")){e.preventDefault();e.stopImmediatePropagation()}},true);
