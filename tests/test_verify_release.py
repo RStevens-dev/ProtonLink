@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
+from scripts import package_watch_preview as preview
 from scripts import verify_release as release
 
 
@@ -58,6 +59,24 @@ class VerifyReleaseTests(unittest.TestCase):
             f"{hashlib.sha256((self.directory / name).read_bytes()).hexdigest()}  {name}"
             for name in sorted((release.WATCH, *release.MACS))
         ])
+
+    def test_preview_pairs_checksum_only_with_the_verified_watch_zip(self):
+        source, out = self.directory / "build", self.directory / "bench"
+        with ZipFile(self.directory / release.WATCH) as original:
+            original.extractall(source)
+        (source / "not-a-bench-file.txt").write_text("not for export")
+        preview.package(source, out, "tested-revision")
+        package = out / release.WATCH
+        self.assertIsNone(release.verify_archive(package))
+        with ZipFile(package) as archive:
+            self.assertEqual(set(archive.namelist()), preview.FILES)
+        digest = hashlib.sha256(package.read_bytes()).hexdigest()
+        self.assertEqual((out / "SHA256SUMS.txt").read_text(), f"{digest}  {release.WATCH}\n")
+        self.assertIn("Source: tested-revision", (out / "BENCH-BUILD.txt").read_text())
+        (source / release.APPLICATION).unlink()
+        with self.assertRaisesRegex(ValueError, "Missing or empty watch build file"):
+            preview.package(source, out, "next-revision")
+        self.assertFalse((out / "SHA256SUMS.txt").exists())
 
     def test_requires_nonempty_application_image(self):
         self.watch["protonlink_watch.bin"] = b""

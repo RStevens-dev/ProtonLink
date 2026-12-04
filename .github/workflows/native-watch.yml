@@ -83,3 +83,40 @@ jobs:
             firmware/build/partition_table/partition-table.bin
             firmware/build/flasher_args.json
             firmware/build/IBM-Plex-OFL.txt
+  bench-package:
+    if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: protonlink-watch-build
+          path: watch-build
+      - name: Package a development bench candidate
+        run: python -m scripts.package_watch_preview watch-build bench --revision "$GITHUB_SHA"
+      - name: Verify the candidate with the actual browser parser
+        run: |
+          node --input-type=module <<'JS'
+          import { readFile } from 'node:fs/promises';
+          import { openWatchZip, WATCH_ZIP } from './flasher/package.js';
+          import { JSZip, md5Bytes } from './flasher/vendor/usb.js';
+          const bytes=await readFile('bench/'+WATCH_ZIP);
+          const checksums=await readFile('bench/SHA256SUMS.txt','utf8');
+          const plan=await openWatchZip({name:WATCH_ZIP,bytes,checksums,JSZip,md5:md5Bytes});
+          console.log('Validated '+plan.images.length+' watch images.');
+          if(plan.warning) console.log('Advisory: '+plan.warning);
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: protonlink-watch-bench-candidate
+          path: bench/
+          if-no-files-found: error

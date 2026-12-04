@@ -18,6 +18,16 @@ a real Waveshare watch, its bootloader timing, or a factory restore.
   private. Publish observations, not originals. Use a disposable, non-sensitive
   profile to check settings persistence.
 
+## Get a development candidate
+
+Open the [Native watch build runs](https://github.com/RStevens-dev/ProtonLink/actions/workflows/native-watch.yml?query=branch%3Adev)
+for the exact `dev` commit being tested. When the workflow has produced
+`protonlink-watch-bench-candidate`, download and unzip that **outer** artifact.
+Keep its Watch ZIP unextracted and select it with the included
+`SHA256SUMS.txt`. Record the commit from `BENCH-BUILD.txt`. A GitHub
+sign-in may be needed. This is for approved bench testing and is not a public
+release. The download does not start or authorize an installation.
+
 ## Test and record
 
 Follow the [browser installer instructions](BROWSER_FLASHER.md). Mark each row
