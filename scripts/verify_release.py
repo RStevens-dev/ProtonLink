@@ -2,8 +2,10 @@
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 from struct import Struct
+from warnings import warn
 from zipfile import BadZipFile, ZipFile
 
 WATCH = "ProtonLink-Watch-ESP32-S3.zip"
@@ -18,12 +20,17 @@ BOOTLOADER_OFFSET = 0x0
 TABLE_OFFSET = 0x8000
 SECTOR_SIZE = 0x1000
 FLASH_LIMIT = 16 * 1024 * 1024
-# Keep the released Beta 1 settings region until an explicit migration exists.
+# Compare with the released Beta 1 settings region for upgrade advisories.
 NVS_OFFSET, NVS_SIZE = 0x9000, 0x40000
 # ESP-IDF v5.4.3 partition format:
 # https://github.com/espressif/esp-idf/blob/v5.4.3/components/partition_table/gen_esp32part.py
 PARTITION_RECORD = Struct("<HBBII16sI")
 PARTITION_BYTES = 0xC00
+SETTINGS_WARNING = (
+    "This watch firmware changes the Beta 1 settings partition. Flashing it may "
+    "overwrite or make saved Wi-Fi settings and track data unavailable. Back up "
+    "the watch before flashing and be prepared to reconfigure it."
+)
 CHECKSUM_MARKER = bytes.fromhex("ebeb" + "ff" * 14)
 DESKTOP_FILES = {
     "dist/ProtonLinkDesktop",
@@ -41,7 +48,7 @@ def require_files(archive, paths):
 
 
 def factory_partition(data):
-    """Read and validate the supported ESP-IDF layout, returning app bounds."""
+    """Return factory app bounds and whether the released settings region matches."""
     if len(data) != PARTITION_BYTES:
         raise ValueError("invalid ESP-IDF partition table length")
     partitions = []
@@ -68,13 +75,13 @@ def factory_partition(data):
     locations = sorted(partitions)
     if any(left[1] > right[0] for left, right in zip(locations, locations[1:])):
         raise ValueError("overlapping ESP-IDF partitions")
-    if (NVS_OFFSET, NVS_OFFSET + NVS_SIZE, 1, 2) not in partitions:
-        raise ValueError("partition table changes the released NVS settings region")
+    preserves_settings_region = (NVS_OFFSET, NVS_OFFSET + NVS_SIZE, 1, 2) in partitions
     factory = [(start, end) for start, end, kind, subtype in partitions
                if (kind, subtype) == (0, 0)]
     if len(factory) != 1:
         raise ValueError("partition table must have exactly one factory app")
-    return factory[0]
+    start, end = factory[0]
+    return start, end, preserves_settings_region
 
 
 def verify_flash_map(archive, flash_files):
@@ -99,11 +106,12 @@ def verify_flash_map(archive, flash_files):
     if archive.getinfo(PARTITION_TABLE).file_size != PARTITION_BYTES:
         raise ValueError("invalid ESP-IDF partition table length")
 
-    start, end = factory_partition(archive.read(PARTITION_TABLE))
+    start, end, preserves_settings_region = factory_partition(archive.read(PARTITION_TABLE))
     if offsets[APPLICATION] != start:
         raise ValueError(f"app offset does not match the factory partition at {start:#x}")
     if archive.getinfo(APPLICATION).file_size > end - start:
         raise ValueError("app image exceeds the factory partition")
+    return None if preserves_settings_region else SETTINGS_WARNING
 
 
 def verify_archive(path):
@@ -117,22 +125,24 @@ def verify_archive(path):
             require_files(archive, WATCH_BINARIES | {"flasher_args.json", "IBM-Plex-OFL.txt"})
             manifest = json.loads(archive.read("flasher_args.json"))
             flash_files = manifest.get("flash_files") if isinstance(manifest, dict) else None
-            verify_flash_map(archive, flash_files)
+            return verify_flash_map(archive, flash_files)
         else:
             require_files(archive, DESKTOP_FILES)
 
 
-def verify_release(directory):
+def verify_release(directory, *, report_warning=warn):
     """Return a checksum manifest only if all three expected archives pass."""
     checksums = []
     for name in sorted((WATCH, *MACS)):
         path = directory / name
         try:
-            verify_archive(path)
+            advisory = verify_archive(path)
             with path.open("rb") as artifact:
                 digest = hashlib.file_digest(artifact, "sha256").hexdigest()
         except (BadZipFile, OSError, ValueError, RuntimeError) as exc:
             raise ValueError(f"{name}: {exc}") from exc
+        if advisory:
+            report_warning(advisory)
         checksums.append(f"{digest}  {name}\n")
     return "".join(checksums)
 
@@ -140,11 +150,21 @@ def verify_release(directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--warnings-file", type=Path,
+                        help="Write non-blocking upgrade advisories for release notes")
     args = parser.parse_args()
     manifest = args.directory / "SHA256SUMS.txt"
     try:
         manifest.unlink(missing_ok=True)
-        manifest.write_text(verify_release(args.directory), encoding="ascii")
+        if args.warnings_file:
+            args.warnings_file.unlink(missing_ok=True)
+        advisories = []
+        checksums = verify_release(args.directory, report_warning=advisories.append)
+        for advisory in advisories:
+            print(f"Warning: {advisory}", file=sys.stderr)
+        if args.warnings_file:
+            args.warnings_file.write_text("".join(f"{msg}\n" for msg in advisories), encoding="utf-8")
+        manifest.write_text(checksums, encoding="ascii")
     except (OSError, ValueError) as exc:
         parser.exit(1, f"Release verification failed: {exc}\n")
 

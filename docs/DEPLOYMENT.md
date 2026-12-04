@@ -29,9 +29,11 @@ runs regression tests, then verifies all three ZIP files before publishing the
 prerelease. Verification checks archive integrity, required executables and
 notices, and that the watch's bootloader, partition table and application match
 the supported flash layout. The application must start at, and fit within,
-the factory partition described by the packaged ESP-IDF table. The verifier
-rejects layouts that move the released NVS settings region. This is a
-preflight check, not proof of an upgrade on physical hardware.
+the factory partition described by the packaged ESP-IDF table. An otherwise
+valid layout that changes the released Beta 1 settings region warns without
+blocking publication. The warning appears at the top of the prerelease notes;
+back up the watch before flashing and be prepared to reconfigure it. Invalid
+layouts still fail. This check does not replace a physical upgrade test.
 To run this check against a local staging directory, use Python 3.11 or later:
 
 ```sh

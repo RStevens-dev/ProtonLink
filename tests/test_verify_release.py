@@ -79,6 +79,38 @@ class VerifyReleaseTests(unittest.TestCase):
         self.replace_app_offset("0x60000")
         release.verify_release(self.directory)
 
+    def run_verifier(self):
+        advisory_file = self.directory / "release-warnings.txt"
+        result = subprocess.run(
+            [sys.executable, release.__file__, self.directory, "--warnings-file", advisory_file],
+            capture_output=True, text=True,
+        )
+        return result, advisory_file
+
+    def test_valid_layout_reusing_old_settings_space_warns_without_failure(self):
+        self.watch[release.PARTITION_TABLE] = partition_fixture(
+            app=0x20000, app_size=0x10000, nvs_size=0x10000,
+        )
+        self.replace_app_offset("0x20000")
+        result, advisory_file = self.run_verifier()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("may overwrite", result.stderr)
+        self.assertIn("Back up the watch before flashing", advisory_file.read_text())
+        self.assertEqual(len((self.directory / "SHA256SUMS.txt").read_text().splitlines()), 3)
+
+    def test_setting_partition_resize_warns_even_without_app_overlap(self):
+        self.watch[release.PARTITION_TABLE] = partition_fixture(nvs_size=0x30000)
+        self.write_watch()
+        advisories = []
+        release.verify_release(self.directory, report_warning=advisories.append)
+        self.assertEqual(advisories, [release.SETTINGS_WARNING])
+
+    def test_existing_settings_region_emits_no_warning(self):
+        result, advisory_file = self.run_verifier()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(advisory_file.read_text(), "")
+
     def test_rejects_oversized_app(self):
         self.watch[release.PARTITION_TABLE] = partition_fixture(app_size=0x1000)
         self.watch[release.APPLICATION] = b"x" * 0x1001
@@ -107,7 +139,6 @@ class VerifyReleaseTests(unittest.TestCase):
         cases = (
             (valid[:16] + b"X" + valid[17:], "checksum mismatch"),
             (valid[:-1], "partition table length"),
-            (partition_fixture(nvs_size=0x30000), "changes the released NVS"),
             (partition_fixture(app=0x10000), "overlapping ESP-IDF partitions"),
             (partition_fixture(app=0xD00000), "partition range"),
             (partition_fixture(extra=((0, 0, 0x500000, 0x1000, b"other"),)),

@@ -33,13 +33,23 @@ jobs:
       - name: Package and verify release artifacts
         run: |
           (cd watch && zip -qr ../release/ProtonLink-Watch-ESP32-S3.zip .)
-          python3 source/scripts/verify_release.py release
+          python3 source/scripts/verify_release.py release \
+            --warnings-file "$RUNNER_TEMP/protonlink-flash-warnings.txt"
       - name: Publish GitHub prerelease
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          cat > /tmp/protonlink-beta-notes.md <<'NOTES'
+          warnings_file="$RUNNER_TEMP/protonlink-flash-warnings.txt"
+          : > /tmp/protonlink-beta-notes.md
+          if [ -s "$warnings_file" ]; then
+            {
+              echo '> [!WARNING]'
+              sed 's/^/> /' "$warnings_file"
+              echo
+            } >> /tmp/protonlink-beta-notes.md
+          fi
+          cat >> /tmp/protonlink-beta-notes.md <<'NOTES'
           Asset-driven beta with 16 native views. Includes the two-second Field Lock, Audio Options, inline Music controls, three Sensors pages, and offline Connection setup.
 
           The Waveshare ESP32-S3-Touch-AMOLED-2.06 build enables the supported watch commands. Field Lock, live telemetry, and equipment capability checks govern availability. Enter Attenuator settings on the watch. Pack configuration such as era, smoke and vibration is managed from mobile.
