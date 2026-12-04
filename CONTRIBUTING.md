@@ -17,9 +17,12 @@ For documentation changes, check local links, exact UI labels, and distinctions 
 Use an existing issue or open one before substantial work. Record the
 problem, acceptance checks and any decision a future maintainer will need.
 Link the relevant issue from the change or pull request. When the work is
-verified, add what changed, what passed, and what remains untested before
-closing it. Track outstanding physical bench work separately; simulated
-results do not resolve a hardware-acceptance issue.
+verified, record what changed, which software checks passed, and any known
+limits before closing it. A pending physical test does not block development
+on `dev` or closure of a software issue that meets its software criteria.
+Move outstanding hardware checks to the [physical bench tracker](https://github.com/RStevens-dev/ProtonLink/issues/35).
+Builds and simulated results do not establish physical compatibility or
+release readiness.
 
 ## Reporting a bug
 
@@ -35,6 +38,6 @@ to redistribute. See [branding provenance](docs/BRANDING.md).
 
 For a rig test, use the [hardware acceptance checklist](docs/ROADMAP.md#hardware-acceptance-checklist)
 and record pass, fail or not run with the exact board and firmware versions.
-Post to [the compatibility tracker](https://github.com/RStevens-dev/ProtonLink/issues/40)
+Post to [the physical bench tracker](https://github.com/RStevens-dev/ProtonLink/issues/35)
 or use the rig-test issue form when available. Omit credentials, private
 network identifiers and backup images. Do not count simulation as a rig test.

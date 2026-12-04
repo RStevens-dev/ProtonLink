@@ -20,21 +20,27 @@ up to date. The [historical roadmap](archive/ROADMAP_PRE_2.0.md) is retained.
 
 Use [the roadmap tracker](https://github.com/RStevens-dev/ProtonLink/issues/36)
 to follow the owner-facing work. Start with setup and distribution, then expand
-hardware evidence and field usability. Issue state reflects verified work, not
-just an implementation landing in `dev`.
+hardware evidence and field usability. Develop and merge on `dev` without
+waiting for physical equipment. Close software issues on appropriate automated,
+simulated or manual software checks. Track all physical validation in
+[issue #35](https://github.com/RStevens-dev/ProtonLink/issues/35), and keep
+unverified hardware claims and release approval separate from software closure.
 
 - [Editable theme downloads and proof sheets](https://github.com/RStevens-dev/ProtonLink/issues/37)
 - [Compatibility and first connection](https://github.com/RStevens-dev/ProtonLink/issues/38)
 - [Browser install, upgrade and recovery](https://github.com/RStevens-dev/ProtonLink/issues/39)
-- [Rig validation and volunteer test checklist](https://github.com/RStevens-dev/ProtonLink/issues/40)
+- [GPStar compatibility matrix and rig report instructions](https://github.com/RStevens-dev/ProtonLink/issues/40)
 - [Connection state and capability explanations](https://github.com/RStevens-dev/ProtonLink/issues/41)
 - [Shareable diagnostics](https://github.com/RStevens-dev/ProtonLink/issues/42)
-- [Convention display, battery and reconnect tests](https://github.com/RStevens-dev/ProtonLink/issues/43)
+- [Convention display, battery and simulated reconnect tests](https://github.com/RStevens-dev/ProtonLink/issues/43)
 - [Rig profiles and settings portability](https://github.com/RStevens-dev/ProtonLink/issues/44)
 - [Guided simulator walkthroughs](https://github.com/RStevens-dev/ProtonLink/issues/45)
 - [Owner release notes, licensing and contributions](https://github.com/RStevens-dev/ProtonLink/issues/46)
 
 ## Hardware acceptance checklist
+
+Record physical results in [issue #35](https://github.com/RStevens-dev/ProtonLink/issues/35).
+An unchecked item here does not block software work on `dev`.
 
 Before the session, record the exact ProtonLink build and checksum, watch
 model/revision and touch controller, pack and wand revisions and firmware,
@@ -47,7 +53,9 @@ credentials and raw backups private.
 - [ ] While unlocked, disconnect and reconnect. Confirm rearm requires fresh status and that no in-flight command is replayed.
 - [ ] Reconnect while locked. Confirm it stays locked and no command is sent.
 - [ ] Sync titles, apply a local override, and use two profiles. Reboot without erasing NVS; verify synced names, override precedence, and profile isolation.
-- [ ] Check offline UI, touch targets, alert legibility, and connection setup on the physical display.
+- [ ] Check first-run setup, offline UI, touch targets, Convention Display, and watch battery warnings, including outdoor legibility and use with gloves.
+- [ ] Test settings-only USB export/import and reboot; verify the destination profile and confirm credentials and other slots are unchanged.
+- [ ] Record GPStar II built-in Wi-Fi and Attenuator results separately. Document the exact boards, firmware, network path, and actual supported operations.
 - [ ] Verify a settings-preserving upgrade and record the recovery path. Do not count a simulator test as a bench result.
 
 Use the [firmware guide](../firmware/README.md) to select the matching build

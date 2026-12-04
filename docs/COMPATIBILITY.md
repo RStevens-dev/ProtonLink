@@ -27,4 +27,4 @@ For a changed command, check its HTTP method, route, required pack state and rep
 See also [GPStar hardware capability audit](GPSTAR_HARDWARE_CAPABILITIES.md). Treat untested capabilities as implemented or unknown, not hardware verified.
 
 
-Use the [rig test report form](https://github.com/RStevens-dev/ProtonLink/issues/new?template=rig-verification.yml) to contribute a tested combination. Until this form is promoted to the default branch, use [the compatibility issue](https://github.com/RStevens-dev/ProtonLink/issues/40).
+Use the [rig test report form](https://github.com/RStevens-dev/ProtonLink/issues/new?template=rig-verification.yml) to contribute a tested combination. Until this form is promoted to the default branch, use [the physical bench tracker](https://github.com/RStevens-dev/ProtonLink/issues/35).
