@@ -1,6 +1,7 @@
 #pragma once
 
 #include <stdbool.h>
+#include "link_display.h"
 
 typedef struct {
     char ssid[33];
@@ -23,6 +24,8 @@ bool pl_discovery_request(void);
 int pl_discovery_snapshot(char *out,size_t cap);
 
 const char *pl_wifi_status_text(void);
+pl_link_stage_t pl_link_stage(void);
+bool pl_last_status_age(unsigned *seconds);
 
 bool pl_reconnecting(void);
 

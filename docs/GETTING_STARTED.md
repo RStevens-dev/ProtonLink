@@ -40,8 +40,8 @@ These are **example addresses on the gear's own Wi-Fi**. On a router or hotspot,
 ## Connect and use your pack
 
 1. Put your GPStar equipment in its normal operating configuration. A phone or computer on the same network should be able to load the GPStar web page over **HTTP** and show current equipment status.
-2. On the offline watch, open **Connection**. Enter the Wi-Fi name, password, and **Status URL** from your network path above. Choose **Save & Restart**.
-3. Verify the watch shows fresh status for the intended pack. A phone reporting “no internet” on a private GPStar network can be normal. If status fails, confirm the network name and URL, turn off automatic network switching if your test device leaves the network, and check the GPStar web interface again.
+2. On the watch, open **Connection**. Scan for the Wi-Fi network or enter its name, then enter the password and **Status URL** from your network path above. Choose **Save & Restart**.
+3. Verify the Field Lock display reports fresh GPStar status for the intended pack. Wi-Fi connection by itself does not mean the watch can reach the pack. A phone reporting “no internet” on a private GPStar network can be normal. If status fails, confirm the network name and URL, turn off automatic network switching if your test device leaves the network, and check the GPStar web interface again.
 4. For live control, unlock Field Lock when ready. Controls still depend on fresh status, what your equipment supports, and its current state. Skip unavailable controls and check the actual prop to confirm the result of a request. For an untested configuration, record your board and build plus what passed, failed, or wasn't run. Untested is not the same as confirmed support.
 
 The browser and Mac do not use the watch's connection settings. For those, follow the [local bridge setup](LIVE_INTEGRATION.md).

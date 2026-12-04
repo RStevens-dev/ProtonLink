@@ -6,7 +6,7 @@ identify the ESP32-S3 chip, but cannot distinguish all boards that use it.
 Use desktop Chrome or Edge and a USB data cable. Do not connect any other
 ESP32 device during installation or recovery.
 
-This tool is awaiting a physical bench test; see [issue #35](https://github.com/RStevens-dev/ProtonLink/issues/35).
+This tool is awaiting a [physical bench test](BROWSER_FLASHER_BENCH.md); results belong in [issue #35](https://github.com/RStevens-dev/ProtonLink/issues/35).
 The documented [command-line method](../firmware/README.md#install-a-release-zip)
 is a separate fallback. Nothing installs automatically when opening the page.
 

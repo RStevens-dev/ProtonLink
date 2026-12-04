@@ -1,0 +1,46 @@
+# Browser flasher bench record
+
+Use this checklist for [issue #35](https://github.com/RStevens-dev/ProtonLink/issues/35).
+The automated browser test substitutes fake USB and flash. It does not validate
+a real Waveshare watch, its bootloader timing, or a factory restore.
+
+## Before the session
+
+- Use the exact Waveshare ESP32-S3-Touch-AMOLED-2.06 model and a known-good USB
+  data cable. Do not attach a pack, wand, or other ESP32 board to the computer.
+- Record the candidate commit and release identifier, watch board revision and
+  reported flash capacity, operating system and Chrome or Edge version. Use
+  only approved artifacts and the checksum file from that same build.
+- Use an authorized spare or a watch approved for full recovery testing. Stop
+  if the device has unsupported flash protection, an unrecognized capacity,
+  unstable power, or a backup that cannot be verified. Do not use backup bypass.
+- Keep all raw flash images, logs containing personal data, and Wi-Fi settings
+  private. Publish observations, not originals. Use a disposable, non-sensitive
+  profile to check settings persistence.
+
+## Test and record
+
+Follow the [browser installer instructions](BROWSER_FLASHER.md). Mark each row
+**pass**, **fail**, or **not run**, and include what the watch actually did.
+Use a fresh page after changing sources. Do not intentionally unplug a device
+while it is writing.
+
+| Check | Expected observation | Result |
+| --- | --- | --- |
+| Board and USB connection | Browser finds the watch; flasher agrees with its documented ESP32-S3 capacity. | |
+| Full backup saved | Download completes with the exact displayed byte count; an independently computed SHA-256 matches the on-screen value. | |
+| Wrong checksum while selecting a release | Installer rejects the mismatch before any write. | |
+| Valid release and backup confirmation | Installer lists the correct images and keeps Install disabled until required confirmations are supplied. | |
+| Install and reboot | Install completes; reboot exits the bootloader and ProtonLink boots to Field Lock. | |
+| USB configuration | A compatible running build accepts test settings, applies after a separate restart, and does not echo the password in the UI or log. | |
+| Settings-preserving update | Reboot before and after a supported same-layout update; record whether the disposable settings remained intact. | |
+| Valid alternate layout, if applicable | A verified package with a different settings layout shows the advisory; do not write an unapproved image to test a warning. | |
+| Wrong recovery digest | Restore refuses before writing. | |
+| Exact original backup restored | Confirm recovery from this physical watch's own backup; reboot and confirm the prior application works. | |
+
+After a physical pass, note which browser/OS combinations actually passed.
+Do not publish the browser installer as the recommended path until those
+results are recorded. Keep the [command-line fallback](../firmware/README.md#install-a-release-zip)
+documented and independently usable. If a later hosted copy uses HTTPS,
+repeat startup, file selection and the USB chooser on that exact URL before
+advertising it; loading the page alone does not prove Web Serial is available.

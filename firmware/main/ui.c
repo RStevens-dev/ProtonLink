@@ -27,7 +27,7 @@
 #include <time.h>
 #include <math.h>
 
-static lv_obj_t *lock_label, *field, *library, *field_face, *display_page;
+static lv_obj_t *lock_label, *field_link_state, *field, *library, *field_face, *display_page;
 static pl_face_t selected_face=PL_FACE_PKE;
 static bool dynamic_faces, contact_labels=true, horizontal_gestures=true, convention_display;
 static int marquee_palette;
@@ -46,6 +46,7 @@ static pl_wifi_scan_t scan_view;
 static unsigned scan_offset;
 static bool discovery_wait;
 static void refresh_connection_tools(void);
+static void pack_live_text(lv_obj_t *label,const char *value);
 static void connection_setup(lv_event_t *event);
 static lv_obj_t *diagnostic_values[9], *sensor_values[12];
 static lv_obj_t *sensor_screen, *sensor_panes[3], *sensor_count, *sensor_previous, *sensor_next;
@@ -282,9 +283,9 @@ static void refresh(lv_timer_t *timer)
     }
     if(connection_state && active_page==connection_page) {
 #ifdef PROTONLINK_DESKTOP
-        lv_label_set_text(connection_state,ui_online?"EQUIPMENT LINKED":"OFFLINE");
+        pack_live_text(connection_state,ui_online?"SIMULATED STATUS RECEIVED":"OFFLINE SIMULATION");
 #else
-        const char *state=ui_online?"EQUIPMENT LINKED":pl_wifi_status_text();
+        const char *state=ui_online?"WI-FI OK / GPSTAR STATUS RECEIVED":pl_wifi_status_text();
         if(strcmp(lv_label_get_text(connection_state),state)) lv_label_set_text(connection_state,state);
 #endif
     }
@@ -306,11 +307,13 @@ static void refresh(lv_timer_t *timer)
             lv_obj_add_flag(field_face,LV_OBJ_FLAG_HIDDEN);
             lv_obj_remove_flag(approved_field_art,LV_OBJ_FLAG_HIDDEN);
             lv_obj_remove_flag(approved_watch[APPROVED_FIELD],LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(field_link_state,LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(lock_label,LV_OBJ_FLAG_HIDDEN);
         } else {
             lv_obj_remove_flag(field_face,LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(approved_field_art,LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(approved_watch[APPROVED_FIELD],LV_OBJ_FLAG_HIDDEN);
+            lv_obj_remove_flag(field_link_state,LV_OBJ_FLAG_HIDDEN);
             lv_obj_remove_flag(lock_label,LV_OBJ_FLAG_HIDDEN);
             pl_face_update(field_face,style,&s,stamp,date,reduced_motion || convention_display);
         }
@@ -1005,7 +1008,7 @@ static void connection_focus(lv_event_t *event)
     const unsigned limits[]={32,63,255};
     lv_label_set_text(connection_edit_title,titles[index]);
     lv_textarea_set_max_length(connection_edit_input,limits[index]);
-    lv_textarea_set_password_mode(connection_edit_input,false);
+    lv_textarea_set_password_mode(connection_edit_input,index==1);
     lv_textarea_set_text(connection_edit_input,lv_textarea_get_text(target));
     lv_keyboard_set_mode(connection_keyboard,LV_KEYBOARD_MODE_TEXT_LOWER);
     lv_keyboard_set_textarea(connection_keyboard,connection_edit_input);
@@ -1066,7 +1069,8 @@ static void connection_setup(lv_event_t *event)
     snprintf(connection_last_auto_url,sizeof(connection_last_auto_url),"http://%s/status",config.ssid);
     connection_loading=false;
     lv_textarea_set_placeholder_text(connection_fields[1],"Open network / tap to set password");
-    lv_label_set_text(connection_notice,config.password[0]?"WPA2-Personal / tap a field to edit":"Open Wi-Fi / tap a field to edit");
+    lv_label_set_text(connection_notice,!config.ssid[0]?"Start with Scan Wi-Fi or enter your network.":
+        config.password[0]?"Saved password kept for this network.":"Tap a field to edit your connection.");
     lv_keyboard_set_textarea(connection_keyboard,NULL);
     lv_obj_add_flag(connection_editor,LV_OBJ_FLAG_HIDDEN);
     show_page(connection_page);
@@ -1183,6 +1187,7 @@ static void create_connection_page(lv_obj_t *root)
     pl_ui_menu_title(connection_page,"PACK CONNECTION",58);
     connection_state=pl_ui_label_at(connection_page,"OFFLINE",0,61,MENU_AMBER);
     lv_obj_set_width(connection_state,410); lv_obj_set_style_text_align(connection_state,LV_TEXT_ALIGN_CENTER,0);
+    lv_obj_set_style_text_font(connection_state,&pl_mono_12,0);
     const char *const labels[] = {"Wi-Fi network name", "Password (blank for open Wi-Fi)", "http://192.168.1.2/status"};
     const int limits[] = {32, 63, 255};
     for (int i=0; i<3; ++i) {
@@ -1198,7 +1203,7 @@ static void create_connection_page(lv_obj_t *root)
         lv_obj_add_event_cb(input,connection_focus,LV_EVENT_CLICKED,NULL);
         if(i==0)lv_obj_add_event_cb(input,connection_ssid_changed,LV_EVENT_VALUE_CHANGED,NULL);
     }
-    lv_textarea_set_password_mode(connection_fields[1],false);
+    lv_textarea_set_password_mode(connection_fields[1],true);
     lv_textarea_set_password_show_time(connection_fields[1],0);
     lv_obj_add_event_cb(connection_fields[1],connection_password_change,LV_EVENT_VALUE_CHANGED,NULL);
     catalog_button(connection_page,"BACK",28,236,140,connection_action,0);
@@ -1209,6 +1214,9 @@ static void create_connection_page(lv_obj_t *root)
     catalog_button(connection_page,"OPEN WI-FI / CLEAR PASSWORD",28,320,354,connection_open_wifi,0);
     catalog_button(connection_page,"SCAN WI-FI",28,375,168,connection_scan,0);
     catalog_button(connection_page,"FIND PACK",210,375,172,connection_discover,0);
+    lv_obj_t *guide=pl_ui_label_at(connection_page,
+        "1. Join the GPStar network.\n2. Enter the device /status address.\n3. Save & Restart; look for PACK LIVE.\n   Field Lock stays on after restart.",28,423,MENU_TEXT);
+    lv_obj_set_width(guide,354); lv_obj_set_style_text_font(guide,&pl_mono_12,0);
     connection_editor=pl_ui_page_new(connection_page,MENU_BG);
     lv_obj_add_flag(connection_editor,LV_OBJ_FLAG_CLICKABLE);
     connection_edit_title=pl_ui_label_at(connection_editor,"EDIT",0,26,MENU_TEXT);
@@ -1447,7 +1455,7 @@ static void watch_header(lv_obj_t *label,const char *text,bool low)
     }
 }
 
-static void pack_watch_refresh(void)
+static void pack_watch_refresh(const char *link)
 {
     char wifi[32]="WI-FI --",power[24]="BAT --",line[68];
     bool low=false;
@@ -1463,7 +1471,7 @@ static void pack_watch_refresh(void)
     snprintf(wifi,sizeof(wifi),ui_online?"SIM LINK":"SIM OFF");
     snprintf(power,sizeof(power),"SIM BAT 78%%");
 #endif
-    snprintf(line,sizeof(line),"%s  |  %s",ui_online?(convention_display?"PACK LINK":wifi):"NO PACK LINK",power);
+    snprintf(line,sizeof(line),"%s  |  %s",ui_online&&!convention_display&&active_page!=field?wifi:link,power);
     watch_header(pack_watch_status,line,low);
     bool show_connection=connection_entry_available();
     for(int i=0;i<3;i++) {
@@ -1471,34 +1479,48 @@ static void pack_watch_refresh(void)
         else lv_obj_add_flag(connection_entries[i],LV_OBJ_FLAG_HIDDEN);
     }
     for(int i=0;i<APPROVED_COUNT;i++)
-        watch_header(approved_watch[i],i==APPROVED_FIELD && show_connection ? (low?"LOW BAT":"OFFLINE") : line,low);
+        watch_header(approved_watch[i],i==APPROVED_FIELD && show_connection ? (low?"LOW BAT":link) : line,low);
+    watch_header(field_link_state,line,low);
 }
 static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
 {
     if(!v2_pack) return;
     bool alarm=ui_online && (s->lockout || !strcmp(s->cyclotron,"Critical") || !strcmp(s->cyclotron,"Warning") || !strcmp(s->temperature,"Venting"));
-    for(int i=0;i<5;i++) {
-        if(!v2_headers[i]) continue;
-        lv_label_set_text(v2_headers[i],!ui_online?
+    char last_seen[16];
+    bool seen=false;
+    unsigned age=0;
+    pl_link_stage_t stage=PL_LINK_UNAVAILABLE;
 #ifndef PROTONLINK_DESKTOP
-        (pl_reconnecting()?"RECONNECTING":"LINK LOST"):
-#else
-        "LINK LOST":
-#endif
-        alarm?"CHECK EQUIPMENT":s->firing?"FIRING":busy?"SYNCING":notice && lv_tick_elaps(notice_at)<2500?notice:armed?"LINKED":"READ ONLY");
-        lv_obj_set_style_text_color(v2_headers[i],lv_color_hex(alarm?MENU_ALERT:MENU_MUTED),0);
+    if(!ui_online) {
+        seen=pl_last_status_age(&age);
+        stage=pl_link_stage();
     }
+#endif
+    const char *link=pl_link_caption(stage,ui_online,seen,age,last_seen,sizeof(last_seen));
+    const char *blocked=pl_link_controls(ui_online,field_locked,armed,busy);
+    const char *details=blocked;
+    if(!blocked) {
+        if(notice && lv_tick_elaps(notice_at)<2500) details=notice;
+        else if(!s->transition_known && !s->legacy_superhero) details="PACK STATE UNSUPPORTED";
+        else if(alarm || s->ramping) details="PACK NOT READY";
+        else if(s->firing) details="FIRING / CONTROLS WAIT";
+        else if(!pl_command_path(s->pack_on?PL_STOP:PL_START,s)) details="PACK NOT READY";
+        else details=s->pack_on?"PACK ON / START BLOCKED":"START ONLY / PACK OFF";
+    }
+    pack_live_text(v2_headers[0],details);
+    lv_obj_set_style_text_color(v2_headers[0],lv_color_hex(alarm?MENU_ALERT:MENU_MUTED),0);
     if(active_page==v2_pack) {
-        const char *status=!ui_online?"LINK LOST":alarm?"CHECK EQUIPMENT":
+        const char *status=!ui_online?link:alarm?"CHECK EQUIPMENT":
                           s->firing?"FIRING":s->pack_on?"PACK ACTIVE":"PACK STANDBY";
         char readout[64];
-        if(ui_online && s->power_level>=1 && s->power_level<=5)
+        if(!ui_online && seen) snprintf(readout,sizeof(readout),"STATUS STALE\n%s",link);
+        else if(ui_online && s->power_level>=1 && s->power_level<=5)
             snprintf(readout,sizeof(readout),"%s\nPOWER LEVEL %d",status,s->power_level);
         else snprintf(readout,sizeof(readout),"%s",status);
         pack_live_text(v2_status,readout);
-        lv_obj_set_style_text_color(v2_status,lv_color_hex(alarm?MENU_ALERT:0x91f59a),0);
+        lv_obj_set_style_text_color(v2_status,lv_color_hex(alarm?MENU_ALERT:!ui_online?MENU_AMBER:0x91f59a),0);
     }
-    pack_watch_refresh();
+    pack_watch_refresh(link);
     for(int i=0;i<3;i++) {
         bool disabled=!armed || busy || !pl_command_path(i,s);
         lv_obj_set_state(v2_pack_buttons[i],LV_STATE_DISABLED,disabled);
@@ -1817,6 +1839,8 @@ void protonlink_ui_create(void)
     lv_image_set_src(approved_field_art,&pl_approved_field_lock);
     lv_obj_remove_flag(approved_field_art,LV_OBJ_FLAG_CLICKABLE);
     approved_watch[APPROVED_FIELD]=pl_ui_label_at(field,"",126,33,0x91f59a);
+    field_link_state=pl_ui_label_at(field,"",18,18,MENU_ACTIVE);
+    lv_obj_add_flag(field_link_state,LV_OBJ_FLAG_HIDDEN);
     lock_label=pl_ui_label_at(field,"HOLD TO UNLOCK",0,0,MENU_AMBER);
     lv_obj_set_width(lock_label,370);
     lv_obj_set_style_bg_opa(lock_label,LV_OPA_TRANSP,0);

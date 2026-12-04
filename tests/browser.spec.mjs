@@ -352,3 +352,85 @@ test('browser settings portability strips addresses and requires opt-in before r
  await expect(page.locator('#packList')).not.toContainText('untrusted-network.local');
  expect(bridgeRequests).toBe(0);
 });
+
+test('flasher mock USB verifies backup, advisory layout, write offsets, and restore digest', async ({page}) => {
+ const {createHash}=await import('node:crypto');
+ const {JSZip}=await import('../flasher/vendor/usb.js');
+ const zipName='ProtonLink-Watch-ESP32-S3.zip';
+ const boot='bootloader/bootloader.bin', tableName='partition_table/partition-table.bin', app='protonlink_watch.bin';
+ const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const table=Buffer.alloc(0xc00,255);
+ for(const [i,[type,subtype,offset,size]] of [[1,2,0x9000,0x10000],[1,1,0x19000,0x1000],[0,0,0x20000,0x10000]].entries()){
+  const o=i*32;table.writeUInt16LE(0x50aa,o);table[o+2]=type;table[o+3]=subtype;
+  table.writeUInt32LE(offset,o+4);table.writeUInt32LE(size,o+8);
+ }
+ table.writeUInt16LE(0xebeb,96);createHash('md5').update(table.subarray(0,96)).digest().copy(table,112);
+ const zip=new JSZip();
+ zip.file(boot,Uint8Array.of(0xe9));zip.file(tableName,table);zip.file(app,Uint8Array.of(0xe9));
+ zip.file('flasher_args.json',JSON.stringify({flash_files:{'0x0':boot,'0x8000':tableName,'0x20000':app},extra_esptool_args:{chip:'esp32s3'},flash_settings:{flash_mode:'dio',flash_freq:'80m',flash_size:'16MB'}}));
+ const bytes=await zip.generateAsync({type:'nodebuffer'});
+ const deviceSize=16*1024*1024;
+ const checksumFile=hash=>({name:'SHA256SUMS.txt',mimeType:'text/plain',buffer:Buffer.from(hash+'  '+zipName+'\n')});
+ await page.addInitScript(()=>{
+  window.mockWrites=[];
+  const serial=new EventTarget();
+  serial.requestPort=async()=>new EventTarget();
+  Object.defineProperty(navigator,'serial',{value:serial,configurable:true});
+ });
+ await page.route('**/flasher/app.js',async route=>{
+  const response=await route.fetch();
+  const original=await response.text();
+  if(!original.includes('./vendor/usb.js'))throw Error('Cannot install mock USB module');
+  await route.fulfill({response,body:original.replace('./vendor/usb.js','./mock-usb.js')});
+ });
+ await page.route('**/flasher/mock-usb.js',route=>route.fulfill({contentType:'text/javascript',body:`
+  export { JSZip, md5Bytes } from './vendor/usb.js';
+  export class Transport {constructor(port){this.device=port} async disconnect(){}}
+  export class ESPLoader {
+   async main(){return 'ESP32-S3 test double'}
+   async detectFlashSize(){return '16MB'}
+   async readFlash(offset,len,cb){cb(new Uint8Array(),len,len);return new Uint8Array(len)}
+   async after(){}
+   async writeFlash(opts){window.mockWrites.push({offsets:opts.fileArray.map(f=>f.address),eraseAll:opts.eraseAll,verify:typeof opts.calculateMD5Hash==='function'});}
+  }`}));
+ await page.goto('http://127.0.0.1:8765/flasher/');
+ await page.locator('#board').check();
+ await page.locator('#connect').click();
+ await expect(page.locator('#state')).toContainText('CONNECTED / BOOTLOADER');
+ await page.locator('#zip').setInputFiles({name:zipName,mimeType:'application/zip',buffer:bytes});
+ await page.locator('#sums').setInputFiles(checksumFile('0'.repeat(64)));
+ await expect(page.locator('#detail')).toContainText('SHA-256 mismatch');
+ await expect(page.locator('#install')).toBeDisabled();
+ await page.locator('#sums').setInputFiles(checksumFile(sha256(bytes)));
+ await expect(page.locator('#state')).toContainText('FIRMWARE VALIDATED');
+ await expect(page.locator('#layoutWarning')).toBeVisible();
+ await page.locator('#replace').check();
+ await page.locator('#layoutConfirm').check();
+ await expect(page.locator('#install')).toBeDisabled();
+ const download=page.waitForEvent('download');
+ await page.locator('#backup').click();
+ const backup=await (await download).path();
+ const {readFile}=await import('node:fs/promises');
+ const saved=await readFile(backup);
+ expect(saved.length).toBe(deviceSize);
+ const hash=sha256(saved);
+ await expect(page.locator('#backupInfo')).toContainText(hash);
+ await page.locator('#saved').check();
+ await expect(page.locator('#install')).toBeEnabled();
+ await page.locator('#layoutConfirm').uncheck();
+ await expect(page.locator('#install')).toBeDisabled();
+ await page.locator('#layoutConfirm').check();
+ await page.locator('#install').click();
+ await expect(page.locator('#state')).toContainText('WRITE COMPLETE');
+ expect(await page.evaluate(()=>window.mockWrites)).toEqual([{offsets:[0,0x8000,0x20000],eraseAll:false,verify:true}]);
+ await page.locator('#restoreFile').setInputFiles(backup);
+ await page.locator('#restoreDigest').fill('0'.repeat(64));
+ await page.locator('#restoreConfirm').check();
+ await page.locator('#restore').click();
+ await expect(page.locator('#detail')).toContainText('Backup checksum mismatch');
+ expect(await page.evaluate(()=>window.mockWrites.length)).toBe(1);
+ await page.locator('#restoreDigest').fill(hash);
+ await page.locator('#restore').click();
+ await expect(page.locator('#state')).toContainText('WRITE COMPLETE');
+ expect(await page.evaluate(()=>window.mockWrites.at(-1))).toEqual({offsets:[0],eraseAll:false,verify:true});
+});
