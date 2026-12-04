@@ -45,3 +45,5 @@ python tools/visual-editor/export_pack.py --browser-out simulator/approved-asset
 The generated ES module contains no executable equipment actions and is committed for static GitHub Pages and the loopback bridge. Regenerate it whenever the editor project or export processing changes.
 
 The browser Display menu uses the native Beta 1 row layout. Swipe navigation is functional and saved locally; face selection, dynamic faces, PKE contact labels and marquee palette are explicitly disabled as native-only until supported by the approved renderer. Obsolete side-panel face and ambient controls are removed; browser presentation inspection is separate from watch settings.
+
+The browser library uses separate Search and Track Tools screens with native row geometry. Search and local title editing run within the watch; browser file import, profiles and playlist management open existing local panels. Live title overrides are not persisted by this browser implementation, so live editing/import/profile actions are disabled. Device title sync uses the existing read-only discovery path.

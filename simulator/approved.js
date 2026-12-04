@@ -2,7 +2,7 @@
 import {escapeHTML as esc} from './library.js';
 
 export const approvedPages=["native-field","native-pack","native-audio","native-music","native-more",
- "native-stream","native-sensors","native-diagnostics","native-power","native-audio-options","library","settings","display"];
+ "native-stream","native-sensors","native-diagnostics","native-power","native-audio-options","library","track-tools","catalog-search","catalog-title","settings","display"];
 export const approvedOrder=["native-pack","native-audio","native-music","native-stream","native-more"];
 const dockNames=["Pack","Audio","Music","More"], channels=["master","effects","music"];
 const streams=["Proton","Stasis","Slime","Meson","Spectral","Halloween","Christmas","Custom"];
@@ -69,13 +69,35 @@ export function approvedMarkup(assets,page,ctx){
   content=text([20,12,370,30],"AUX TRACK DATABASE","approved-center")+
    menu([30,49,350,39],"RETURN TO MUSIC","go:native-music")+
    menu([30,96,170,34],ctx.libraryFilter==="favorites"?"FAVORITES":"ALL TRACKS","libraryfilter:toggle")+
-   menu([210,96,170,34],ctx.favorite?"UNSTAR CURRENT":"STAR CURRENT","starcurrent",!s.first)+
-   menu([30,141,170,34],"SEARCH / TRACK TOOLS","trackmanager")+
-   menu([210,141,170,34],"TRACK PROFILES","fieldsetup")+
+   menu([210,96,170,34],ctx.favorite?"UNSTAR CURRENT":"STAR CURRENT","starcurrent",!ctx.currentTrackValid)+
+   menu([30,141,170,34],"SEARCH","catalogsearch")+
+   menu([210,138,170,34],"TRACK TOOLS","go:track-tools")+
    text([30,184,350,20],online?trackTitle:"TRACK UNAVAILABLE","approved-small");
-  ctx.ids.slice(ctx.libraryOffset,ctx.libraryOffset+7).forEach((id,i)=>{content+=menu([30,205+i*32,350,30],id+"  "+ctx.titleFor(id),"track:"+id,!enabled("track"),id===s.track)});
+  ctx.ids.slice(ctx.libraryOffset,ctx.libraryOffset+7).forEach((id,i)=>{content+=menu([30,205+i*32,350,30],(id===s.track?"> ":"  ")+String(id-s.first+1).padStart(2,"0")+"    "+ctx.titleFor(id)+"    "+id+(ctx.favorites.includes(id)?"  *":""),"track:"+id,!enabled("track"),id===s.track)});
   if(!ctx.ids.length)content+=text([30,246,350,36],"NO MATCHING TRACKS","approved-center");
   content+=menu([45,434,155,48],"PREVIOUS PAGE","librarypage:-1",ctx.libraryOffset===0)+menu([210,434,155,48],"NEXT PAGE","librarypage:1",ctx.libraryOffset+7>=ctx.ids.length);
+  break;
+ }
+ case "track-tools":{
+  const menu=(r,label,act,disabled=false)=>button(r,label,act,{visible:true,menu:true,disabled});
+  content=text([110,16,190,44],"TRACK TOOLS","approved-center")+
+    menu([36,16,72,45],"BACK","catalogback")+menu([302,16,72,45],"LOCK","lock")+
+    menu([24,79,362,45],"EDIT CURRENT TRACK TITLE","catalogtitle",!ctx.currentTrackValid||ctx.liveMode)+
+    menu([24,130,362,45],"IMPORT TITLES","trackmanager",ctx.liveMode)+
+    menu([24,181,362,45],"SYNC DEVICE TITLES","catalogsync",!ready||ctx.syncBusy)+
+    text([24,235,362,28],ctx.catalogNotice,"approved-small")+
+    text([24,265,362,28],ctx.liveMode?"LIVE / SESSION TITLES":"PROFILE: "+ctx.activePack,"approved-small")+
+    menu([24,309,362,45],"PROFILE TOOLS (BROWSER)","fieldsetup",ctx.liveMode)+
+    menu([24,393,362,46],"PLAYLIST TOOLS (BROWSER)","fieldsetup",ctx.liveMode);
+  break;
+ }
+ case "catalog-search":
+ case "catalog-title":{
+  const search=page==="catalog-search",menu=(r,label,act)=>button(r,label,act,{visible:true,menu:true});
+  content=text([24,16,362,40],search?"SEARCH TRACKS":"EDIT CURRENT TRACK TITLE","approved-center")+
+    '<textarea id="approvedCatalogInput" aria-label="'+(search?"Track search":"Track title")+'" maxlength="'+(search?80:180)+'" class="approved-catalog-input" style="'+position([24,63,362,101])+'">'+esc(ctx.catalogDraft)+'</textarea>'+
+    menu([24,186,174,45],"BACK","catalogcancel")+menu([212,186,174,45],"APPLY","catalogapply")+
+    text([24,248,362,58],search?"Search by title or track ID. Clear the search to show all tracks.":"Local title override. Blank restores the device title.","approved-small");
   break;
  }
  case "settings":
