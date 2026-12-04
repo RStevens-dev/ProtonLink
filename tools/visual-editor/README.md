@@ -66,3 +66,8 @@ new art; preview rendering is not a physical touch or legibility test.
   `pack-start-button-pressed.png`. Holding and pending remain runtime overlays.
 - Use `protonlink-visuals-<version-or-theme>.zip` for handoffs. Only rename your
   working source and the ZIP; do not change action IDs or runtime asset keys.
+
+## Original alternate artwork
+
+See [the three alternate packs](ALTERNATE_THEMES.md) to build or swap in
+Transit Dispatch, Cryogenic Response, or Containment Forge.
