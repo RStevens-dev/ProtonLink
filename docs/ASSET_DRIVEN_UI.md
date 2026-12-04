@@ -23,15 +23,19 @@ display performance. See [release gates](ROADMAP.md).
 
 ## Generate and edit the artwork
 
-Open `tools/visual-editor/index.html` in Chrome or Edge. Use Export asset project to save the editable JSON. Preserve the existing start/stop/vent action IDs and 1000 ms holds, four dock targets and two live bindings. To make an edited design the build source, commit the exported JSON as `tools/visual-editor/design.json`. Until that file exists the editor's built-in starter design is used. Native builds require the generated header; CI renders it with pinned Playwright and Pillow dependencies before compiling.
+Open the [visual theme kit guide](../tools/visual-editor/README.md) for the
+offline editor, editable project, naming scheme and review ZIP. The checked-in
+`tools/visual-editor/design.json` is the approved layered watch layout.
+Use **Replace screen art** for 410 × 502 raster backgrounds and **Replace
+color** for project-wide layer color changes. The original artwork remains the
+default. The exporter takes themes for Pack and seven supporting screens,
+while rejecting changes to bound controls, geometry, holds and telemetry.
 
-Local development:
-```sh
-python -m pip install playwright==1.51.0 Pillow==11.2.1
-python -m playwright install chromium
-python tools/visual-editor/export_pack.py
-```
-The exporter also accepts `--project path/to/design.json`, `--chromium /path/to/chromium` and `--out directory`. Default output is firmware/main/generated/. The generated assets are build products; do not manually edit the header. Build workflow artifacts retain the 410 x 502 preview, background, PNG command states, manifest, project JSON, and generated C header. Native image-based screens reuse the exported backgrounds and control geometry.
+Native builds require the generated headers; CI renders them with pinned
+Playwright and Pillow. The watch workflow also produces a visual review ZIP.
+It includes an offline editor, the editable working project, the separate
+Audio Options image, named exports, a manifest and a contact sheet. See
+[branding provenance](BRANDING.md) for the separate owner-supplied SVG.
 
 ## Browser visual parity
 
