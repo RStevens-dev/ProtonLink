@@ -1,8 +1,21 @@
 # Development workflow
 
-Production main is branch-published and is the sole permanent development branch. Create focused temporary feature, fix or cleanup branches from main and open pull requests to main. Require appropriate regression and native build checks before merging, then delete the merged branch. Preserve recovery points with tags, not standing branches. Release from an explicitly verified commit. Repository branch protection and automatic deletion of merged branches must be configured by the owner; no claim they are enabled. Native Pages publishing does not gate on CI. Hardware behavior is not validated by simulation.
+**`main`** is the release branch and the GitHub Pages source. **`dev`** is
+the shared integration branch. Reuse `dev` for development, keep individual
+changes scoped and linked to issues, and promote verified work from `dev`
+to `main` through a pull request. Use local topic branches when helpful;
+do not leave extra remote branches standing. Release from an explicitly
+verified commit. Historical work remains in commit history or recovery tags.
 
-The public cleanup uses small, independently reviewed PRs. Branch directly from current main; the historical cleanup is recorded in the [branch audit](BRANCH_AUDIT.md). See the [2.0 roadmap](ROADMAP.md). Browser markup lives in simulator/index.html, styles in simulator/styles.css and the application entry point in simulator/app.js; existing feature modules remain in place. The local bridge serves these assets without widening its equipment command allowlist.
+Regression and native build workflows run on both branches. Native Pages
+publishing remains independent of CI, and simulation does not establish
+physical behavior. The [historical branch audit](BRANCH_AUDIT.md) is retained
+for provenance; it is not the current branching policy.
+
+Browser markup lives in `simulator/index.html`, styles in
+`simulator/styles.css`, and the entry point in `simulator/app.js`.
+The [web flasher](BROWSER_FLASHER.md) is separate from the local GPStar
+bridge and has no equipment network access.
 
 ## Local checks
 

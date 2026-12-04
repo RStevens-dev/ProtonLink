@@ -1,6 +1,6 @@
 # Branch audit — single-main strategy (2026-12-02)
 
-**Historical audit.** The remote refs were checked on 2026-12-04: all four recovery tags resolve to the audited commits, and none of the removal candidates remains a branch. The web flasher is still a separate temporary branch. The execution notes below are retained for provenance; do not rerun the cleanup for this audit.
+**Historical audit.** The remote refs were checked on 2026-12-04: all four recovery tags resolve to the audited commits, and none of the removal candidates remains a branch. The web flasher was a separate temporary branch at the time of this audit. The later [two-branch development workflow](DEVELOPMENT.md) supersedes this plan. The execution notes below are retained for provenance; do not rerun the cleanup for this audit.
 
 Baseline: `c69855713fb5d82f3e8943f4e577118a83b1e4ea`. The original audit found 24 ancestors of main, three diverged branch names (two share the same commit), and main itself. Develop was fast-forwarded without losing work. The owner subsequently approved replacing the seven-branch retention plan with **main as the sole permanent branch**.
 

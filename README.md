@@ -23,6 +23,7 @@ for the tested build and remaining hardware checks.
 | Connect a computer to my pack | [Local bridge](docs/LIVE_INTEGRATION.md) |
 | Check equipment compatibility | [Compatibility](docs/COMPATIBILITY.md) |
 | Fix a problem | [Troubleshooting](docs/TROUBLESHOOTING.md) |
+| Install with a browser | [Web flasher preview](docs/BROWSER_FLASHER.md) |
 | Retheme the watch visuals | [Editable theme kit](tools/visual-editor/README.md) |
 | Develop or contribute | [Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) |
 

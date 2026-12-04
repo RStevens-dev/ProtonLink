@@ -10,7 +10,7 @@ difference between the published beta and development source.
 | GPStar compatibility | Legacy Gen 1 capture and pinned v6.2.2 API checks are in CI. Record exact rig revisions and do not generalize results to untested equipment. |
 | Firmware and browser | Keep the existing command guards and shared visual assets. Check display/touch, offline and reconnect behavior, and native-only vs browser-only UI. Track outstanding parity rather than adding a second renderer. |
 | Installation and distribution | Verify watch and both Mac packages, upgrade and recovery steps, and checksums. Version-qualified notes must identify tested and untested features. |
-| Project readiness | Resolve licensing and asset attribution with the owner. Keep main as the sole permanent branch and retain the verified historical tags. |
+| Project readiness | Resolve licensing and asset attribution with the owner. Keep `main` for releases and `dev` for integration; retain verified historical tags. |
 
 Do not enable unsupported controls, replay interrupted requests, or add a
 cloud-account requirement. Keep the current [documentation index](README.md)

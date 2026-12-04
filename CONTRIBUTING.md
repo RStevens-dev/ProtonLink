@@ -2,7 +2,7 @@
 
 You do not need physical equipment to contribute. Start with the browser simulator or native desktop simulator, and keep live commands opt-in.
 
-- Branch from main, open a focused pull request with the problem, proposed change and how it was tested, then delete the temporary branch after merging.
+- Reuse `dev` for integration and keep `main` for verified releases. Link each focused change to its issue, and use a reviewed `dev` → `main` pull request to promote a release.
 - Keep visual changes consistent with the approved asset-driven interface.
 - Never bypass Field Lock, fresh telemetry checks or GPStar capability guards.
 - Use sanitized equipment fixtures; do not include Wi-Fi passwords, private network details or personal logs.
@@ -11,6 +11,15 @@ You do not need physical equipment to contribute. Start with the browser simulat
 Run `npm test` and `python3 -m unittest discover -s tests` from the repository root. See [development](docs/DEVELOPMENT.md) and [firmware setup](firmware/README.md) for native and browser build steps. GitHub Actions runs additional checks on PRs. The project license remains an owner decision; do not submit third-party artwork or code without clear permission and attribution.
 
 For documentation changes, check local links, exact UI labels, and distinctions between the published prerelease, current source, simulation and hardware observations. Start with the [documentation index](docs/README.md).
+
+## Track work in GitHub Issues
+
+Use an existing issue or open one before substantial work. Record the
+problem, acceptance checks and any decision a future maintainer will need.
+Link the relevant issue from the change or pull request. When the work is
+verified, add what changed, what passed, and what remains untested before
+closing it. Track outstanding physical bench work separately; simulated
+results do not resolve a hardware-acceptance issue.
 
 ## Reporting a bug
 

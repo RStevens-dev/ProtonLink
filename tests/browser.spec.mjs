@@ -272,3 +272,25 @@ test('visual editor keeps each artwork draft while changing presets', async ({pa
   expect(await page.evaluate(()=>current().els[0].text)).toBe('unsaved working draft');
   expect(await page.evaluate(()=>project.themeAudioOptions)).toMatch(/^data:image\/webp;base64,/);
 });
+
+test('browser flasher is served locally and starts with every write disabled', async ({page}) => {
+ const calls=[];
+ await page.addInitScript(()=>{
+   Object.defineProperty(navigator,'serial',{value:new EventTarget(),configurable:true});
+ });
+ await page.route('**/*',route=>{
+   if(!route.request().url().startsWith('http://127.0.0.1:8765/')){
+     calls.push(route.request().url());return route.abort();
+   }
+   return route.continue();
+ });
+ await page.goto('http://127.0.0.1:8765/flasher/');
+ await expect(page.locator('#install')).toBeDisabled();
+ await expect(page.locator('#restore')).toBeDisabled();
+ await expect(page.locator('#connect')).toBeDisabled();
+ await page.locator('#board').check();
+ await expect(page.locator('#connect')).toBeEnabled();
+ await expect(page.locator('#install')).toBeDisabled();
+ await expect(page.locator('#restore')).toBeDisabled();
+ expect(calls).toEqual([]);
+});

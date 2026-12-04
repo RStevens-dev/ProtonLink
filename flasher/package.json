@@ -1,0 +1,16 @@
+{
+  "name": "protonlink-browser-flasher",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "vendor": "esbuild usb-vendor.js --bundle --minify --format=esm --platform=browser --legal-comments=linked --outfile=vendor/usb.js && node normalize-vendor.js"
+  },
+  "dependencies": {
+    "@noble/hashes": "1.8.0",
+    "esptool-js": "0.7.1",
+    "jszip": "3.10.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

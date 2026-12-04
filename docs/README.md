@@ -6,7 +6,7 @@ source, and physical validation.
 
 | Goal | Read |
 | --- | --- |
-| Set up a watch or run the native Mac simulator | [Firmware and Mac setup](../firmware/README.md) |
+| Set up a watch or run the native Mac simulator | [Firmware and Mac setup](../firmware/README.md), [web flasher preview](BROWSER_FLASHER.md) |
 | Connect to a GPStar Attenuator or diagnose a link | [Live integration](LIVE_INTEGRATION.md), [Troubleshooting](TROUBLESHOOTING.md) |
 | Check whether a device or feature is supported | [Compatibility](COMPATIBILITY.md), [hardware capabilities](GPSTAR_HARDWARE_CAPABILITIES.md), [Gen 1 model](EQUIPMENT.md) |
 | Use the track library, field tools or browser bench | [Track library](TRACK_LIBRARY.md), [field setup](FIELD_SETUP.md), [simulator lab](LAB.md), [communications model](COMMUNICATIONS.md), [display and sessions](IMMERSION.md) |
