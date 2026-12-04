@@ -9,3 +9,8 @@ The physical watch reads /config/device through its configured equipment connect
 Upstream reference: https://github.com/GPStarTechnologies/GPStar-Core-Source/blob/1a5601b7aaacd6839ed4423051ddc08680303b44/source/Attenuator/assets/index.js (getDevicePrefs and updateTrackListing).
 
 See [release status](RELEASE_STATUS.md) and the [physical checklist](ROADMAP.md#hardware-acceptance-checklist) for reboot testing.
+
+The watch profile name identifies a **local library**, not the live Wi-Fi
+connection. Switching libraries does not switch the GPStar device or rearm
+commands for another pack. To move local titles, favorites, playlists, and the
+watch face between compatible watches, use the [settings-only USB transfer](BROWSER_FLASHER.md#move-settings-to-another-watch).

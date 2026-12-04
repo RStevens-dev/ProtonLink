@@ -1,4 +1,5 @@
 #include "catalog.h"
+#include "cJSON.h"
 #include <assert.h>
 #include <string.h>
 
@@ -31,5 +32,24 @@ int main(void)
     assert(pl_catalog_profile()==0);
     title_is(500,"Saving the day");
     title_is(501,"My override");
+    const int slot=pl_catalog_profile();
+    pl_catalog_name_profile("Portable test");
+    assert(pl_catalog_edit(500,"Local portable title"));
+    pl_catalog_star(500);
+    assert(pl_catalog_save_playlist(2,"Parade","500, 501",500,514));
+    cJSON *portable=pl_catalog_portable_export();
+    assert(portable && pl_catalog_portable_valid(portable));
+    pl_catalog_name_profile("Changed");
+    assert(pl_catalog_edit(500,"Changed"));
+    assert(pl_catalog_portable_apply(portable));
+    assert(pl_catalog_profile()==slot);
+    assert(!strcmp(pl_catalog_profile_name(),"Portable test"));
+    title_is(500,"Local portable title");
+    assert(pl_catalog_favorite(500));
+    assert(pl_catalog_playlist_track(2,1)==501);
+    cJSON_AddBoolToObject(portable,"unlocked",true);
+    assert(!pl_catalog_portable_apply(portable));
+    title_is(500,"Local portable title");
+    cJSON_Delete(portable);
     return 0;
 }

@@ -29,3 +29,10 @@ void pl_catalog_name_profile(const char *name);
 const char *pl_catalog_playlist_name(int slot);
 int pl_catalog_playlist_track(int slot, int offset);
 bool pl_catalog_save_playlist(int slot, const char *name, const char *ids, int first, int last);
+
+/* Used under the same display lock as UI catalog operations. Transfers only
+ * the active slot's local metadata, never the device-synced track cache. */
+struct cJSON;
+struct cJSON *pl_catalog_portable_export(void);
+bool pl_catalog_portable_valid(const struct cJSON *data);
+bool pl_catalog_portable_apply(const struct cJSON *data);

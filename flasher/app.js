@@ -1,3 +1,4 @@
+import {MAX_PORTABLE,parsePortable,readPortable,writePortable} from './portable.js';
 import {ESPLoader,Transport,JSZip,md5Bytes} from './vendor/usb.js';
 import {MAX_ZIP,openWatchZip,sha256} from './package.js';
 const $=id=>document.getElementById(id);
@@ -32,6 +33,7 @@ function refresh(){const ready=!!loader&&capacity>0&&!busy;
  $('cfgConnect').disabled=busy||cfgBusy||!!transport||!!cfgPort||!$('board').checked||!serialAvailable();
  $('cfgClose').disabled=cfgBusy||!cfgPort;
  $('cfgFields').disabled=cfgBusy||!cfgPort;
+ $('portableImport').disabled=cfgBusy||!cfgPort||!$('portableConfirm').checked||!$('portableFile').files[0];
  for(const id of ['zip','sums','restoreFile','restoreDigest','board','replace','restoreConfirm','layoutConfirm']) $(id).disabled=busy||(id==='board'&&!!transport);
 }
 async function operation(fn){if(busy)return;busy=true;active=true;started=phaseStarted=lastActivity=clock();transferStarted=0;received=total=0;transferLabel='';progress(NaN);$('timeline').replaceChildren();metrics();refresh();try{await fn()}catch(e){log('ERROR: '+e.message);status('ERROR — inspect log',e.message);progress(NaN);}finally{finishedElapsed=(clock()-started)/1000;active=false;busy=false;metrics();refresh()}}
@@ -100,6 +102,27 @@ async function cfgRun(fn){if(cfgBusy||busy)return;cfgBusy=true;refresh();try{awa
 async function cfgGet(){cfgStatus('Reading saved settings...');const r=await cfgRequest('get');if(r.state!=='ok')throw Error(r.state);$('cfgSsid').value=r.ssid;$('cfgUrl').value=r.url;$('cfgMode').value='keep';$('cfgPassword').value='';$('cfgPasswordRow').hidden=true;cfgStatus(r.password_saved?'Settings loaded · password saved on device':'Settings loaded · no saved password');}
 async function cfgDisconnect(){const port=cfgPort;const reader=cfgReader;const writer=cfgWriter;cfgReader=null;cfgWriter=null;try{if(reader){await reader.cancel();await cfgReadLoop;reader.releaseLock();}}finally{try{if(writer)writer.releaseLock();}finally{if(port)await port.close();cfgPort=null;cfgReadLoop=null;}}$('cfgPassword').value='';cfgStatus('Disconnected');}
 $('cfgConnect').onclick=()=>cfgRun(async()=>{if(transport)throw Error('Disconnect flasher first');try{cfgPort=await navigator.serial.requestPort();await cfgPort.open({baudRate:115200});cfgReader=cfgPort.readable.getReader();cfgWriter=cfgPort.writable.getWriter();cfgReadLoop=cfgReadLines();await cfgGet();}catch(e){try{await cfgDisconnect()}catch{}throw e}});
+for(const id of ['portableFile','portableConfirm'])$(id).addEventListener('change',refresh);
+const portableProgress=(done,size)=>cfgStatus('Transferring watch settings · '+done+' / '+size+' bytes');
+$('portableExport').onclick=()=>cfgRun(async()=>{
+ cfgStatus('Preparing portable watch settings…');
+ const data=await readPortable(cfgRequest,portableProgress);
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}));
+ const link=document.createElement('a');link.href=url;link.download='protonlink-watch-settings.json';link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ cfgStatus('Settings exported. This file includes custom titles and names, but no Wi-Fi settings.');
+});
+$('portableImport').onclick=()=>cfgRun(async()=>{
+ const file=$('portableFile').files[0];
+ if(!file||!$('portableConfirm').checked)return;
+ if(file.size>MAX_PORTABLE)throw Error('Settings file is too large.');
+ const data=parsePortable(await file.text());
+ $('portableConfirm').checked=false;
+ cfgStatus('Validating portable watch settings…');
+ await writePortable(cfgRequest,data,portableProgress);
+ $('portableFile').value='';
+ cfgStatus('Profile settings saved. Restart the watch to apply the saved watch face.');
+});
 $('cfgClose').onclick=()=>cfgRun(cfgDisconnect);
 $('cfgRead').onclick=()=>cfgRun(cfgGet);
 $('cfgMode').onchange=()=>{$('cfgPasswordRow').hidden=$('cfgMode').value!=='replace';if($('cfgMode').value!=='replace')$('cfgPassword').value='';};

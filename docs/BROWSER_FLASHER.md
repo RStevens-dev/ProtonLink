@@ -59,6 +59,24 @@ from the exact same physical watch, with its recorded checksum and capacity.
 The installer cannot verify device identity from a raw backup. Raw recovery
 may not work on devices with encryption or other flash protections.
 
+## Move settings to another watch
+
+On a compatible development build, connect using **Configure running watch**
+and choose **Export watch settings**. This JSON contains the saved watch face
+and the current profile’s name, local track titles, favorites, and playlists.
+It excludes Wi-Fi names and passwords, device addresses, tracks synced from
+GPStar, and all other profile slots. Review your custom names before sharing it.
+
+On the destination watch, select the profile you want to replace, engage
+Field Lock, and export its current settings if you want a fallback. Connect
+over USB, choose the watch settings JSON, check the replacement warning, and
+choose **Import watch settings**. Restart the watch to apply the saved face.
+This transfer does not send commands to GPStar, change the active profile
+slot, or replace a full flash backup. If USB drops after the save starts,
+reconnect and export the destination settings to check what applied. If
+the profile saves but the face does not, the tool reports that separately.
+Files from the browser simulator and raw flash backups use different formats.
+
 ## Building the bundled dependencies
 
 Dependency versions are pinned in `flasher/package-lock.json`; bundled licenses

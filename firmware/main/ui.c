@@ -795,7 +795,7 @@ static void catalog_note(const char *text)
 
 static void refresh_profiles(void)
 {
-    lv_label_set_text_fmt(profile_label,"PROFILE %d / %d\n%s",pl_catalog_profile()+1,PL_PROFILE_COUNT,pl_catalog_profile_name());
+    lv_label_set_text_fmt(profile_label,"LOCAL LIBRARY %d / %d\n%s",pl_catalog_profile()+1,PL_PROFILE_COUNT,pl_catalog_profile_name());
     for(int i=0;i<PL_PLAYLIST_LIMIT;i++) {
         const char *name=pl_catalog_playlist_name(i);
         lv_label_set_text_fmt(lv_obj_get_child(playlist_buttons[i],0),"%d   %s",i+1,*name?name:"Empty");
@@ -967,7 +967,7 @@ static void switch_profile(lv_event_t *e)
     library_offset=0;
     library_search[0]=0;
     refresh_profiles();
-    catalog_note(pl_catalog_saved() && pl_catalog_sync_saved()?"Pack library changed":"Storage full. Current library kept.");
+    catalog_note(pl_catalog_saved() && pl_catalog_sync_saved()?"Library changed; connection unchanged":"Storage full. Current library kept.");
 
 }
 

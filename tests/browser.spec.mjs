@@ -434,3 +434,53 @@ test('flasher mock USB verifies backup, advisory layout, write offsets, and rest
  await expect(page.locator('#state')).toContainText('WRITE COMPLETE');
  expect(await page.evaluate(()=>window.mockWrites.at(-1))).toEqual({offsets:[0],eraseAll:false,verify:true});
 });
+test('running watch transfers portable settings without touching Wi-Fi configuration',async({page})=>{
+ await page.addInitScript(()=>{
+  let controller;
+  const finish={name:'Loaner',titles:[{id:500,title:'Save the Day'}],favorites:'00'.repeat(512),playlists:[]};
+  const snapshot={format:'protonlink-watch-settings',version:1,watchFace:4,activeProfile:finish};
+  const encoder=new TextEncoder(),decoder=new TextDecoder();
+  let data=encoder.encode(JSON.stringify(snapshot));
+  let written;
+  window.portableOps=[];
+  const port={
+   readable:new ReadableStream({start(c){controller=c}}),
+   writable:new WritableStream({write(bytes){
+    const req=JSON.parse(decoder.decode(bytes).slice(6));
+    window.portableOps.push(req.op);
+    const reply={id:req.id,state:'ok'};
+    if(req.op==='get')Object.assign(reply,{ssid:'Private Wi-Fi',url:'http://fixture.local/status',password_saved:true});
+    if(req.op==='portable_read_begin')reply.size=data.length;
+    if(req.op==='portable_read')reply.hex=Array.from(data.subarray(req.offset,req.offset+384),b=>b.toString(16).padStart(2,'0')).join('');
+    if(req.op==='portable_write_begin')written=new Uint8Array(req.size);
+    if(req.op==='portable_write')written.set(Uint8Array.from(req.hex.match(/../g),h=>parseInt(h,16)),req.offset);
+    if(req.op==='portable_write_commit'){data=written;window.portableWritten=JSON.parse(decoder.decode(data));reply.state='saved_restart_required'}
+    controller.enqueue(encoder.encode('PLCFG '+JSON.stringify(reply)+'\n'));
+   }}),
+   async open(){},async close(){}
+  };
+  Object.defineProperty(navigator,'serial',{value:{requestPort:async()=>port,addEventListener(){}}});
+ });
+ await page.goto('http://127.0.0.1:8765/flasher/');
+ await page.locator('#board').check();
+ await page.locator('#cfgConnect').click();
+ await expect(page.locator('#cfgStatus')).toContainText('Settings loaded');
+ const downloaded=page.waitForEvent('download');
+ await page.locator('#portableExport').click();
+ const {readFile}=await import('node:fs/promises');
+ const text=await readFile(await (await downloaded).path(),'utf8');
+ expect(text).not.toMatch(/Private Wi-Fi|fixture\.local/);
+ const settings=JSON.parse(text);
+ settings.watchFace=9;
+ settings.activeProfile.titles[0].title='Remixed';
+ await page.locator('#portableFile').setInputFiles({name:'portable.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(settings))});
+ await expect(page.locator('#portableImport')).toBeDisabled();
+ await page.locator('#portableConfirm').check();
+ await page.locator('#portableImport').click();
+ await expect(page.locator('#cfgStatus')).toContainText('Profile settings saved');
+ expect(await page.evaluate(()=>window.portableWritten)).toEqual(settings);
+ const ops=await page.evaluate(()=>window.portableOps);
+ expect(ops.filter(x=>x==='portable_write_commit')).toHaveLength(1);
+ expect(ops).not.toContain('set');
+ expect(ops).not.toContain('restart');
+});
