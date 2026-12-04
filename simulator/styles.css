@@ -151,3 +151,5 @@
 
 /* The native Beta 1 lock caption is centered 16 px below the tile center. */
 #watch button.approved-lock-caption{font-size:16px;padding-top:32px;line-height:1;}
+
+#watch button.approved-hit[data-act="connection"]{font-size:16px;}

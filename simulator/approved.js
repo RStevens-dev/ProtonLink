@@ -21,11 +21,13 @@ export function approvedMarkup(assets,page,ctx){
  const enabled=(type,value)=>ready&&can(type,value);
  const status=!online?"LINK LOST":s.firing?"FIRING":s.lockout||["Critical","Warning"].includes(s.cyclotron)||s.temperature==="Venting"?"CHECK EQUIPMENT":s.pack?"PACK ACTIVE":"PACK STANDBY";
  const watchStatus=ctx.liveMode?(online?"LIVE LINK":"OFFLINE"):(online?"SIM LINK  |  SIM BAT 78%":"SIM OFF  |  SIM BAT 78%");
+ const connection=(r,tile=false)=>button(r,"CONNECTION","connection",{visible:true,image:img[tile?"approved-connection_tile":"approved-connection_compact"],pressed:img[tile?"approved-connection_tile":"approved-connection_compact"],lockCaption:tile});
+ const showConnection=!link;
  const nav=(rects,audio=false)=>rects.map((r,i)=>button(r,dockNames[i],"go:"+(audio&&i===1?"native-audio-options":["native-pack","native-audio","native-music","native-more"][i]))).join("");
  let background,content="";
  switch(page){
  case "native-field":
-  background="approved-field_lock";content=text([126,33,250,24],watchStatus,"approved-small");
+  background="approved-field_lock";content=showConnection?text([126,33,100,24],"OFFLINE","approved-small")+connection([234,21,144,46]):text([126,33,250,24],watchStatus,"approved-small");
   content+='<div id="approvedUnlock" class="approved-unlock" style="'+position(g.field_unlock[0])+'" aria-label="Hold to unlock"><span id="holdRing"></span></div>';
   break;
  case "native-pack":{
@@ -85,6 +87,7 @@ export function approvedMarkup(assets,page,ctx){
     content+=menu([24,78,362,45],"REDUCED MOTION: "+(ctx.reduceMotion?"ON":"OFF"),"motion")+
       menu([24,133,362,45],"DISPLAY SETTINGS","go:display")+text([24,192,362,18],"DEFAULT SCREEN","approved-small");
     approvedOrder.forEach((dest,i)=>content+=menu([24+73*i,211,70,44],["PACK","AUDIO","MUSIC","STREAM","MORE"][i],"sethome:"+dest,dest===ctx.home));
+    if(showConnection)content+=connection([24,266,144,46]);
     content+=text([24,342,362,28],"PROTONLINK / WATCH CONTROLLER","approved-small");
   }else{
     content+=menu([24,85,362,45],"REDUCED MOTION: "+(ctx.reduceMotion?"ON":"OFF"),"motion")+
@@ -94,7 +97,7 @@ export function approvedMarkup(assets,page,ctx){
  case "native-more":
   background="approved-more";content=text([126,33,250,24],watchStatus,"approved-small");
   ["native-stream","native-sensors","native-power","settings"].forEach((dest,i)=>content+=button(g.more_keys[i],["Stream","Sensors","Power","Setup"][i],"go:"+dest));
-  content+=button(g.more_keys[4],"FIELD LOCK","lock",{visible:true,lockCaption:true})+nav(g.more_dock);break;
+  content+=button(g.more_keys[4],"FIELD LOCK","lock",{visible:true,lockCaption:true})+(showConnection?connection(g.more_keys[5],true):"")+nav(g.more_dock);break;
  case "native-stream":
   background="approved-stream";content=text([126,33,250,24],watchStatus,"approved-small");
   {const [x,y,w,h]=g.stream_header[0];const i=streams.indexOf(s.stream);content+=text([x+4,y+1,w-8,h-6],online?(s.stream||"UNKNOWN").toUpperCase():"LINK LOST","approved-crt", "color:"+(streamColors[i]||"#91a6ac"));}
