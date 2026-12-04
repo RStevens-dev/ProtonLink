@@ -162,10 +162,10 @@ test('native display menu controls swipe navigation and identifies native-only s
  await page.reload();await unlock();await display();
  await expect(page.getByRole('button',{name:'SWIPE NAVIGATION: OFF',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'BACK',exact:true}).click();await page.getByRole('button',{name:'BACK',exact:true}).click();
- await page.getByRole('button',{name:'Music',exact:true}).click();
+ await page.locator('#watch').getByRole('button',{name:'Music',exact:true}).click();
  const swipe=async()=>{const r=await page.locator('#body').boundingBox();await page.mouse.move(r.x+r.width*.75,r.y+r.height*.14);await page.mouse.down();await page.mouse.move(r.x+r.width*.25,r.y+r.height*.14,{steps:6});await page.mouse.up()};
  await swipe();await expect(page.locator('#body')).toHaveAttribute('data-page','native-music');
  await display();await page.getByRole('button',{name:'SWIPE NAVIGATION: OFF',exact:true}).click();
- await page.getByRole('button',{name:'BACK',exact:true}).click();await page.getByRole('button',{name:'BACK',exact:true}).click();await page.getByRole('button',{name:'Music',exact:true}).click();
+ await page.getByRole('button',{name:'BACK',exact:true}).click();await page.getByRole('button',{name:'BACK',exact:true}).click();await page.locator('#watch').getByRole('button',{name:'Music',exact:true}).click();
  await swipe();await expect(page.locator('#body')).toHaveAttribute('data-page','native-stream');
 });
