@@ -15,7 +15,7 @@ from theme_kit import slug
 
 HERE = Path(__file__).resolve().parent
 THEMES = (
-    Theme("made-in-ms-paint", "Made in MS Paint", "PAINT", "UNTITLED - PAINT",
+    Theme("made-in-ms-paint", "Ghostbusters ’95", "GB95", "FIELD TERMINAL",
           "#c0c0c0", "#008080", "#dfdfdf", "#808080", "#000080", "#090909"),
     Theme("slimed-style", "Slimed Style", "ECTO", "CLASS V CONTACT",
           "#303928", "#10170c", "#2d3626", "#648735", "#a2e131", "#e5f9c2"),
@@ -30,43 +30,91 @@ def stroke_box(a, x, y, w, h, fill, upper, lower, width=3):
     a.path(f"M{x+w} {y} V{y+h} H{x}", stroke=lower, weight=width)
 
 
-GHOST = (
-    "....111111....",
-    "...11111111...",
-    "..1111111111..",
-    "..1131113111..",
-    "11113111311111",
-    "11111111111111",
-    "..1113331111..",
-    "..1113331111..",
-    "..1111111111..",
-    "..1111111111..",
-    "..111.11.111..",
-    "..11......11..",
+PKE_SPRITE = (
+    ".....................",
+    "..R...............R..",
+    "..S...............S..",
+    "...S.............S...",
+    "...SS...........SS...",
+    "....SS...AAA...SS....",
+    ".....SS.AAAAA.SS.....",
+    "......SABBBBAAS......",
+    ".......ABGGBBA.......",
+    ".......ABGGBBA.......",
+    ".......ABBBBAA.......",
+    "........AEEAA........",
+    ".........AA..........",
+    ".........ADA.........",
+    ".........ADA.........",
+    ".........ADA.........",
+    ".........ADA.........",
+    ".........AAA.........",
+)
+NO_GHOST_SPRITE = (
+    ".....RRRRRR.....",
+    "...RR......RR...",
+    "..RR..WWW...RR..",
+    ".RR..WWWWW...RR.",
+    ".R...WBWBW....R.",
+    "R..WWWWWWWWW...R",
+    "R.WWWWWWWWWWW..R",
+    "R..WWWWWWWWW...R",
+    "R...WWWWWWW....R",
+    "R...WWWWWWW....R",
+    "R....WWWWW.....R",
+    ".R...WWWWW....R.",
+    ".RR..WWW.....RR.",
+    "..RR........RR..",
+    "...RR......RR...",
+    ".....RRRRRR.....",
 )
 
 
 class PaintArt(Art):
-    """Period-correct flat pixels, 95 bevels and an intentionally crude sprite."""
+    """Ghostbusters field logistics interpreted as a Windows 95 utility."""
+
+    def sprite(self, x, y, sprite, palette, px):
+        width=len(sprite[0])*px
+        height=len(sprite)*px
+        ox,oy=int(x-width/2),int(y-height/2)
+        self.add('<g shape-rendering="crispEdges">')
+        for row,line in enumerate(sprite):
+            for col,key in enumerate(line):
+                if key != ".":
+                    self.rect(ox+col*px,oy+row*px,px,px,palette[key])
+        self.end()
+        return ox,oy,width,height
+
+    def no_ghost(self, x, y, px):
+        ox,oy,w,h=self.sprite(x,y,NO_GHOST_SPRITE,{"R":"#cc2625","W":"#fff","B":"#222"},px)
+        self.path(f"M{ox+3*px} {oy+3*px} L{ox+w-3*px} {oy+h-3*px}",
+                  stroke="#cc2625",weight=2.25*px)
+
+    def hazard(self, x, y, n):
+        self.rect(x,y,n*10,8,"#222")
+        for i in range(n):
+            m=x+i*10
+            self.path(f"M{m} {y+8} l5 -8 h5 l-5 8 Z","#f0c044")
 
     def bezel(self, section):
         self.rect(0, 0, 410, 502, "#008080")
         stroke_box(self, 8, 8, 394, 486, "#c0c0c0", "#fff", "#434343", 4)
         self.rect(19, 22, 83, 43, "#c0c0c0")
-        self.rect(23, 27, 12, 12, "#fff", "#444")
-        self.path("M25 36 l4 -8 5 8 Z", "#f600b6", "#000", 1.1)
-        self.text(40, 37, "PAINT", 12, "#000080", left=True, spacing=0)
-        self.text(24, 58, "File  Edit", 9, "#000", left=True, spacing=0)
+        self.no_ghost(39,43,2)
+        self.text(60, 41, "GB95", 11, "#000080", left=True, spacing=0)
+        self.text(60, 54, "NY HQ", 8, "#333", left=True, spacing=0)
         stroke_box(self, 107, 24, 274, 41, "#07110e", "#606060", "#fff", 2)
-        # Keep the 95 title bar above the Pack/Stream screen artwork cutouts.
+        # Keep the title strip above the unchanged live Pack and Stream cutouts.
         self.rect(19, 67, 372, 11, "#000080")
-        self.text(25, 75, section or "UNTITLED - PAINT", 9, "#fff", left=True, spacing=.15)
+        self.text(25, 75, "GHOSTBUSTERS / "+(section or "FIELD TERMINAL"), 9,
+                  "#fff", left=True, spacing=.15)
         for x,sign in ((349,"_"),(363,"□"),(377,"×")):
             stroke_box(self,x,68,9,8,"#c0c0c0","#fff","#404040",1)
             self.text(x+4.5,75,sign,7,"#000",spacing=0)
         self.path("M21 402 H389", stroke="#818181", weight=2)
-        self.rect(22, 477, 365, 9, "#eee")
-        self.text(28, 487, "Ready", 8, "#000", left=True, spacing=0)
+        self.rect(22, 477, 365, 10, "#eee")
+        self.text(28, 486, "ECTO FIELD SYSTEMS", 8, "#242424", left=True, spacing=.3)
+        self.hazard(273,478,10)
 
     def panel(self, x, y, w, h, status=None, active=False):
         stroke_box(self, x+1, y+1, w-2, h-2, "#c0c0c0", "#fff", "#343434", 3)
@@ -76,34 +124,34 @@ class PaintArt(Art):
             self.rect(x+8, y+8, 5, h-16, status or "#000080")
 
     def glass(self, x, y, w, h):
+        # The Pack link caption sits just below the main status readout.
+        if (x, y, w, h) == (131, 78, 249, 107):
+            h += 12
         stroke_box(self, x, y, w, h, "#0c1b17", "#515151", "#ffffff", 3)
         self.rect(x+5, y+5, w-10, h-10, "#07130c")
 
     def instrument(self, x, y, r):
-        stroke_box(self, x-r, y-r, 2*r, 2*r, "#fff", "#747474", "#fff", 2)
-        px = max(2, int(r*2/18))
-        ox, oy = int(x-7*px), int(y-6*px)
-        for j,line in enumerate(GHOST):
-            for i,ch in enumerate(line):
-                if ch != ".":
-                    self.rect(ox+i*px,oy+j*px,px,px,{"1":"#3a489e","3":"#fff300"}[ch])
+        stroke_box(self, x-r, y-r, 2*r, 2*r, "#e9e8df", "#747474", "#fff", 2)
+        for i in range(-2,3):
+            self.line(x-r+4,y+i*r/4,x+r-4,y+i*r/4,"#a3a69c",.6,.55)
+        px = max(2, int(r*2/24))
+        self.sprite(x,y,PKE_SPRITE,{"R":"#c72c24","S":"#666a70","A":"#22252a",
+                                  "B":"#424b46","G":"#81d361","D":"#80827b","E":"#d7ab33"},px)
 
     def field_lock(self):
-        stroke_box(self, 44, 111, 323, 111, "#fff", "#717171", "#fff", 3)
-        self.instrument(160, 166, 39)
-        self.text(266, 158, "SPOOK.BMP", 14, "#000080", spacing=0)
-        self.text(266, 178, "16 COLORS", 11, "#262626", spacing=0)
+        stroke_box(self, 44, 111, 323, 111, "#e9e8df", "#717171", "#fff", 3)
+        self.instrument(144, 166, 39)
+        self.text(254, 149, "P.K.E. METER", 14, "#000080", spacing=0)
+        self.text(254, 166, "FIELD SERVICE / GB95", 9, "#262626", spacing=0)
+        self.path("M203 190 H220 L226 182 L232 190 L239 177 L245 190 H301",
+                  stroke="#277732",weight=2)
         self.panel(95, 244, 220, 223, active=True)
         self.rect(103, 252, 204, 26, "#000080")
-        self.text(205, 269, "FIELD LOCK", 14, "#fff", spacing=0)
+        self.text(205, 269, "CONTAINMENT ACCESS", 13, "#fff", spacing=0)
         self.text(205, 315, "Hold to unlock", 19, "#000", spacing=0)
         self.text(205, 337, "Press and hold for 2 s", 11, "#333", spacing=0)
-        self.panel(154, 354, 102, 33)
-        self.text(205, 376, "OK", 14, "#000", spacing=0)
-        for i,c in enumerate(("#000","#808080","#fff","#f00","#ff0","#008000","#0f0","#0ff",
-                               "#00f","#800080","#f0f","#800000")):
-            x,y=123+14*i,425
-            stroke_box(self,x,y,11,12,c,"#777","#fff",1)
+        self.hazard(135,362,14)
+        self.no_ghost(205, 421, 2)
 
 
 class LCDArt(Art):

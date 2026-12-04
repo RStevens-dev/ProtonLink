@@ -2,7 +2,7 @@
 
 | Pack | Artwork |
 | --- | --- |
-| **Made in MS Paint** | Windows 95 teal, navy title bars, beveled gray controls, a 16-color palette and a deliberately crude pixel ghost. |
+| **Ghostbusters ’95** (MS Paint style) | A Ghostbusters field terminal drawn in Windows 95 pixels: beveled gray controls, a P.K.E. meter, no-ghost badge and containment stripes. |
 | **Slimed Style** | The original steel-and-green cabinet with glossy ectoplasm drips, droplets and a wet drag mark on Field Lock. |
 | **Digital Field '84** | A period digital-watch treatment: charcoal resin, red and blue pinstripes and a gray-green segmented Field Lock display. |
 

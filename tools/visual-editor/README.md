@@ -72,5 +72,5 @@ new art; preview rendering is not a physical touch or legibility test.
 See [the three alternate packs](ALTERNATE_THEMES.md) to build or swap in
 Transit Dispatch, Cryogenic Response, or Containment Forge.
 
-The [retro style set](REQUESTED_STYLES.md) adds Made in MS Paint, Slimed Style,
+The [retro style set](REQUESTED_STYLES.md) adds Ghostbusters ’95 (MS Paint style), Slimed Style,
 and Digital Field '84 as independent swap-in packs.
