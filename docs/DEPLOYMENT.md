@@ -21,3 +21,35 @@ Several November 26, 2026 runs passed tests but failed in custom artifact discov
 Public URL: https://rstevens-dev.github.io/ProtonLink/
 
 The entire public branch may be served by Pages; do not commit private credentials or personal configuration. The public simulator defaults to offline simulation. Live equipment mode requires a locally operated bridge and explicit connection; commands require separate opt-in. The final branding image is optional and loaded from assets/branding/ProtonLink.png when present.
+
+## Beta release preflight
+
+The beta workflow builds the watch firmware and both Mac simulator packages,
+runs regression tests, then verifies all three ZIP files before publishing the
+prerelease. Verification checks archive integrity, required executables and
+notices, and that every image in the watch's `flasher_args.json` is packaged.
+To run this check against a local staging directory, use Python 3.11 or later:
+
+```sh
+python3 scripts/verify_release.py release
+(cd release && shasum -a 256 -c SHA256SUMS.txt)
+```
+
+For downloaded assets, use only the second command, from the directory containing
+the ZIPs and the published `SHA256SUMS.txt`. Do not regenerate the manifest to
+verify a download. Checksums detect a mismatch against the published files; they
+are not a signature. The Mac simulator packages are ad-hoc signed, not notarized.
+
+## Stable release gates
+
+- Record the exact ProtonLink and GPStar versions validated on physical equipment;
+  distinguish supported, simulation-tested, and hardware-verified configurations.
+  Use the [hardware acceptance checklist](ROADMAP.md#hardware-acceptance-checklist).
+- Verify a settings-preserving upgrade on the supported watch and document the
+  tested recovery path. Green CI alone does not clear this gate.
+- Review the approved industrial watch UI on the physical display and in the
+  simulators. Keep connection state, warnings, and Field Lock recognizable
+  without relying on color. See the [visual direction](BRANDING.md).
+- Resolve the project's license with the owner and verify permission and
+  attribution for any new distributed artwork. Do not label a candidate stable
+  before the outstanding gates are cleared.
