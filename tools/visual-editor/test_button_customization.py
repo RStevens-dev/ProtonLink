@@ -209,6 +209,52 @@ class ButtonCustomizationTests(unittest.TestCase):
             expect(original).to_be_visible()
             self.assertEqual(position_within_watch(original), old_box)
 
+
+    def test_preview_states_and_review_keep_watch_geometry(self):
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch()
+            page = browser.new_page(viewport={"width": 1440, "height": 950})
+            traffic = []
+            page.route("http*://**", lambda route: (traffic.append(route.request.url), route.abort()))
+            page.goto(EDITOR)
+            page.locator("#layers").get_by_role("button", name="Start", exact=True).click()
+            selected = page.locator("#watch .el.selected")
+            slot = page.locator(f'#watch [data-id="{selected.get_attribute("data-id")}"]')
+            geometry = "(button) => [button.offsetLeft,button.offsetTop,button.offsetWidth,button.offsetHeight]"
+            original = slot.evaluate(geometry)
+            page.get_by_label("GPStar action (editor preview)").select_option("vent")
+            page.get_by_role("button", name="Review buttons").click()
+            dialog = page.get_by_role("dialog", name="Button review")
+            expect(dialog).to_contain_text("1 fixed button customized")
+            expect(dialog).to_contain_text("pack.start · Vent pack · Hold 1000 ms · Stock artwork")
+            expect(dialog).to_contain_text("Check that the action label is easy to read")
+            page.get_by_role("button", name="Close review").click()
+            page.locator("#preview").click()
+            state = page.get_by_label("Preview state")
+            for value, explanation in (
+                ("locked", "Field Lock is on"),
+                ("offline", "No fresh equipment status"),
+                ("busy", "A command is pending"),
+            ):
+                state.select_option(value)
+                expect(slot).to_have_attribute("aria-disabled","true")
+                self.assertEqual(slot.evaluate(geometry),original)
+                slot.click(force=True, delay=125)
+                expect(page.get_by_role("status")).to_contain_text(explanation)
+                expect(page.get_by_role("status")).not_to_contain_text("SIMULATION: vent")
+            readout = page.locator("#watch .review-sample-status")
+            state.select_option("long")
+            expect(readout).to_contain_text("WAITING FOR LIVE EQUIPMENT STATUS")
+            self.assertEqual(slot.evaluate(geometry),original)
+            state.select_option("ready")
+            expect(readout).to_have_count(0)
+            expect(slot).to_have_attribute("aria-disabled","false")
+            slot.hover()
+            page.mouse.down()
+            expect(page.get_by_role("status")).to_contain_text("SIMULATION: vent")
+            page.mouse.up()
+            self.assertEqual(traffic, [])
+
     def test_navigation_not_remappable_and_import_rejects_unknown_actions(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

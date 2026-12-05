@@ -53,3 +53,25 @@ retested before marking green.
 Next: preview ready, locked, offline and busy scenarios and long labels;
 show a validation report with trigger, art and incompatible-slot warnings;
 generate a portable proof sheet or preview image.
+
+## 3. Rehearse and review before export
+
+Candidates: ready, Field Lock, link lost, busy and long text previews;
+a pre-export action/art/hold report; a portable preview proof sheet.
+Completed the first two.
+
+Editor preview now renders blocked equipment actions distinctly and prevents
+the rehearsal from reporting a dispatch in those states. Fixed layout and
+local navigation are unchanged. Button Review shows changed fixed slots,
+assigned triggers, original or custom art, and warns about stock art or
+unmapped edits. It never contacts live equipment.
+
+Checks: 131 Node tests, three native exporter tests, both actual native
+desktop pointer variants, and four Chromium tests including blocked attempts,
+a guarded successful rehearsal, long status and watch-relative geometry.
+The first geometry assertion compared page coordinates and failed after
+the dialog scrolled. The corrected watch-local rectangle assertion passes.
+
+Next: export a printable state sheet with real editor pixels; add an
+explicit recoverable copy for anyone interrupted mid-edit; make preview
+controls easier to reach when the editor scrolls.

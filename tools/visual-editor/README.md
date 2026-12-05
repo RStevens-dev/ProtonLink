@@ -105,6 +105,17 @@ edit the dedicated Stop button without changing the stock transport layout.
 The simulator import never changes a physical watch. For the watch, compile
 an explicit profile as described below. A button profile is not firmware.
 
+## Review before export
+
+Choose **Review buttons** for each changed slot's assigned action, tap or
+hold requirement, and stock or custom art. The report warns if an edit
+has no fixed slot or a new action still uses stock artwork.
+
+Use **Preview → Preview state** to compare ready, Field Lock, link lost,
+request pending, or a long sample status. This is a rehearsal and does not
+connect to gear or change the watch's geometry. Use the standalone simulator
+to rehearse the full profile after export.
+
 ## Build a native button profile
 
 The same JSON can customize the fixed Pack, Music transport, Stream and
