@@ -1,5 +1,6 @@
 """Audit profile validation and the generated visible native Pack assets."""
 import base64
+import hashlib
 import io
 import json
 import os
@@ -14,6 +15,11 @@ from PIL import Image
 
 from native_button_profile import KNOWN_SLOTS, parse_native_profile
 from export_pack import NATIVE_EXTRA_IMAGE_BUDGET, image_storage_bytes, indexed_raster
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from emulate_watch_review import APP_MAX, CAPTURES, compose, verify_frames
+from make_max_button_profile import power_test_profile
 
 
 def profile(*buttons):
@@ -175,6 +181,61 @@ class NativeButtonProfileTests(unittest.TestCase):
             self.assertIn("I4",kinds)
             self.assertEqual(calculated,manifest["additional_picture_bytes"])
             self.assertIn("LV_COLOR_FORMAT_I4",(out/"pl_button_profile_assets.h").read_text())
+
+
+
+class OfflineWatchProofTest(unittest.TestCase):
+    def test_max_fixture_covers_every_supplemental_image_and_round_trips(self):
+        fixture = json.loads((ROOT / "firmware/tests/fixtures/native-button-profile.json").read_text())
+        result = power_test_profile(fixture)
+        self.assertEqual(result, power_test_profile(fixture))
+        slots = parse_native_profile(json.dumps(result))
+        self.assertEqual({slot for slot, props in slots.items() if "picture" in props},
+                         {slot for slot in KNOWN_SLOTS if not slot.startswith("pack.")})
+        self.assertEqual(slots["pack.start"]["action"], "mute_toggle")
+
+    def test_flash_has_verified_offsets_and_rejects_credentials_and_traversal(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            build = root / "build"
+            build.mkdir()
+            cfg = root / "sdkconfig"
+            valid = "".join(f'CONFIG_PROTONLINK_{key}=""\n' for key in
+                            ("WIFI_SSID", "WIFI_PASSWORD", "STATUS_URL"))
+            cfg.write_text(valid)
+            manifest = {"flash_settings": {"flash_size": "16MB"},
+                        "flash_files": {"0": "boot.bin", "0x8000": "table.bin", "0x50000": "app.bin"}}
+            for name in manifest["flash_files"].values():
+                (build / name).write_bytes(name.encode())
+            doc = build / "flasher_args.json"
+            doc.write_text(json.dumps(manifest))
+            image = root / "flash.bin"
+            report = compose(build, cfg, image)
+            self.assertEqual(report["app_sha256"], hashlib.sha256(b"app.bin").hexdigest())
+            self.assertEqual(report["app_free_bytes"], APP_MAX - len(b"app.bin"))
+            with image.open("rb") as handle:
+                for offset, name in manifest["flash_files"].items():
+                    handle.seek(int(offset, 0))
+                    self.assertEqual(handle.read(len(name) + 1), name.encode() + bytes([255]))
+            cfg.write_text(valid.replace('WIFI_SSID=""', 'WIFI_SSID="Real network"'))
+            with self.assertRaisesRegex(ValueError, "no-credentials"):
+                compose(build, cfg, image)
+            cfg.write_text(valid)
+            manifest["flash_files"]["0x50000"] = "../outside.bin"
+            doc.write_text(json.dumps(manifest))
+            with self.assertRaisesRegex(ValueError, "outside"):
+                compose(build, cfg, image)
+
+    def test_frame_proof_catches_mapped_offline_state_change(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for i, (_, name) in enumerate(CAPTURES):
+                color = (i if i != 2 else 1, 12, 24)
+                Image.new("RGB", (410, 502), color).save(root / (name + ".png"))
+            self.assertEqual(len(verify_frames(root)), 5)
+            Image.new("RGB", (410, 502), (2, 12, 24)).save(root / "music-after-offline-hold.png")
+            with self.assertRaisesRegex(ValueError, "Offline Music changed"):
+                verify_frames(root)
 
 
 if __name__ == "__main__":

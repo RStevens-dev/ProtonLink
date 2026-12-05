@@ -354,3 +354,29 @@ existing browser/installer tests plus both native desktop smoke paths.
 Next: turn the proven ESP capture into a reusable local one-command proof,
 publish a deterministic synthetic profile for the full extra-art budget,
 and consider a separate stock-versus-custom screenshot comparison report.
+
+## 17. Reproduce a max-art native watch proof
+
+The native release checks could be repeated more reliably with a real
+offline ESP runner, a deterministic full-art fixture, or a separate
+comparison report. Implemented the runner and the fixture. The runner
+verifies the blank credentials and expected flash layout, boots the
+existing ESP32-S3 app on loopback co-simulation with a mocked touch
+controller, and emits a proof JSON with exact app and panel checksums.
+No USB, live bridge, package release, or hardware is used.
+
+Checks: 131 Node, eight exporter/proof unit cases (including out-of-build
+flash paths, credentials, and a mismatched frame), ten real Chromium
+cases, and actual stock/max-art desktop pointer smoke. Fixed escaped
+fixture literals after the first test import failed. The first real
+proof invoked SDK Python without Pillow; the documented host Python
+rerun passed. For exact app commit `abe111151ef0`, official ESP-IDF
+5.4.3 and esp-emu 1.4.0 linked a 4,130,736-byte app with 63,568 bytes
+remaining and 95,499 bytes of additional art. App SHA-256:
+`39eff2df678132f698d652ba9fee23b29919696e7ab3ebed9fb5e2516321a617`.
+All five panel checks passed; Music before/after the offline hold matches
+exactly. Settings on a physical watch and live control remain unverified.
+
+Next: harden both the editor and offline simulator against corrupt images,
+prevent a slow import from replacing the latest edit or load, and run one
+release-style Native CI job on the temporary branch only.
