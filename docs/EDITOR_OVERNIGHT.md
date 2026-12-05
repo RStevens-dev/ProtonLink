@@ -212,3 +212,25 @@ This has not been attempted on a physical watch. Next: cap extra
 compiled image bytes without changing the partition; preserve the best
 quality within the cap and clearly report downsampling; run a maximum-art
 profile render to verify all target slots still work.
+
+## 11. Fit maximum artwork without changing the flash layout
+
+Candidates: enforce a native image budget; keep maximum color until it
+needs reducing and report the resulting formats; build a true maximum-art
+profile. Completed all three. Additional artwork gets a 96 KiB budget.
+The exporter picks compact palettes deterministically as needed and
+reports the actual byte count, format, and picture file for each slot.
+Pack images still replace existing fixed-size blocks. No partition change.
+
+Checks: 131 Node, five native exporter tests (exact I4 nibble/palette
+ordering at odd row widths, all slots authored, declared bytes recalculated
+from the actual raster sizes), ten real Chromium tests, and both stock
+and maximum-art compiled native desktop pointer builds. All 21 additional
+positions contained artwork in the maximum build: 95,499 extra bytes.
+The first maximum-art test assumed underscores remained in exported
+filenames. The manifest now reports the exact file names, and reruns pass.
+These are not yet linked ESP32 binary sizes.
+
+Next: add fit/crop for uploaded artwork, make a whole-button reset
+reversible, and if official tools are available link an exact maximum-art
+ESP32-S3 image and boot it only in emulation.

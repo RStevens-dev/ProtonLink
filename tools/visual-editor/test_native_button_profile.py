@@ -12,7 +12,8 @@ from zipfile import ZipFile
 
 from PIL import Image
 
-from native_button_profile import parse_native_profile
+from native_button_profile import KNOWN_SLOTS, parse_native_profile
+from export_pack import NATIVE_EXTRA_IMAGE_BUDGET, image_storage_bytes, indexed_raster
 
 
 def profile(*buttons):
@@ -114,6 +115,59 @@ class NativeButtonProfileTests(unittest.TestCase):
                         x,y=12+218*(i%3),32+280*(i//3)
                         frames.add(sheet.crop((x,y,x+205,y+251)).tobytes())
                     self.assertEqual(len(frames),5,"The sheet must contain each actual rendered state")
+
+    def test_indexed4_packs_odd_width_without_spilling_into_the_next_row(self):
+        image=Image.new("RGB",(3,2))
+        pixels=[(255,0,0),(0,255,0),(0,0,255),(19,23,31),(240,157,55),(61,119,200)]
+        image.putdata(pixels)
+        stride,data,proof=indexed_raster(image,4)
+        self.assertEqual(stride,2)
+        self.assertEqual(len(data),64+2*2)
+        decoded=[]
+        for y in range(2):
+            for x in range(3):
+                byte=data[64+y*stride+x//2]
+                index=(byte>>4) if x%2==0 else (byte&15)
+                blue,green,red,alpha=data[4*index:4*index+4]
+                self.assertEqual(alpha,255)
+                decoded.append((red,green,blue))
+        self.assertEqual(decoded,list(proof.getdata()))
+        self.assertEqual(decoded,pixels)
+
+    def test_full_profile_is_budgeted_without_renaming_or_resizing_buttons(self):
+        editor=Path(__file__).resolve().parent
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)
+            source=path/"maximum-art.json"
+            art=picture((153,271))
+            source.write_bytes(profile(*(dict(slot=slot,picture=art) for slot in sorted(KNOWN_SLOTS))))
+            out=path/"rendered"
+            args=[sys.executable,str(editor/"export_pack.py"),"--button-profile",str(source),"--out",str(out)]
+            if os.environ.get("PROTONLINK_TEST_CHROMIUM"):
+                args+=["--chromium",os.environ["PROTONLINK_TEST_CHROMIUM"]]
+            process=subprocess.run(args,capture_output=True,text=True)
+            self.assertEqual(process.returncode,0,process.stderr)
+            manifest=json.loads((out/"native-profile-manifest.json").read_text())
+            self.assertEqual(set(manifest["slots"]),KNOWN_SLOTS)
+            self.assertLessEqual(manifest["additional_picture_bytes"],NATIVE_EXTRA_IMAGE_BUDGET)
+            self.assertGreater(manifest["compact_picture_count"],0)
+            self.assertIn("compact palettes",process.stdout)
+            calculated=0
+            kinds=set()
+            for slot,entry in manifest["slots"].items():
+                self.assertTrue(entry["custom_picture"])
+                if slot.startswith("pack."):
+                    self.assertNotIn("picture_bytes",entry)  # part of fixed Pack images
+                    continue
+                filename="profile-"+slot.replace(".","-").replace("_","-")+".png"
+                self.assertEqual(entry["picture_file"],filename)
+                with Image.open(out/filename) as image:
+                    self.assertEqual(image.size,tuple(entry["rect"][2:]))
+                    calculated+=image_storage_bytes(image,entry["picture_format"])
+                kinds.add(entry["picture_format"])
+            self.assertIn("I4",kinds)
+            self.assertEqual(calculated,manifest["additional_picture_bytes"])
+            self.assertIn("LV_COLOR_FORMAT_I4",(out/"pl_button_profile_assets.h").read_text())
 
 
 if __name__ == "__main__":

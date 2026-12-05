@@ -163,6 +163,15 @@ and a supported rig state. A caption identifies the assigned action
 even if you keep stock art. Use the browser simulator's profile import
 rather than `--browser-out` with this option.
 
+The watch's flash layout is unchanged. Pack pictures replace existing
+artwork blocks. Additional native button art has a 96 KiB budget.
+Small profiles retain RGB565 color; larger profiles use compact
+256- or 16-color palettes only as needed. The export reports any
+palette reduction, and `native-profile-manifest.json` lists the format
+and size of each added artwork block. The packaged review stores the
+actual compacted pictures for visual inspection. The profile budget
+does not replace checking the final firmware size against the partition.
+
 Maintainers can use `firmware/tests/fixtures/native-button-profile.json` as
 the profile, compile the [native desktop simulator](../../firmware/README.md#native-macos-simulator),
 then run its executable with `--smoke-profile`. This drives the rendered

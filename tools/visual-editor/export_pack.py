@@ -51,17 +51,34 @@ def rgb565(im):
     return bytes(out)
 
 
-def descriptor(name, im, *, indexed=False):
-    w, h = im.size
-    color_format, stride = "LV_COLOR_FORMAT_RGB565", w * 2
-    if indexed:
-        palette_image = im.convert("RGB").quantize(colors=256, method=Image.Quantize.MEDIANCUT)
-        palette = palette_image.getpalette()
-        data = bytes(channel for r, g, b in zip(palette[0::3], palette[1::3], palette[2::3])
-                     for channel in (b, g, r, 255)) + palette_image.tobytes()
-        color_format, stride = "LV_COLOR_FORMAT_I8", w
-    else:
-        data = rgb565(im)
+
+NATIVE_EXTRA_IMAGE_BUDGET = 96 * 1024
+
+def indexed_raster(im, bits):
+    """LVGL indexed data uses a BGRA palette, then packed rows, high nibble first."""
+    if bits not in (4, 8):
+        raise ValueError("Expected 4-bit or 8-bit native palette")
+    colors = 1 << bits
+    indexed = im.convert("RGB").quantize(colors=colors, method=Image.Quantize.MEDIANCUT)
+    palette = indexed.getpalette()[:3*colors]
+    palette.extend([0]*(3*colors-len(palette)))
+    data = bytes(channel for r, g, b in zip(palette[0::3],palette[1::3],palette[2::3])
+                 for channel in (b,g,r,255))
+    pixels = indexed.tobytes()
+    if bits == 8:
+        return im.width, data+pixels, indexed.convert("RGB")
+    rows = bytearray()
+    for start in range(0, len(pixels), im.width):
+        row = pixels[start:start+im.width]
+        packed = bytearray(value<<4 for value in row[0::2])
+        for i, value in enumerate(row[1::2]):
+            packed[i] |= value
+        rows.extend(packed)
+    return (im.width+1)//2, data+rows, indexed.convert("RGB")
+
+
+def image_descriptor(name, size, color_format, stride, data):
+    w,h = size
     rows = ["    " + ",".join(f"0x{x:02x}" for x in data[i:i+24]) + ","
             for i in range(0, len(data), 24)]
     return (f"static const uint8_t {name}_data[] __attribute__((aligned(4))) = {{\n"
@@ -69,6 +86,43 @@ def descriptor(name, im, *, indexed=False):
             + f"static const lv_image_dsc_t {name} = {{\n"
             + f"    .header = {{ .magic=LV_IMAGE_HEADER_MAGIC, .cf={color_format}, .w={w}, .h={h}, .stride={stride} }},\n"
             + f"    .data_size=sizeof({name}_data), .data={name}_data\n}};\n")
+
+
+def descriptor(name, im, *, indexed=False):
+    if indexed:
+        stride,data,_ = indexed_raster(im, 8)
+        return image_descriptor(name,im.size,"LV_COLOR_FORMAT_I8",stride,data)
+    return image_descriptor(name,im.size,"LV_COLOR_FORMAT_RGB565",im.width*2,rgb565(im))
+
+
+def image_storage_bytes(im, format_name):
+    if format_name == "RGB565":
+        return im.width*im.height*2
+    if format_name == "I8":
+        return 1024+im.width*im.height
+    if format_name == "I4":
+        return 64+((im.width+1)//2)*im.height
+    raise ValueError("Unknown native button image format")
+
+
+def choose_profile_formats(images, limit=NATIVE_EXTRA_IMAGE_BUDGET):
+    """Keep full color where possible; compact the largest gains first."""
+    chosen = {name:"RGB565" for name in images}
+    total = sum(image_storage_bytes(im,"RGB565") for im in images.values())
+    for target in ("I8","I4"):
+        def saved(name):
+            im=images[name]
+            return image_storage_bytes(im,chosen[name])-image_storage_bytes(im,target)
+        for name in sorted(images,key=lambda name:(-saved(name),name)):
+            if total <= limit:
+                break
+            gain=saved(name)
+            if gain > 0:
+                chosen[name]=target
+                total-=gain
+    if total > limit:
+        raise ValueError("Button images exceed the native artwork budget even with compact palettes. Remove some custom images.")
+    return chosen,total
 
 
 def crop(im, e):
@@ -269,6 +323,7 @@ def write_native_profiles(profile, geometry, pack_controls, dest):
     placements.update(zip((f"audio.{channel}.{step}" for channel in ("master", "effects", "music")
                            for step in ("down", "up")), geometry["audio_keys"]))
     entries, bindings, pictures, data, files = [], [], [], {}, []
+    pending_images = {}
     for slot, entry in sorted(profile.items()):
         area = placements[slot]
         action = entry.get("action")
@@ -292,12 +347,27 @@ def write_native_profiles(profile, geometry, pack_controls, dest):
                 art = ImageOps.contain(supplied.convert("RGBA"), (width, height), Image.Resampling.LANCZOS)
             im.alpha_composite(art, ((width-art.width)//2, (height-art.height)//2))
             im = im.convert("RGB")
-            entries.append(descriptor("pl_custom_" + label, im))
-            path = dest / f"profile-{label.replace('_', '-')}.png"
-            im.save(path)
-            files.append(path)
+            pending_images[slot] = (im,label)
             pictures.append(f"    [{enum}] = &pl_custom_{label},\n")
             summary["custom_picture"] = True
+    formats,total = choose_profile_formats({key: value[0] for key, value in pending_images.items()})
+    for slot,(im,label) in pending_images.items():
+        storage=formats[slot]
+        if storage=="RGB565":
+            stride,raw,proof=im.width*2,rgb565(im),im
+        else:
+            stride,raw,proof=indexed_raster(im,int(storage[1:]))
+        if len(raw)!=image_storage_bytes(im,storage):
+            raise ValueError("Unexpected native button image storage size")
+        entries.append(image_descriptor("pl_custom_"+label,im.size,"LV_COLOR_FORMAT_"+storage,stride,raw))
+        path=dest/f"profile-{label.replace('_','-')}.png"
+        proof.save(path)
+        files.append(path)
+        data[slot].update(picture_format=storage,picture_bytes=len(raw),picture_file=path.name)
+    compact=sum(storage!="RGB565" for storage in formats.values())
+    if compact:
+        print(f"Native artwork budget: {compact} button picture(s) use compact palettes "
+              f"({total:,} of {NATIVE_EXTRA_IMAGE_BUDGET:,} extra bytes).")
     output = [
         "/* Generated custom Native button bindings. */\n#pragma once\n#include \"button_profile.h\"\n",
         *entries,
@@ -309,7 +379,9 @@ def write_native_profiles(profile, geometry, pack_controls, dest):
     (dest / "pl_button_profile_assets.h").write_text("".join(output))
     if profile:
         (dest / "native-profile-manifest.json").write_text(
-            json.dumps({"version": 1, "slots": data}, indent=2) + "\n")
+            json.dumps({"version":1,"slots":data,"additional_picture_bytes":total,
+                        "additional_picture_limit":NATIVE_EXTRA_IMAGE_BUDGET,
+                        "compact_picture_count":compact},indent=2)+"\n")
     return files
 
 
