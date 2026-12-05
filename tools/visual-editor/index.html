@@ -442,7 +442,8 @@ function paintStream(node,e) {
     node.textContent=selectedStreamID==='spectral'?'RAINBOW':selectedStream.toUpperCase();
   }
 }
-let project=starterTemplate(),screen='Pack',selected=null,preview=false,grid=false,safe=true,snap=5,history=[],future=[],drag=null,ref='';const current=()=>project.screens.find(s=>s.name===screen)||project.screens[0];const element=()=>screen==='Music'&&isFixedMusic(selected)?fixedMusicEls(project).find(e=>e.id===selected):current().els.find(e=>e.id===selected);function checkpoint(){history.push(clone(project));if(history.length>80)history.shift();future=[]}function say(t){$('notice').textContent=t}function switchScreen(n){if(project.screens.some(s=>s.name===n)){if(screen!==n)$('layerSearch').value='';screen=n;selected=null;render()}}
+let project=starterTemplate(),screen='Pack',selected=null,preview=false,grid=false,safe=true,snap=5,history=[],future=[],drag=null,ref='';const current=()=>project.screens.find(s=>s.name===screen)||project.screens[0];const element=()=>screen==='Music'&&isFixedMusic(selected)?fixedMusicEls(project).find(e=>e.id===selected):current().els.find(e=>e.id===selected);let draftEditVersion=0,editorOpenToken=0;
+function checkpoint(){draftEditVersion++;history.push(clone(project));if(history.length>80)history.shift();future=[]}function say(t){$('notice').textContent=t}function switchScreen(n){if(project.screens.some(s=>s.name===n)){if(screen!==n)$('layerSearch').value='';screen=n;selected=null;render()}}
 function setStyle(n,e){Object.assign(n.style,{left:e.x+'px',top:e.y+'px',width:e.w+'px',height:e.h+'px',backgroundColor:e.bg,color:e.fg,border:'1px solid '+e.border,borderRadius:e.radius+'px',fontSize:e.font+'px',opacity:e.visible?1:.25});if(e.type==='label')n.style.backgroundColor='transparent';if(e.type==='image'&&e.src){n.style.backgroundImage=`url("${e.src}")`;n.style.backgroundSize='contain';n.style.backgroundRepeat='no-repeat';n.style.backgroundPosition='center'}}
 const actions = [
   ['Pack', 'start', 'Start pack'], ['Pack', 'stop', 'Stop pack'], ['Pack', 'vent', 'Vent pack'],
@@ -567,7 +568,8 @@ function keepRecovery(){
     say('Recovery copy not saved. Use Save workshop bundle. '+err.message);
   }
 }
-function resumeRecovery(){
+async function resumeRecovery(){
+  let attempt;
   try{
     const raw=localStorage.getItem(RECOVERY_KEY);
     if(raw===null){say('No recovery copy found in this browser.');return;}
@@ -577,10 +579,11 @@ function resumeRecovery(){
     }
     const saved=JSON.parse(raw);
     if(!saved||typeof saved.data!=='string'||typeof saved.screen!=='string')throw Error('Invalid recovery copy');
-    readEditorDraft(saved.data,'Recovered workshop');
+    attempt=beginEditorOpen();
+    if(!await readEditorDraft(saved.data,'Recovered workshop',attempt))return;
     switchScreen(saved.screen);
     say('Recovery copy opened.');
-  }catch(err){say('Could not open recovery copy: '+err.message);}
+  }catch(err){if(!attempt||attempt.current())say('Could not open recovery copy: '+err.message);}
 }
 function unpackEditorFile(data){
   if(data?.format!=='protonlink-workshop')return {draft:data};
@@ -1562,15 +1565,47 @@ if(editorCatalog){
   editorPicker.disabled=false;
   editorPicker.addEventListener('change',()=>void chooseEditorTheme(editorPicker.value));
 }
-function download(name,data,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}$('save').onclick=()=>{download('protonlink-design.json',JSON.stringify(project,null,2),'application/json');say('Project exported to JSON.')};$('exportButtonProfile').onclick=exportButtonProfile;$('exportWorkshop').onclick=exportWorkshopBundle;$('assetProject').onclick=()=>{download('protonlink-design.json',JSON.stringify(project,null,2),'application/json');say('Asset source exported. The repository Chromium exporter turns this JSON into native RGB565 artwork and a manifest.')};$('load').onclick=()=>$('file').click();function readEditorDraft(raw,name){if(new Blob([raw]).size>WORKSHOP_BYTES)throw Error('Project or workshop bundle exceeds 16 MB');const {draft:p,profile}=unpackEditorFile(JSON.parse(raw));if(p.version!==1||p.width!==410||p.height!==502||!Array.isArray(p.screens)||!p.screens.length||p.screens.some(s=>typeof s.name!=='string'||!Array.isArray(s.els)||s.els.some(e=>!elementTypes.includes(e.type)||e.type==='slider'&&!validSlider(sliderSettings(e))||typeof e.id!=='string'||!/^[a-zA-Z0-9_-]+$/.test(e.id)||!['x','y','w','h','font','radius','hold'].every(k=>Number.isFinite(e[k]))||!['bg','fg','border'].every(k=>/^#[0-9a-f]{6}$/i.test(e[k]))||typeof e.text!=='string'||e.src&&(typeof e.src!=='string'||!inlineLayerPicture.test(e.src)))))throw Error('Invalid project format');normalizeFixedButtons(p);let adjusted=0;for(const s of p.screens)for(const e of s.els){if(e.buttonPicture!==undefined&&(e.type!=='button'||!knownButtonPicture(e.buttonPicture)))throw Error('Invalid button image');if(e.buttonPictureFit!==undefined&&(!knownButtonPicture(e.buttonPicture)||!['contain','cover'].includes(e.buttonPictureFit)))throw Error('Invalid button image fit');if(e.buttonCommand!==undefined&&!mappedEquipmentAction(e))throw Error('Unknown or disallowed GPStar button action');const minimum=minimumHold(e.action);if(minimum&&e.hold<minimum){e.hold=minimum;adjusted++}}if(profile&&!profileMatch(profile,buttonRecords(p).profile))throw Error('Workshop source and button profile do not match');openCustomDraft(p,name);say(profile?'Workshop bundle loaded.':adjusted?'Project loaded. Restored the minimum hold on '+adjusted+' guarded control(s).':'Project loaded.')}
+function download(name,data,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}$('save').onclick=()=>{download('protonlink-design.json',JSON.stringify(project,null,2),'application/json');say('Project exported to JSON.')};$('exportButtonProfile').onclick=exportButtonProfile;$('exportWorkshop').onclick=exportWorkshopBundle;$('assetProject').onclick=()=>{download('protonlink-design.json',JSON.stringify(project,null,2),'application/json');say('Asset source exported. The repository Chromium exporter turns this JSON into native RGB565 artwork and a manifest.')};$('load').onclick=()=>$('file').click();function beginEditorOpen(){
+  const token=++editorOpenToken, version=draftEditVersion, previous=project;
+  return {current:()=>token===editorOpenToken,unchanged:()=>project===previous&&draftEditVersion===version};
+}
+async function decodeEditorPictures(p){
+  const seen=new Set();
+  const entries=[...p.screens.flatMap(s=>s.els.map(e=>[s.name,e])),...fixedMusicEls(p).map(e=>['Music',e])];
+  for(const [screenName,e] of entries){
+    const value=e.buttonPicture;
+    if(!value||seen.has(value))continue;
+    let image;
+    try {
+      const data=value.slice(value.indexOf(',')+1);
+      const header=atob(data.slice(0,32));
+      const u32=i=>[...header.slice(i,i+4)].reduce((n,c)=>n*256+c.charCodeAt(0),0);
+      if(header.slice(12,16)!=='IHDR'||u32(8)!==13||!u32(16)||!u32(20)||u32(16)>W||u32(20)>H)
+        throw Error('Invalid dimensions');
+      const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+      image=await createImageBitmap(new Blob([bytes],{type:'image/png'}));
+      if(!image.width||!image.height||image.width>W||image.height>H)throw Error('Invalid dimensions');
+      seen.add(value);
+    } catch {throw Error('Button PNG could not be decoded on '+screenName+' ('+(e.text||e.id)+').');}
+    finally {image?.close();}
+  }
+}
+async function readEditorDraft(raw,name,attempt){if(new Blob([raw]).size>WORKSHOP_BYTES)throw Error('Project or workshop bundle exceeds 16 MB');const {draft:p,profile}=unpackEditorFile(JSON.parse(raw));if(p.version!==1||p.width!==410||p.height!==502||!Array.isArray(p.screens)||!p.screens.length||p.screens.some(s=>typeof s.name!=='string'||!Array.isArray(s.els)||s.els.some(e=>!elementTypes.includes(e.type)||e.type==='slider'&&!validSlider(sliderSettings(e))||typeof e.id!=='string'||!/^[a-zA-Z0-9_-]+$/.test(e.id)||!['x','y','w','h','font','radius','hold'].every(k=>Number.isFinite(e[k]))||!['bg','fg','border'].every(k=>/^#[0-9a-f]{6}$/i.test(e[k]))||typeof e.text!=='string'||e.src&&(typeof e.src!=='string'||!inlineLayerPicture.test(e.src)))))throw Error('Invalid project format');normalizeFixedButtons(p);let adjusted=0;for(const s of p.screens)for(const e of s.els){if(e.buttonPicture!==undefined&&(e.type!=='button'||!knownButtonPicture(e.buttonPicture)))throw Error('Invalid button image');if(e.buttonPictureFit!==undefined&&(!knownButtonPicture(e.buttonPicture)||!['contain','cover'].includes(e.buttonPictureFit)))throw Error('Invalid button image fit');if(e.buttonCommand!==undefined&&!mappedEquipmentAction(e))throw Error('Unknown or disallowed GPStar button action');const minimum=minimumHold(e.action);if(minimum&&e.hold<minimum){e.hold=minimum;adjusted++}}if(profile&&!profileMatch(profile,buttonRecords(p).profile))throw Error('Workshop source and button profile do not match');
+  await decodeEditorPictures(p);
+  if(!attempt.current())return false;
+  if(!attempt.unchanged()){say('Current draft changed while opening the file. Open it again to replace your edits.');return false;}
+  openCustomDraft(p,name);say(profile?'Workshop bundle loaded.':adjusted?'Project loaded. Restored the minimum hold on '+adjusted+' guarded control(s).':'Project loaded.');
+  return true;
+}
 $('file').onchange=async()=>{
   const input=$('file').files[0];
+  $('file').value='';
+  if(!input)return;
+  const attempt=beginEditorOpen();
   try{
-    if(!input)return;
     if(input.size>WORKSHOP_BYTES)throw Error('Project or workshop bundle exceeds 16 MB');
-    readEditorDraft(await input.text(),input.name);
-  }catch(err){say('Could not load: '+err.message);}
-  finally{$('file').value='';}
+    await readEditorDraft(await input.text(),input.name,attempt);
+  }catch(err){if(attempt.current())say('Could not load: '+err.message);}
 };
 $('saveRecovery').onclick=keepRecovery;$('resumeRecovery').onclick=resumeRecovery;
 $('export').onclick=()=>{const esc=s=>JSON.stringify(String(s||'')).replace(/\\u2028/g,' ');let out='/* ProtonLink visual layout export — LVGL 9.5.\n * Presentation only. Bind actions to existing guarded firmware callbacks.\n * Images, special textures, hold logic and navigation require integration. */\n#pragma once\n#include "lvgl.h"\n';project.screens.forEach((s,si)=>{out+=`\nstatic inline lv_obj_t *pl_layout_${si}(lv_obj_t *parent) { /* ${s.name.replace(/\*\//g,'')} */\n  lv_obj_t *page=lv_obj_create(parent);\n  lv_obj_remove_style_all(page);\n  lv_obj_set_size(page,410,502);\n  lv_obj_set_style_bg_color(page,lv_color_hex(0x080b08),0);\n  lv_obj_set_style_bg_opa(page,LV_OPA_COVER,0);\n  lv_obj_remove_flag(page,LV_OBJ_FLAG_SCROLLABLE);\n`;s.els.forEach((e,i)=>{const v='w'+i;out+=`  /* action: ${String(e.action).replace(/\*\//g,'')} | target: ${String(e.target).replace(/\*\//g,'')} | hold: ${e.hold} ms */\n  lv_obj_t *${v}=${e.type==='button'?'lv_button_create':'lv_obj_create'}(page);\n  lv_obj_remove_style_all(${v});\n  lv_obj_set_pos(${v},${Math.round(e.x)},${Math.round(e.y)});\n  lv_obj_set_size(${v},${Math.round(e.w)},${Math.round(e.h)});\n  lv_obj_set_style_bg_color(${v},lv_color_hex(0x${e.bg.slice(1)}),0);\n  lv_obj_set_style_bg_opa(${v},${e.type==='label'?'LV_OPA_TRANSP':'LV_OPA_COVER'},0);\n  lv_obj_set_style_border_color(${v},lv_color_hex(0x${e.border.slice(1)}),0);\n  lv_obj_set_style_border_width(${v},1,0);\n  lv_obj_set_style_radius(${v},${Math.round(e.radius)},0);\n  lv_obj_remove_flag(${v},LV_OBJ_FLAG_SCROLLABLE);\n`;if(e.type!=='button')out+=`  lv_obj_remove_flag(${v},LV_OBJ_FLAG_CLICKABLE);\n`;if(e.type==='button')out+=`  lv_obj_add_state(${v},LV_STATE_DISABLED); /* safe until bound */\n`;if(!e.visible)out+=`  lv_obj_add_flag(${v},LV_OBJ_FLAG_HIDDEN);\n`;if(e.text)out+=`  lv_obj_t *l${i}=lv_label_create(${v});\n  lv_label_set_text(l${i},${esc(e.text)});\n  lv_obj_set_style_text_color(l${i},lv_color_hex(0x${e.fg.slice(1)}),0);\n  lv_obj_set_width(l${i},${Math.max(12,e.w-8)});\n  lv_obj_set_style_text_align(l${i},LV_TEXT_ALIGN_CENTER,0);\n  lv_obj_center(l${i});\n`;});out+='  return page;\n}\n'});download('protonlink_layout.h',out,'text/plain');say('LVGL layout exported; integration and compilation still required.')};

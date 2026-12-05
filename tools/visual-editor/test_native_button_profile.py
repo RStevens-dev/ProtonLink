@@ -41,6 +41,8 @@ class NativeButtonProfileTests(unittest.TestCase):
             [{"slot": "pack.start", "action": "start"}, {"slot": "pack.start", "action": "vent"}],
             [{"slot": "pack.start", "picture": "https://example.invalid/button.png"}],
             [{"slot": "pack.start", "picture": picture((411, 1))}],
+            [{"slot": "music.next", "picture": "data:image/png;base64," +
+              base64.b64encode(base64.b64decode(picture().split(",", 1)[1])[:33]).decode()}],
             [{"slot": "pack.start", "action": "next", "fit": "cover"}],
             [{"slot": "pack.start", "picture": picture(), "fit": "stretch"}],
         ):

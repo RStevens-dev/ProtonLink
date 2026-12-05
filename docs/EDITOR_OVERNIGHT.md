@@ -380,3 +380,26 @@ exactly. Settings on a physical watch and live control remain unverified.
 Next: harden both the editor and offline simulator against corrupt images,
 prevent a slow import from replacing the latest edit or load, and run one
 release-style Native CI job on the temporary branch only.
+
+## 18. Make offline imports all-or-nothing
+
+A PNG with a valid signature but no decoded pixels could pass the browser
+profile check, and async decoding added a second concern: a slow open
+might overwrite a newer draft. The Editor and Simulator now validate the
+actual bounded image before replacing anything. Duplicate embedded PNGs
+are decoded only once and released. A malformed file leaves controls and
+the offline rehearsal as they were. An older Editor open cannot replace a
+newer file or a draft edited while decoding.
+
+Checks: 132 Node, eight native exporter/proof tests (including a truncated
+PNG), twelve real Chromium cases, and stock/custom native pointer smoke.
+Real Chromium confirms corrupt art preserves the current Editor and
+unlocked Simulator profiles without reaching the bridge; a deliberately
+deferred decode preserves both a later button edit and a later import.
+The nonpublishing Native Watch workflow temporarily accepts this branch
+for one release-style check; its result will be recorded separately before
+removing the trigger.
+
+Next QA after the CI checkpoint: verify all fixed slots against generated
+cross-platform bounds; exercise mobile and keyboard paths in the packaged
+editor; profile repeated artwork edits as a third candidate.

@@ -56,6 +56,23 @@ export function buttonAction(id,s) {
   return {label:music[id],intent:{type},requiresTrack:true};
 }
 
+export async function decodeProfilePictures(profile,decode=blob=>globalThis.createImageBitmap(blob)) {
+  const checked=new Set();
+  for(const [slot,entry] of profile){
+    const value=entry.picture;
+    if(!value||checked.has(value))continue;
+    let image;
+    try {
+      const bytes=Uint8Array.from(atob(value.slice(value.indexOf(',')+1)),c=>c.charCodeAt(0));
+      image=await decode(new Blob([bytes],{type:'image/png'}));
+      if(!image.width||!image.height||image.width>410||image.height>502)throw Error('Invalid dimensions');
+      checked.add(value);
+    } catch {
+      throw Error('Button PNG could not be decoded at '+slot+'.');
+    } finally {image?.close();}
+  }
+}
+
 export function parseButtonProfile(raw) {
   const encoder=new TextEncoder();
   if (typeof raw!=='string'||encoder.encode(raw).length>WORKSHOP_MAX_BYTES) throw Error('Button profile or workshop bundle is too large.');

@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import base64
 import io
 import re
 import subprocess
@@ -549,6 +550,97 @@ class ButtonCustomizationTests(unittest.TestCase):
             self.assertEqual([original[k] for k in ("x","y","w","h")],[revised[k] for k in ("x","y","w","h")])
             self.assertEqual(bundle["buttonProfile"]["buttons"],[{"slot":"pack.start","action":"volume_music_up"}])
             self.assertEqual(traffic,[])
+
+    def test_corrupt_button_images_never_replace_existing_editor_or_simulator_drafts(self):
+        with sync_playwright() as playwright, serve_simulator() as url:
+            browser=playwright.chromium.launch()
+            editor=browser.new_page(viewport={"width":1440,"height":950})
+            editor.goto(EDITOR)
+            draft=json.loads(Path(__file__).with_name("design.json").read_text())
+            music=next(screen for screen in draft["screens"] if screen["name"]=="Music")
+            e=next(item for item in music["els"] if item.get("action")=="next")
+            png=io.BytesIO()
+            Image.new("RGBA",(18,37),(255,0,180,127)).save(png,format="PNG")
+            bad="data:image/png;base64,"+base64.b64encode(png.getvalue()[:33]).decode()
+            e.update(buttonPicture=bad,buttonCommand="vent")
+            mapped={"format":"protonlink-button-profile","version":1,
+                    "buttons":[{"slot":"music.next","action":"vent","picture":bad}]}
+            wrapped={"format":"protonlink-workshop","version":1,"project":draft,"buttonProfile":mapped}
+            def json_file(value):
+                return {"name":"buttons.json","mimeType":"application/json",
+                        "buffer":json.dumps(value).encode()}
+            editor.get_by_role("button",name="Music",exact=True).first.click()
+            editor.locator("#layers").get_by_role("button",name="Next track",exact=True).click()
+            action=editor.get_by_label("GPStar action (editor preview)")
+            action.select_option("start")
+            editor.locator("#file").set_input_files(json_file(wrapped))
+            expect(editor.get_by_role("status")).to_contain_text("Button PNG could not be decoded on Music")
+            expect(action).to_have_value("start")
+
+            sim=browser.new_page(viewport={"width":1440,"height":950})
+            bridge=[]
+            sim.route("**/bridge/**",lambda route:(bridge.append(route.request.url),route.abort()))
+            sim.goto(url)
+            file_input=sim.locator("#simButtonProfile")
+            valid={**mapped,"buttons":[{"slot":"music.next","action":"previous"}]}
+            file_input.set_input_files(json_file(valid))
+            expect(sim.locator("#simButtonProfileStatus")).to_contain_text("loaded")
+            sim.locator("#approvedUnlock").click(delay=2200)
+            old=sim.locator('#watch [data-button-slot="music.next"]')
+            expect(old).to_have_accessible_name("Previous track")
+            file_input.set_input_files(json_file(wrapped))
+            expect(sim.locator("#simButtonProfileStatus")).to_contain_text("Button PNG could not be decoded at music.next")
+            expect(old).to_have_accessible_name("Previous track")
+            expect(sim.locator("#approvedUnlock")).to_have_count(0)
+            self.assertEqual(bridge,[])
+
+    def test_pending_picture_decode_never_overwrites_newer_local_edits_or_loads(self):
+        with sync_playwright() as playwright:
+            browser=playwright.chromium.launch()
+            page=browser.new_page(viewport={"width":1440,"height":950})
+            page.goto(EDITOR)
+            base=json.loads(Path(__file__).with_name("design.json").read_text())
+            png=io.BytesIO()
+            Image.new("RGBA",(18,37),(255,0,180,127)).save(png,format="PNG")
+            music=next(screen for screen in base["screens"] if screen["name"]=="Music")
+            e=next(item for item in music["els"] if item.get("action")=="next")
+            e.update(buttonPicture="data:image/png;base64,"+base64.b64encode(png.getvalue()).decode(),
+                     buttonCommand="vent")
+            def load(value):
+                page.locator("#file").set_input_files({
+                    "name":"untitled.json","mimeType":"application/json",
+                    "buffer":json.dumps(value).encode()})
+            script="""() => {
+              window.realDecode=window.createImageBitmap.bind(window);
+              window.createImageBitmap=blob=>new Promise((resolve,reject)=>{
+                window.finishDecode=()=>window.realDecode(blob).then(resolve,reject);
+              });
+            }"""
+            page.evaluate(script)
+            load(base)
+            page.wait_for_function("typeof window.finishDecode === 'function'")
+            page.get_by_role("button",name="Music",exact=True).first.click()
+            page.locator("#layers").get_by_role("button",name="Next track",exact=True).click()
+            action=page.get_by_label("GPStar action (editor preview)")
+            action.select_option("start")
+            page.evaluate("window.finishDecode()")
+            expect(page.get_by_role("status")).to_contain_text("Current draft changed while opening")
+            expect(action).to_have_value("start")
+            page.evaluate("delete window.finishDecode")
+            load(base)
+            page.wait_for_function("typeof window.finishDecode === 'function'")
+            newer=json.loads(Path(__file__).with_name("design.json").read_text())
+            new_music=next(screen for screen in newer["screens"] if screen["name"]=="Music")
+            new_next=next(item for item in new_music["els"] if item.get("action")=="next")
+            new_next["buttonCommand"]="stop"
+            load(newer)
+            expect(page.get_by_role("status")).to_have_text("Project loaded.")
+            page.get_by_role("button",name="Music",exact=True).first.click()
+            page.locator("#layers").get_by_role("button",name="Next track",exact=True).click()
+            expect(action).to_have_value("stop")
+            page.evaluate("window.finishDecode()")
+            expect(page.get_by_role("status")).to_have_text("Project loaded.")
+            expect(action).to_have_value("stop")
 
     def test_navigation_not_remappable_and_import_rejects_unknown_actions(self):
         with sync_playwright() as playwright:

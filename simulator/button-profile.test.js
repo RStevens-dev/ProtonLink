@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseButtonProfile, buttonAction} from './button-profile.js';
+import {parseButtonProfile, decodeProfilePictures, buttonAction} from './button-profile.js';
 const raw=(...buttons)=>JSON.stringify({format:'protonlink-button-profile',version:1,buttons});
 const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==';
 
@@ -48,4 +48,19 @@ test('workshop envelope uses reviewed button payload, not embedded editor action
   assert.throws(()=>parseButtonProfile(JSON.stringify({...bundle,host:'http://rig.local'})),/workshop bundle/);
   bundle.buttonProfile.buttons[0].action='/pack/off';
   assert.throws(()=>parseButtonProfile(JSON.stringify(bundle)),/GPStar/);
+});
+
+test('validates each embedded image once and releases decoded bitmaps',async()=>{
+  const map=parseButtonProfile(raw({slot:'music.next',picture:image},{slot:'stream.slime',picture:image}));
+  let calls=0,closed=0;
+  await decodeProfilePictures(map,async blob=>{
+    assert.equal(blob.type,'image/png');
+    assert.ok(blob.size>33);
+    calls++;
+    return {width:1,height:1,close:()=>closed++};
+  });
+  assert.equal(calls,1);
+  assert.equal(closed,1);
+  await assert.rejects(decodeProfilePictures(map,async()=>({width:411,height:1,close:()=>closed++})),/music.next/);
+  assert.equal(closed,2);
 });
