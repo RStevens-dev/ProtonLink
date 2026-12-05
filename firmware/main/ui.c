@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include "lvgl.h"
 #include "generated/pl_pack_assets.h"
 #include "generated/pl_approved_assets.h"
@@ -382,13 +383,20 @@ static void refresh(lv_timer_t *timer)
 #ifndef PROTONLINK_DESKTOP
         pl_power_t power=pl_power_snapshot();
         if(pl_power_has_percent(power)) lv_label_set_text_fmt(approved_power_values[0],pl_power_low(power)?"LOW %d%%":"%d%%",power.percent);
-        else lv_label_set_text(approved_power_values[0],"--");
+        else lv_label_set_text(approved_power_values[0],power.valid&&!power.present?"NO BATTERY":"UNAVAILABLE");
         lv_obj_set_style_text_color(approved_power_values[0],lv_color_hex(pl_power_low(power)?MENU_AMBER:MENU_ACTIVE),0);
-        lv_label_set_text(approved_power_values[2],!power.valid?"--":power.usb?"YES":"NO");
-        lv_label_set_text(approved_power_values[3],!power.valid?"--":power.charging?"CHG":"IDLE");
+        if(power.voltage_known) lv_label_set_text_fmt(approved_power_values[1],"%d.%02d V",power.battery_mv/1000,(power.battery_mv%1000)/10);
+        else lv_label_set_text(approved_power_values[1],power.valid&&!power.present?"NO BATTERY":"UNAVAILABLE");
+        lv_label_set_text(approved_power_values[2],!power.valid?"UNAVAILABLE":power.usb?"PRESENT":"NOT PRESENT");
+        lv_label_set_text(approved_power_values[3],pl_power_charge_display(power.charge));
+        if(power.pmic_temp_known) lv_label_set_text_fmt(approved_power_values[4],"%s%d.%d C",
+            power.pmic_temp_tenths<0?"-":"",abs(power.pmic_temp_tenths/10),abs(power.pmic_temp_tenths%10));
+        else lv_label_set_text(approved_power_values[4],"UNAVAILABLE");
 #else
-        lv_label_set_text(approved_power_values[0],"78% (SIM)");
+        static const char *sim_power[]={"78% (SIM)","3.91 V (SIM)","NOT PRESENT","DISCHARGING","UNAVAILABLE"};
+        for(int i=0;i<5;i++) lv_label_set_text(approved_power_values[i],sim_power[i]);
 #endif
+        lv_label_set_text(approved_power_values[5],"NOT MEASURED");
     }
     const bool volume_disabled=!armed || busy || volume_locked();
     if(active_page==approved_audio) {
@@ -1675,7 +1683,8 @@ static void approved_create(lv_obj_t *root)
         pl_pack_rect_t r=pl_approved_power_fields[i];
         lv_obj_t *row=pl_ui_menu_panel(approved_power,r.x,r.y,r.w,r.h,0x041004,0,false);
         pl_ui_label_at(row,power_names[i],2,2,MENU_ACTIVE);
-        approved_power_values[i]=pl_ui_label_at(row,"--",i==0?2:r.w-65,i==0?22:2,MENU_ACTIVE);
+        approved_power_values[i]=pl_ui_label_at(row,i==5?"NOT MEASURED":"UNAVAILABLE",2,i==0?22:2,MENU_ACTIVE);
+        if(i!=0) lv_obj_align(approved_power_values[i],LV_ALIGN_TOP_RIGHT,-2,2);
     }
 }
 
