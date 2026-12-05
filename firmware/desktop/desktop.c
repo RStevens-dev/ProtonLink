@@ -504,6 +504,10 @@ static int run_profile_smoke(void)
        !press_button("NEXT",1250) || !protonlink_snapshot(&s) || !s.pack_on) {
         fprintf(stderr,"Custom Music slot tap/hold failed\n"); return 1;
     }
+    const int music_before=s.music;
+    if(!press_button("PREVIOUS",100) || !protonlink_snapshot(&s) || s.music!=music_before-5 || s.track!=501) {
+        fprintf(stderr,"Reassigned volume step used the wrong channel or original track action\n"); return 1;
+    }
     if(!press_button("MORE",100) || !press_button("STREAM",100) ||
        !find_visible_label(lv_screen_active(),"STOP PACK") ||
        !press_button("Slime Tether",100) || !protonlink_snapshot(&s) || !s.pack_on ||

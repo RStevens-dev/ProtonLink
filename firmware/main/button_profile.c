@@ -34,6 +34,12 @@ static bool command(pl_pack_binding_t binding, const protonlink_status_t *s, pl_
     case PL_BIND_NEXT: *out=PL_NEXT; break;
     case PL_BIND_PLAY_PAUSE: *out=s->playing ? PL_PAUSE_RESUME : PL_MUSIC_START; break;
     case PL_BIND_MUSIC_STOP: *out=PL_MUSIC_STOP; break;
+    case PL_BIND_VOLUME_MASTER_DOWN: *out=PL_MASTER_DOWN; break;
+    case PL_BIND_VOLUME_MASTER_UP: *out=PL_MASTER_UP; break;
+    case PL_BIND_VOLUME_EFFECTS_DOWN: *out=PL_EFFECTS_DOWN; break;
+    case PL_BIND_VOLUME_EFFECTS_UP: *out=PL_EFFECTS_UP; break;
+    case PL_BIND_VOLUME_MUSIC_DOWN: *out=PL_MUSIC_DOWN; break;
+    case PL_BIND_VOLUME_MUSIC_UP: *out=PL_MUSIC_UP; break;
     default: return false;
     }
     return true;
@@ -48,7 +54,10 @@ unsigned pl_profile_action_hold(pl_pack_binding_t binding)
     case PL_BIND_MUSIC_STOP:
     case PL_BIND_MUTE_TOGGLE:
     case PL_BIND_REPEAT_TOGGLE:
-    case PL_BIND_SHUFFLE_TOGGLE: return 0;
+    case PL_BIND_SHUFFLE_TOGGLE:
+    case PL_BIND_VOLUME_MASTER_DOWN: case PL_BIND_VOLUME_MASTER_UP:
+    case PL_BIND_VOLUME_EFFECTS_DOWN: case PL_BIND_VOLUME_EFFECTS_UP:
+    case PL_BIND_VOLUME_MUSIC_DOWN: case PL_BIND_VOLUME_MUSIC_UP: return 0;
     default: return PL_PACK_COMMAND_HOLD_MS; /* invalid entries never dispatch */
     }
 }
@@ -65,6 +74,9 @@ const char *pl_pack_button_caption(pl_pack_binding_t binding)
         [PL_BIND_STREAM_CHRISTMAS]="CHRISTMAS", [PL_BIND_STREAM_CUSTOM]="CUSTOM STREAM",
         [PL_BIND_MUTE_TOGGLE]="TOGGLE MUTE", [PL_BIND_REPEAT_TOGGLE]="TOGGLE REPEAT",
         [PL_BIND_SHUFFLE_TOGGLE]="TOGGLE SHUFFLE",
+        [PL_BIND_VOLUME_MASTER_DOWN]="MASTER DOWN", [PL_BIND_VOLUME_MASTER_UP]="MASTER UP",
+        [PL_BIND_VOLUME_EFFECTS_DOWN]="EFFECTS DOWN", [PL_BIND_VOLUME_EFFECTS_UP]="EFFECTS UP",
+        [PL_BIND_VOLUME_MUSIC_DOWN]="MUSIC DOWN", [PL_BIND_VOLUME_MUSIC_UP]="MUSIC UP",
     };
     return binding > PL_BIND_DEFAULT && binding < PL_BIND_COUNT ? captions[binding] : NULL;
 }

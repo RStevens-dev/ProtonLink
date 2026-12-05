@@ -123,7 +123,10 @@ is a rehearsal and does not connect to gear or change watch geometry.
 
 The 410 × 502 canvas fits a narrow window automatically. Use **Actual size**
 to inspect individual pixels; **Fit canvas** restores the scaled view.
-Dragging in a scaled view still uses the real canvas coordinates. Use the standalone simulator
+Dragging in a scaled view still uses the real canvas coordinates. Fixed
+watch layers stay locked during ordinary theme editing. **Advanced layout
+tools** exposes the original layout tools for prototype work; a native
+export still requires the approved geometry. Use the standalone simulator
 to rehearse the full profile after export. For a printable Pack proof,
 run the exporter with `--button-profile` and `--review-zip`; the review
 ZIP includes `proofs/pack-control-states.png` captured from these examples.
@@ -133,7 +136,8 @@ ZIP includes `proofs/pack-control-states.png` captured from these examples.
 The same JSON can customize the fixed Pack, Music transport, Stream and
 Audio volume button slots in a personal watch or native desktop build.
 Use any action in the reviewed GPStar picker, including mute, repeat,
-and shuffle when your pack advertises them. Audio sliders, navigation,
+and shuffle when your pack advertises them, or one bounded step up/down
+on a known master, effects, or music volume. Audio sliders, navigation,
 and Field Lock stay unchanged.
 
 After installing the exporter dependencies, run this from your checkout:

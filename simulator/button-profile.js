@@ -37,6 +37,12 @@ export function buttonAction(id,s) {
     const name=streams.find(value=>value.toLowerCase()===id.slice(7));
     return name?{label:'Select '+name+' stream',quick:'stream:'+name}:null;
   }
+  const volume=typeof id==='string'&&/^volume_(master|effects|music)_(down|up)$/.exec(id);
+  if(volume){
+    const [,channel,step]=volume;
+    return {label:(step==='up'?'Raise ':'Lower ')+channel+' volume',
+            volume:{channel,delta:step==='up'?5:-5}};
+  }
   if(Object.hasOwn(toggles,id)){
     const {label,type,field}=toggles[id];
     return {label,intent:{type},observedField:field};

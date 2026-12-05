@@ -11,8 +11,9 @@ PACK_SLOTS = ("start", "stop", "vent")
 STREAMS = ("proton", "stasis", "slime", "meson", "spectral", "halloween", "christmas", "custom")
 MUSIC = ("previous", "next", "play_pause", "music_stop")
 OPTIONS = ("mute_toggle", "repeat_toggle", "shuffle_toggle")
+VOLUMES = tuple(f"volume_{channel}_{step}" for channel in ("master", "effects", "music") for step in ("down", "up"))
 ACTIONS = {action: "PL_BIND_" + action.upper()
-           for action in (*PACK_SLOTS, *MUSIC, *OPTIONS, *("stream_" + name for name in STREAMS))}
+           for action in (*PACK_SLOTS, *MUSIC, *OPTIONS, *VOLUMES, *("stream_" + name for name in STREAMS))}
 KNOWN_SLOTS = ({f"pack.{name}" for name in PACK_SLOTS}
                | {f"music.{name}" for name in MUSIC}
                | {f"stream.{name}" for name in STREAMS}

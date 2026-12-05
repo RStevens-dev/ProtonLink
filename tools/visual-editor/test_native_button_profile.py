@@ -53,6 +53,7 @@ class NativeButtonProfileTests(unittest.TestCase):
                 {"slot": "pack.stop", "action": "stream_slime"},
                 {"slot": "music.next", "action": "start"},
                 {"slot": "music.music_stop", "action": "repeat_toggle"},
+                {"slot": "music.previous", "action": "volume_music_down"},
                 {"slot": "audio.master.up", "action": "previous", "picture": picture()},
                 {"slot": "stream.slime", "action": "stop", "picture": picture()},
             )
@@ -92,6 +93,7 @@ class NativeButtonProfileTests(unittest.TestCase):
             other = (out / "pl_button_profile_assets.h").read_text()
             self.assertIn("[PL_SLOT_MUSIC_NEXT] = PL_BIND_START", other)
             self.assertIn("[PL_SLOT_MUSIC_MUSIC_STOP] = PL_BIND_REPEAT_TOGGLE", other)
+            self.assertIn("[PL_SLOT_MUSIC_PREVIOUS] = PL_BIND_VOLUME_MUSIC_DOWN", other)
             self.assertIn("[PL_SLOT_AUDIO_MASTER_UP] = &pl_custom_audio_master_up", other)
             self.assertIn("[PL_SLOT_STREAM_SLIME] = PL_BIND_STOP", other)
             with Image.open(out / "profile-audio-master-up.png") as image:

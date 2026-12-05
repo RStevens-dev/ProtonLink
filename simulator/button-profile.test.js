@@ -13,6 +13,9 @@ test('portable buttons contain stable slots and reviewed typed actions only',()=
     {label:'Toggle mute',intent:{type:'mute'},observedField:'muted'});
   assert.deepEqual(buttonAction('repeat_toggle',{}).intent,{type:'loop'});
   assert.deepEqual(buttonAction('shuffle_toggle',{}).intent,{type:'shuffle'});
+  assert.deepEqual(buttonAction('volume_music_down',{}),
+    {label:'Lower music volume',volume:{channel:'music',delta:-5}});
+  assert.equal(buttonAction('volume_invalid_up',{}),null);
   assert.deepEqual(buttonAction('stream_slime',{}),{label:'Select Slime stream',quick:'stream:Slime'});
 });
 test('reject routes, repeated slots, geometry, reserved actions and outside imagery',()=>{

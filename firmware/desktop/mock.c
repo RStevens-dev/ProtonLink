@@ -59,6 +59,12 @@ bool pl_request(pl_action_t a){
         case PL_PAUSE_RESUME:state.paused=!state.paused;break;
         case PL_PREVIOUS:if(state.track>500)state.track--;break;
         case PL_NEXT:if(state.track<550)state.track++;break;
+        case PL_MASTER_UP:state.master=state.master>=95?100:state.master+5;break;
+        case PL_MASTER_DOWN:state.master=state.master<=5?0:state.master-5;break;
+        case PL_EFFECTS_UP:state.effects=state.effects>=95?100:state.effects+5;break;
+        case PL_EFFECTS_DOWN:state.effects=state.effects<=5?0:state.effects-5;break;
+        case PL_MUSIC_UP:state.music=state.music>=95?100:state.music+5;break;
+        case PL_MUSIC_DOWN:state.music=state.music<=5?0:state.music-5;break;
         default:return false;
     }
     command_result = PL_RESULT_CONFIRMED;

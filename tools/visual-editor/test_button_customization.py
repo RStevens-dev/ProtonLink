@@ -119,6 +119,8 @@ class ButtonCustomizationTests(unittest.TestCase):
             editor.get_by_label("GPStar action (editor preview)").select_option("shuffle_toggle")
             expect(editor.locator("#watch .el.selected")).to_have_attribute("data-id","fixed-music-stop")
             expect(editor.locator("#inspector")).to_contain_text("Fixed 65 × 70 Music Stop slot")
+            editor.locator("#layers").get_by_role("button",name="Previous track",exact=True).click()
+            editor.get_by_label("GPStar action (editor preview)").select_option("volume_master_up")
             with editor.expect_download() as saved:
                 editor.get_by_role("button", name="Save workshop bundle").click()
             bundle_path = Path(saved.value.path())
@@ -128,6 +130,7 @@ class ButtonCustomizationTests(unittest.TestCase):
             profile = {entry["slot"]: entry for entry in bundle["buttonProfile"]["buttons"]}
             self.assertEqual(profile["music.music_stop"]["action"], "shuffle_toggle")
             self.assertEqual(profile["music.next"], direct["buttons"][0])
+            self.assertEqual(profile["music.previous"]["action"],"volume_master_up")
             editor.reload()
             editor.locator("#file").set_input_files(bundle_path)
             expect(editor.get_by_role("status")).to_have_text("Workshop bundle loaded.")
@@ -168,6 +171,10 @@ class ButtonCustomizationTests(unittest.TestCase):
             expect(shuffle).to_have_accessible_name("Toggle shuffle")
             shuffle.click()
             expect(watch.locator('[data-act="shuffle"]')).to_have_text("SHUFFLE ON")
+            volume=watch.locator('[data-button-slot="music.previous"]')
+            expect(volume).to_have_accessible_name("Raise master volume")
+            volume.click()
+            expect(sim.locator("#json")).to_contain_text('"volMaster": 80')
             pack = sim.locator('#physical button[data-physical="power"]')
             expect(pack).to_have_text("PACK · OFF")
             def begin_hold():
@@ -314,6 +321,36 @@ class ButtonCustomizationTests(unittest.TestCase):
             self.assertAlmostEqual(watch.bounding_box()["width"],410,delta=1)
             page.get_by_role("button", name="Fit canvas", exact=True).click()
             self.assertLess(watch.bounding_box()["width"],390)
+
+
+    def test_ordinary_theme_mode_protects_native_control_coordinates(self):
+        with sync_playwright() as playwright:
+            page=playwright.chromium.launch().new_page(viewport={"width":1440,"height":950})
+            page.goto(EDITOR)
+            page.locator("#layers").get_by_role("button",name="Start",exact=True).click()
+            node=page.locator("#watch .el.selected")
+            node.scroll_into_view_if_needed()
+            geometry="(button)=>[button.offsetLeft,button.offsetTop,button.offsetWidth,button.offsetHeight]"
+            initial=node.evaluate(geometry)
+            expect(page.locator("#inspector")).to_contain_text("fixed geometry")
+            expect(page.locator("#inspector input[type=number]:disabled")).to_have_count(4)
+            box=node.bounding_box()
+            x,y=box["x"]+box["width"]/2,box["y"]+box["height"]/2
+            page.mouse.move(x,y)
+            page.mouse.down()
+            page.mouse.move(x+42,y+32,steps=4)
+            page.mouse.up()
+            page.keyboard.press("ArrowRight")
+            page.keyboard.press("Delete")
+            self.assertEqual(node.evaluate(geometry),initial)
+            page.get_by_label("GPStar action (editor preview)").select_option("volume_music_up")
+            expect(page.get_by_label("GPStar action (editor preview)")).to_have_value("volume_music_up")
+            tools=page.get_by_role("button",name="Advanced layout tools")
+            tools.click()
+            expect(tools).to_have_attribute("aria-pressed","true")
+            expect(page.locator("#inspector input[type=number]:disabled")).to_have_count(0)
+            tools.click()
+            expect(page.locator("#inspector input[type=number]:disabled")).to_have_count(4)
 
     def test_navigation_not_remappable_and_import_rejects_unknown_actions(self):
         with sync_playwright() as playwright:

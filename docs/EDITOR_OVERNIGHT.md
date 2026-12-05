@@ -134,3 +134,23 @@ Shuffle tap on a former volume key without moving that volume. All passed.
 
 Next: guard fixed layers in normal retheming; add more reviewed bounded
 audio level choices; improve search within long layer and action lists.
+
+## 7. Protect fixed geometry and allow bounded audio actions
+
+Candidates: keep fixed layers protected during ordinary artwork editing;
+map a single bounded audio step; speed up searching for controls.
+Completed the first two. Standard workshop mode prevents moving, resizing,
+deleting or accidentally exposing raw bindings on fixed watch layers.
+Advanced layout tools remain for prototype work, not native geometry
+changes. Six new actions take one master, effects or music step using
+the existing direction-specific native command or simulator volume queue.
+
+Checks: native C guards for unknown/boundary values and correct channel;
+131 Node tests; three native exporter tests; seven real Chromium tests
+including attempts to drag, nudge and delete a fixed layer while changing
+its reviewed action, plus a real simulated volume step; stock and custom
+native executable pointer suites including a remapped Music volume step.
+All passed.
+
+Next: add search to the growing reviewed action picker, expose the
+three fixed Music option buttons as target slots, and add layer search.

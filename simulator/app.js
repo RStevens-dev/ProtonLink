@@ -545,6 +545,11 @@ function cancelQuickHold(){if(quickHold){clearTimeout(quickHold.timer);quickHold
 function mappedAllowed(action) {
  if (liveMode||!action||!quickLink()||pending||!fresh(lastTelemetry))return false;
  if (action.quick)return heldAllowed(action.quick);
+ if (action.volume){
+   const {channel,delta}=action.volume;
+   const value=volumeQueue[channel]?.target??cached[channel];
+   return Number.isFinite(value)&&value>=0&&value<=100&&(delta>0?value<100:value>0)&&supportsControl('vol');
+ }
  const {type}=action.intent;
  return (!action.requiresTrack||validRange(s.first,s.last))&&supportsControl(type)&&
    (!action.observedField||typeof s[action.observedField]==='boolean')&&(type!=='stop'||s.playing);
@@ -560,6 +565,10 @@ function runMapped(slot,requireHold) {
  const action=mappedSlot(slot)?.action;
  if (!action||Boolean(action.quick)!==requireHold||!mappedAllowed(action))return;
  if (action.quick) return sendIntent(heldIntent(action.quick));
+ if (action.volume){
+   const {channel,delta}=action.volume;
+   return setVolume(channel,(volumeQueue[channel]?.target??cached[channel])+delta);
+ }
  return sendIntent(action.intent);
 }
 
