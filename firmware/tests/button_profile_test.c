@@ -20,6 +20,17 @@ int main(void)
     for(unsigned i=0;i<PL_PACK_BUTTON_COUNT;i++) assert(pl_pack_button_hold(i,PL_BIND_DEFAULT)==1000);
     assert(!pl_pack_button_caption(PL_BIND_DEFAULT));
     assert(!strcmp(pl_pack_button_caption(PL_BIND_NEXT),"NEXT TRACK"));
+    assert(!pl_profile_compact_caption(PL_BIND_DEFAULT));
+    assert(!pl_profile_compact_caption(PL_BIND_COUNT));
+    assert(!strcmp(pl_profile_compact_caption(PL_BIND_SHUFFLE_TOGGLE),"SHUF"));
+    assert(!strcmp(pl_profile_compact_caption(PL_BIND_START),"PACK\nSTART"));
+    for(int i=PL_BIND_DEFAULT+1;i<PL_BIND_COUNT;i++) {
+        const char *wide=pl_pack_button_caption(i),*small=pl_profile_compact_caption(i);
+        assert(wide && small && *wide && *small);
+        size_t first=strcspn(small,"\n");
+        assert(first>0 && first<=5);
+        if(small[first]=='\n') assert(strlen(small+first+1)>0 && strlen(small+first+1)<=5);
+    }
     assert(!pl_pack_button_available(5,PL_BIND_START,&s,true,false));
     assert(!pl_pack_button_available(0,PL_BIND_COUNT,&s,true,false));
     assert(!pl_pack_button_dispatch(0,PL_BIND_DEFAULT,&s,false,false,1000));

@@ -1416,7 +1416,7 @@ static bool profile_attach(pl_profile_slot_t slot,lv_obj_t *button,lv_obj_t *pag
     }
     lv_obj_set_style_opa(lv_obj_get_child(button,0),LV_OPA_TRANSP,0);
     if(binding!=PL_BIND_DEFAULT) {
-        const char *caption=pl_pack_button_caption(binding);
+        const char *caption=rect.w<60?pl_profile_compact_caption(binding):pl_pack_button_caption(binding);
         lv_obj_t *label=pl_ui_label_at(button,caption,4,0,MENU_TEXT);
         lv_obj_set_width(label,rect.w-8);
         lv_obj_set_style_text_font(label,&pl_mono_12,0);
@@ -1424,8 +1424,8 @@ static bool profile_attach(pl_profile_slot_t slot,lv_obj_t *button,lv_obj_t *pag
         lv_obj_set_style_bg_color(label,lv_color_black(),0);
         lv_obj_set_style_bg_opa(label,LV_OPA_80,0);
         lv_obj_remove_flag(label,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
-        lv_label_set_long_mode(label,LV_LABEL_LONG_DOT);
-        lv_obj_align(label,art?LV_ALIGN_BOTTOM_MID:LV_ALIGN_CENTER,0,art?-12:0);
+        lv_label_set_long_mode(label,LV_LABEL_LONG_WRAP);
+        lv_obj_align(label,art?LV_ALIGN_BOTTOM_MID:LV_ALIGN_CENTER,0,art?-6:0);
         if(pl_profile_action_hold(binding) && !control->bar)
             control->bar=pl_ui_progress_at(button,rect.w-12,-5,0xedc261);
         lv_obj_add_event_cb(button,profile_event,LV_EVENT_ALL,(void *)(uintptr_t)slot);
@@ -1867,8 +1867,10 @@ static void v2_create(lv_obj_t *root)
             const bool own_art=pl_pack_picture_custom[i]!=0;
             lv_obj_set_style_bg_opa(label,own_art?LV_OPA_80:LV_OPA_COVER,0);
             if(!own_art) {
-                lv_obj_set_style_pad_top(label,8,0);
-                lv_obj_set_style_pad_bottom(label,8,0);
+                /* Cover the old action’s baked lettering without touching the physical frame or lamp. */
+                int plate_height=rect.h*48/100;
+                lv_obj_set_height(label,plate_height);
+                lv_obj_set_style_pad_top(label,(plate_height-13)/2,0);
             }
             lv_obj_remove_flag(label,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
             lv_label_set_long_mode(label,LV_LABEL_LONG_DOT);

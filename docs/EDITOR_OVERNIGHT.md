@@ -307,3 +307,26 @@ Next, based on those actual 410×502 framebuffer captures: shorten long
 labels on narrow native buttons, cover misleading original action text
 under remapped Pack labels, and consider making the interactive ESP
 capture procedure independently reproducible from the repository.
+
+## 15. Read reassigned actions on the native watch
+
+The exact emulated frames showed three follow-up opportunities: stop
+mid-word wrapping in narrow Audio keys, hide misleading stock lettering
+under remapped Pack captions, and turn the local ESP capture script into
+a maintained contributor tool. Implemented the two presentation fixes.
+Only keys narrower than 60 px use short, explicitly broken captions;
+larger controls keep complete action names. When an action replaces
+stock Pack lettering, its centered opaque caption plate is taller,
+without covering the lamp or changing the original touch target.
+
+The first desktop check caught an overly broad compact threshold on the
+65 px Music Stop key. Narrowed the policy to the target controls, updated
+the desktop Audio smoke to require the new captions, and repeated both
+custom and default pointer suites. Also passed the native C catalog and
+guard harness, 131 Node, five exporter, and ten real Chromium cases.
+The refined maximum-art ESP32-S3 test build was 4,130,576 bytes, 63,728
+below the unchanged 4 MiB partition. No real pack or watch was used.
+
+Next: map GPStar's four reviewed equipment sound eras without confusing
+them with watch artwork, expose safe disabled-control reasons in the
+offline simulator, and consider the reusable capture harness next.

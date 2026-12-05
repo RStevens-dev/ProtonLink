@@ -527,7 +527,7 @@ static int run_profile_smoke(void)
         fprintf(stderr,"Custom Stream slot hold or default-action isolation failed\n"); return 1;
     }
     if(!press_button("AUDIO",100)) return 1;
-    lv_obj_t *label=find_visible_label(lv_screen_active(),"NEXT TRACK");
+    lv_obj_t *label=find_visible_label(lv_screen_active(),"NEXT\nTRACK");
     if(!label) return 1;
     lv_obj_t *button=lv_obj_get_parent(label);
     lv_area_t area;
@@ -538,7 +538,7 @@ static int run_profile_smoke(void)
     if(!protonlink_snapshot(&s) || s.track!=502 || s.master!=master) {
         fprintf(stderr,"Custom Audio slot changed the default volume instead of the track\n"); return 1;
     }
-    lv_obj_t *shuffle=find_visible_label(lv_screen_active(),"TOGGLE SHUFFLE");
+    lv_obj_t *shuffle=find_visible_label(lv_screen_active(),"SHUF");
     if(!shuffle) return 1;
     const uint32_t options=s.option_values;
     lv_obj_get_coords(lv_obj_get_parent(shuffle),&area);

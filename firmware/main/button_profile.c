@@ -81,6 +81,26 @@ const char *pl_pack_button_caption(pl_pack_binding_t binding)
     return binding > PL_BIND_DEFAULT && binding < PL_BIND_COUNT ? captions[binding] : NULL;
 }
 
+/* Each line fits a 48-pixel Audio key without LVGL breaking a word. */
+const char *pl_profile_compact_caption(pl_pack_binding_t binding)
+{
+    static const char *const captions[PL_BIND_COUNT]={
+        [PL_BIND_START]="PACK\nSTART", [PL_BIND_STOP]="PACK\nSTOP", [PL_BIND_VENT]="PACK\nVENT",
+        [PL_BIND_PREVIOUS]="PREV\nTRACK", [PL_BIND_NEXT]="NEXT\nTRACK",
+        [PL_BIND_PLAY_PAUSE]="PLAY\nPAUSE", [PL_BIND_MUSIC_STOP]="MUSIC\nSTOP",
+        [PL_BIND_STREAM_PROTON]="PROTN", [PL_BIND_STREAM_STASIS]="STAS",
+        [PL_BIND_STREAM_SLIME]="SLIME", [PL_BIND_STREAM_MESON]="MESON",
+        [PL_BIND_STREAM_SPECTRAL]="SPECT", [PL_BIND_STREAM_HALLOWEEN]="HALLO",
+        [PL_BIND_STREAM_CHRISTMAS]="XMAS", [PL_BIND_STREAM_CUSTOM]="CUST",
+        [PL_BIND_MUTE_TOGGLE]="MUTE", [PL_BIND_REPEAT_TOGGLE]="LOOP",
+        [PL_BIND_SHUFFLE_TOGGLE]="SHUF",
+        [PL_BIND_VOLUME_MASTER_DOWN]="MAIN\nDOWN", [PL_BIND_VOLUME_MASTER_UP]="MAIN\nUP",
+        [PL_BIND_VOLUME_EFFECTS_DOWN]="FX\nDOWN", [PL_BIND_VOLUME_EFFECTS_UP]="FX\nUP",
+        [PL_BIND_VOLUME_MUSIC_DOWN]="MUSIC\nDOWN", [PL_BIND_VOLUME_MUSIC_UP]="MUSIC\nUP",
+    };
+    return binding>PL_BIND_DEFAULT && binding<PL_BIND_COUNT ? captions[binding] : NULL;
+}
+
 bool pl_profile_action_available(pl_pack_binding_t binding, const protonlink_status_t *s,
                                  bool armed, bool busy)
 {
