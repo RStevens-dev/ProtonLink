@@ -213,7 +213,7 @@ def dress_controls(name, image, plates, groups, sensor_dock):
 STREAM_ACTIONS = ("proton", "stasis", "slime", "meson", "spectral", "halloween", "christmas", "custom")
 
 
-def approved_assets(page, design, capture, dest, audio_options_path, *, review=False):
+def approved_assets(page, design, capture, dest, audio_options_path, *, review=False, profile=None):
     """Export static art separately from live LVGL widgets."""
     screens = {screen["name"]: screen["els"] for screen in design["screens"]}
     stream, audio, field = (screens[name] for name in ("Stream", "Audio", "Field Lock"))
@@ -275,8 +275,26 @@ def approved_assets(page, design, capture, dest, audio_options_path, *, review=F
         if review:
             page.evaluate("name => { screen=name; selected=null; preview=true; safe=false; render(); }", name)
             capture().save(dest / (slug(name) + "-preview.png"))
-        page.evaluate("""([name, ids]) => {
-            screen=name; selected=null; preview=true; safe=false; render();
+        page.evaluate("""([name, ids, profile]) => {
+            screen=name; selected=null; preview=true; safe=false;
+            // The native profile draws its assigned artwork and label over this backing plate.
+            // Keep the full authored draft for the review preview and portable source.
+            const currentPage=current(), saved=[];
+            function hideCompiledOverride(element,slot){
+              const binding=Object.hasOwn(profile,slot)?profile[slot]:null;
+              if(!binding)return;
+              const keys=[...(binding.picture?['buttonPicture','buttonPictureFit']:[]),
+                          ...(binding.action?['buttonCommand']:[])];
+              for(const key of keys)if(Object.hasOwn(element,key)){
+                saved.push([element,key,element[key]]);
+                delete element[key];
+              }
+            }
+            for(const element of currentPage.els)hideCompiledOverride(element,propSlot(currentPage,element));
+            if(name==='Music')for(const [slot,element] of Object.entries(project.fixedButtons||{}))
+              hideCompiledOverride(element,slot);
+            globalThis.nativePlateOverrides=saved;
+            render();
             document.querySelectorAll('.gpstar-selected').forEach(tile=>tile.classList.remove('gpstar-selected'));
             document.querySelectorAll('.stream-header').forEach(header=>header.style.visibility='hidden');
             for(const id of ids) document.querySelector('[data-id="'+id+'"]').style.visibility='hidden';
@@ -293,7 +311,7 @@ def approved_assets(page, design, capture, dest, audio_options_path, *, review=F
                 paint(32,251,344,77,'#050c06');
             }
             if(name==='Sensors' || name==='Power') paint(175,350,62,37,'#030a04');
-        }""", [name, [e["id"] for e in hidden]])
+        }""", [name, [e["id"] for e in hidden], profile or {}])
         image = capture()
         if name == "Sensors":
             sensor_dock = image
@@ -307,7 +325,11 @@ def approved_assets(page, design, capture, dest, audio_options_path, *, review=F
         name = name.lower().replace(" ", "_")
         image.save(dest / f"approved-{name}.png")
         output.append(descriptor("pl_approved_" + name, image, indexed=True))
-        page.evaluate("document.querySelectorAll('#watch > div:not(.el):not(#safe)').forEach(node=>node.remove())")
+        page.evaluate("""() => {
+            for(const [element,key,value] of globalThis.nativePlateOverrides)element[key]=value;
+            delete globalThis.nativePlateOverrides;
+            document.querySelectorAll('#watch > div:not(.el):not(#safe)').forEach(node=>node.remove());
+        }""")
     audio_options.save(dest / "approved-audio_options.png")
     output.append(descriptor("pl_approved_audio_options", audio_options, indexed=True))
     (dest / "pl_approved_assets.h").write_text("".join(output))
@@ -585,7 +607,7 @@ def main():
         if audio_options_path is None:
             audio_options_path = Path(__file__).with_name("artwork") / "audio-options.png"
         geometry = approved_assets(page, design, capture, args.out, audio_options_path,
-                                   review=bool(args.review_zip))
+                                   review=bool(args.review_zip), profile=profile)
         picture_files = write_native_profiles(profile,geometry,{row["id"]: row for row in manifest["controls"]},args.out)
         if args.review_zip:
             profile_source = {}

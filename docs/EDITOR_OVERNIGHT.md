@@ -548,3 +548,27 @@ Editor test matched mixer status elements as well as the speech notice;
 scoped the assertion to the notice and repeated. A final exact-head
 native build and offline screenshot run are performed for the handoff.
 Physical testing and release/merge remain outside this branch.
+
+## 24. Keep uploaded art off the native backing plate
+
+The exact prior emulated Music frame exposed a visual defect the command
+smoke did not catch: the Native exporter baked a ZIP's button PNG into
+the static background, then LVGL rendered the same art as a foreground
+image. A few pixels outside the intended image leaked into the button
+border. Evaluated separating the layers, adding a pixel-level round
+trip, and replacing the entire background renderer. The first two fix
+the issue without replacing existing art or modifying geometry.
+
+The exporter temporarily hides the fixed-slot overrides only while
+rendering native backing plates. It restores them for the editable
+Workshop and real review previews, and leaves theme art unchanged.
+The new end-to-end check proves Music's backing PNG matches stock for
+a foreground-only artwork change, the compiled foreground retains its
+supplied color and coordinates, and an unrelated custom More theme is
+rendered from the portable source. Ordinary JSON/stock output, guard
+logic, and browser keyboard paths are unchanged.
+
+The handoff is checked against the exact branch head again before any
+saved review files are refreshed. Remaining live GPStar, physical panel/
+touch, and battery verification stays separate. No more code changes
+are planned unless that exact-head verification finds another defect.

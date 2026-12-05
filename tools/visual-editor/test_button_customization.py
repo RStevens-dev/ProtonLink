@@ -806,6 +806,17 @@ class ButtonCustomizationTests(unittest.TestCase):
             editor.get_by_label("Button image",exact=True).set_input_files({
                 "name":"share.png","mimeType":"image/png","buffer":png.getvalue()})
             editor.get_by_label("Button image fit").select_option("cover")
+            palette=io.BytesIO()
+            Image.new("RGB",(410,502),(17,86,113)).save(palette,format="PNG")
+            music=io.BytesIO()
+            Image.new("RGB",(86,80),(250,15,183)).save(music,format="PNG")
+            editor.evaluate("""([palette,picture])=>{
+                project.themeArt={...project.themeArt,more:palette};
+                const next=project.screens.find(x=>x.name==='Music').els.find(e=>e.action==='next');
+                next.buttonPicture=picture;next.buttonCommand='vent';
+                render();
+            }""",["data:image/png;base64,"+base64.b64encode(palette.getvalue()).decode(),
+                  "data:image/png;base64,"+base64.b64encode(music.getvalue()).decode()])
             with editor.expect_download() as saved:
                 editor.get_by_role("button",name="Save workshop bundle").click()
             source=output/"workshop.json"
@@ -872,6 +883,17 @@ class ButtonCustomizationTests(unittest.TestCase):
             record=native["slots"]["pack.start"]
             self.assertEqual((record["action"],record["hold_ms"],record["fit"]),("mute_toggle",0,"cover"))
             self.assertTrue(record["custom_picture"])
+            music_record=native["slots"]["music.next"]
+            self.assertEqual((music_record["rect"],music_record["hold_ms"]),([298,254,77,70],1000))
+            result=subprocess.run([sys.executable,str(directory/"export_pack.py"),
+                                   "--out",str(output/"stock"),*chromium],capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual((output/"native/approved-music.png").read_bytes(),
+                             (output/"stock/approved-music.png").read_bytes())
+            with Image.open(output/"native/profile-music-next.png") as custom:
+                self.assertEqual(custom.getpixel((custom.width//2,custom.height//2)),(250,15,183))
+            with Image.open(output/"native/approved-more.png") as themed:
+                self.assertEqual(themed.getpixel((15,95)),(17,86,113))
 
     def test_keyboard_editor_hold_never_shortcuts_a_reassigned_volume_key(self):
         with sync_playwright() as playwright:
