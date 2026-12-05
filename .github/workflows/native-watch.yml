@@ -1,7 +1,7 @@
 name: Native watch build
 on:
   push:
-    branches: [main, dev, editor-overnight] # Temporary: one overnight verification run.
+    branches: [main, dev]
   pull_request:
     paths:
       - 'firmware/**'

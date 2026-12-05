@@ -403,3 +403,10 @@ removing the trigger.
 Next QA after the CI checkpoint: verify all fixed slots against generated
 cross-platform bounds; exercise mobile and keyboard paths in the packaged
 editor; profile repeated artwork edits as a third candidate.
+
+The one-run [Native Watch check #201](https://github.com/RStevens-dev/ProtonLink/actions/runs/47482035792)
+passed on exact commit `9dcb27211a22` (artwork tests and ESP32-S3 build).
+It produced the normal editor and stock-watch build artifacts; the
+dev-only bench package job was skipped as intended. The temporary branch
+trigger was then restored to the original main/dev-only configuration.
+No release, main, or dev updates were made.
