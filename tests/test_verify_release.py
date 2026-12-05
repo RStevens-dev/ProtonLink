@@ -39,6 +39,7 @@ class VerifyReleaseTests(unittest.TestCase):
         self.watch = {name: b"firmware" for name in self.flash_files.values()}
         self.watch[release.PARTITION_TABLE] = partition_fixture()
         self.watch["IBM-Plex-OFL.txt"] = b"font notice"
+        self.watch[release.WATCH_NOTICE] = b"SDK and managed component notices"
         self.write_watch()
         for filename in release.MACS:
             self.write_zip(filename, {name: b"desktop" for name in release.DESKTOP_FILES})
@@ -77,6 +78,19 @@ class VerifyReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing or empty watch build file"):
             preview.package(source, out, "next-revision")
         self.assertFalse((out / "SHA256SUMS.txt").exists())
+
+    def test_requires_notices_for_new_but_not_historical_watch_zips(self):
+        release.verify_release(self.directory, require_watch_notices=True)
+        for notice in (None, b""):
+            with self.subTest(notice=notice):
+                if notice is None:
+                    self.watch.pop(release.WATCH_NOTICE)
+                else:
+                    self.watch[release.WATCH_NOTICE] = notice
+                self.write_watch()
+                release.verify_release(self.directory)
+                with self.assertRaisesRegex(ValueError, "missing or empty file: THIRD-PARTY-NOTICES"):
+                    release.verify_release(self.directory, require_watch_notices=True)
 
     def test_requires_nonempty_application_image(self):
         self.watch["protonlink_watch.bin"] = b""

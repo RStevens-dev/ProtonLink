@@ -7,6 +7,7 @@ on:
       - 'firmware/**'
       - 'tools/visual-editor/**'
       - 'simulator/theme-*.js'
+      - 'scripts/collect_watch_notices.py'
       - '.github/workflows/native-watch.yml'
   workflow_dispatch:
   workflow_call:
@@ -62,6 +63,8 @@ jobs:
           /tmp/protonlink-link-display-test
           cc -std=c11 -Wall -Wextra -Werror -DPROTONLINK_DESKTOP -Ifirmware/main -I"$IDF_PATH/components/json/cJSON" firmware/main/catalog.c firmware/tests/catalog_test.c "$IDF_PATH/components/json/cJSON/cJSON.c" -lm -o /tmp/protonlink-catalog-test
           /tmp/protonlink-catalog-test
+      - name: Test watch notice collection
+        run: python -m unittest discover -s tests -p 'test_collect_watch_notices.py'
       - name: Build ESP32-S3 firmware
         shell: bash
         run: |
@@ -74,6 +77,8 @@ jobs:
             grep -Fxq 'CONFIG_PROTONLINK_'"$setting"'=""' sdkconfig
           done
           cp main/fonts/OFL.txt build/IBM-Plex-OFL.txt
+          python ../scripts/collect_watch_notices.py --idf "$IDF_PATH" \
+            --managed managed_components --out build/THIRD-PARTY-NOTICES.txt
       - uses: actions/upload-artifact@v6
         with:
           name: protonlink-watch-build
@@ -83,6 +88,7 @@ jobs:
             firmware/build/partition_table/partition-table.bin
             firmware/build/flasher_args.json
             firmware/build/IBM-Plex-OFL.txt
+            firmware/build/THIRD-PARTY-NOTICES.txt
   bench-package:
     if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: build

@@ -43,7 +43,7 @@ jobs:
       - name: Package and verify release artifacts
         run: |
           (cd watch && zip -qr ../release/ProtonLink-Watch-ESP32-S3.zip .)
-          python3 source/scripts/verify_release.py release \
+          python3 source/scripts/verify_release.py release --require-watch-notices \
             --warnings-file "$RUNNER_TEMP/protonlink-flash-warnings.txt"
           unzip -tq release/ProtonLink-Visual-Editor.zip
           unzip -tq release/ProtonLink-Theme-Template.zip
@@ -64,40 +64,27 @@ jobs:
               echo
             } >> /tmp/protonlink-beta-notes.md
           fi
-          cat >> /tmp/protonlink-beta-notes.md <<'NOTES'
-          Asset-driven beta with 16 native views. Includes the two-second Field Lock, Audio Options, inline Music controls, three Sensors pages, and offline Connection setup.
+          docs="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs"
+          cat >> /tmp/protonlink-beta-notes.md <<NOTES
 
-          The Waveshare ESP32-S3-Touch-AMOLED-2.06 build enables the supported watch commands. Field Lock, live telemetry, and equipment capability checks govern availability. Enter Attenuator settings on the watch. Pack configuration such as era, smoke and vibration is managed from mobile.
+          ## Before you update
 
-          The offline Visual Editor ZIP includes all built-in watch artwork presets. Unzip it and open visual-editor.html.
+          This is a prerelease for the **Waveshare ESP32-S3-Touch-AMOLED-2.06** watch. Do not flash GPStar pack or wand electronics with this package. Back up the exact watch before flashing and keep that backup private. A package passing automated verification does not prove your saved settings will survive an upgrade.
 
-          To make your own theme, download the standalone ProtonLink-Theme-Template.zip. To remix an existing theme, download ProtonLink-Editable-Theme-Packs.zip. Both include an offline editor and editable source.
+          ## Pick a download
 
-          The Mac downloads default to simulation. Live control requires explicit opt-in through the local bridge. These are ad-hoc-signed development executables.
+          - **Watch:** Use the Watch ZIP and SHA256SUMS.txt from this release. Follow [Get started]($docs/GETTING_STARTED.md) for installation and [troubleshooting]($docs/TROUBLESHOOTING.md) if you need to recover. Keep the prior release ZIP and your same-watch backup for rollback.
+          - **Mac:** Choose Apple Silicon or Intel. These ad-hoc-signed simulator builds start in simulation. Live use requires explicit opt-in through the [local bridge]($docs/LIVE_INTEGRATION.md).
+          - **Artwork:** The Visual Editor includes the built-in presets. The Theme Template ZIP gives you a blank starting point; the Editable Theme Packs ZIP includes the existing packs' working files. They are not firmware images. See [artwork and attribution]($docs/LICENSING.md); editable does not mean newly licensed for redistribution.
 
-          Automated browser, native Mac, and firmware build checks passed. Physical validation of this beta remains pending. See the firmware README for full-image flashing and partition details.
+          ## What was verified
+
+          The browser regression suite, native Mac simulator checks, and watch firmware build passed for this tag. These are automated checks, not physical watch or GPStar bench results. Check [release status]($docs/RELEASE_STATUS.md) and [GPStar compatibility]($docs/COMPATIBILITY.md) for the exact rigs and builds with recorded physical results. Report issues with the tag and hardware/firmware versions, without passwords or raw backups.
+
+          ## Attribution
+
+          ProtonLink is an independent fan project. See the [provenance and attribution notes]($docs/LICENSING.md) and third-party notices inside the native archives. No project or artwork license is granted by these release notes.
           NOTES
-          if [ "$GITHUB_REF_NAME" = "v2.0.0-beta.2" ]; then
-            cat >> /tmp/protonlink-beta-notes.md <<'NOTES'
-
-          ## Beta 2 changes
-
-          - Automatically rearm after fresh equipment status returns while Field Lock is released and connection tools are closed. No automatic command replay; all existing command checks remain.
-          - Persist synchronized track names in separate per-profile ESP32 storage, preserve manual overrides, and report storage errors. Profile switching is blocked during synchronization.
-          - Keep the approved Beta 1 control layout while allowing alternate browser artwork. Minor browser/native visual and utility-screen differences are tracked in issue #27; native firmware and Mac remain the reference.
-          - Consolidate documentation and repository structure; extract shared native UI widgets without intending to change native behavior.
-
-          ## Required hardware acceptance
-
-          - Verify cold boot starts locked, commands remain blocked while locked, and reconnecting while unlocked rearms only after fresh status.
-          - Confirm reconnecting while locked does not rearm or replay commands.
-          - Synchronize track titles, reboot without erasing NVS, and verify titles, manual overrides and profile isolation.
-          - Confirm supported pack, music and manual vent controls on a controlled bench. GPStar II motion is not validated.
-          - Record board revisions, Attenuator build/protocol, firmware tag and observations.
-
-          Back up existing flash/settings before updating; follow the full-image flashing instructions and do not erase NVS when testing persistence. Beta 2 is a test prerelease, not a stable release.
-          NOTES
-          fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
             --title "ProtonLink 2.0 Beta (${GITHUB_REF_NAME##*.})" \
             --notes-file /tmp/protonlink-beta-notes.md \

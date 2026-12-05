@@ -8,7 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from scripts import verify_release
 
-FILES = verify_release.WATCH_BINARIES | {"flasher_args.json", "IBM-Plex-OFL.txt"}
+FILES = verify_release.WATCH_BINARIES | {"flasher_args.json", "IBM-Plex-OFL.txt", verify_release.WATCH_NOTICE}
 
 
 def package(build: Path, out: Path, revision: str) -> None:
@@ -26,7 +26,7 @@ def package(build: Path, out: Path, revision: str) -> None:
                 if not file.is_file() or not file.stat().st_size:
                     raise ValueError(f"Missing or empty watch build file: {relative}")
                 archive.write(file, relative)
-        advisory = verify_release.verify_archive(candidate)
+        advisory = verify_release.verify_archive(candidate, require_watch_notices=True)
         with candidate.open("rb") as source:
             digest = hashlib.file_digest(source, "sha256").hexdigest()
         candidate.replace(out / verify_release.WATCH)

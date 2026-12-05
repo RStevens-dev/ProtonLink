@@ -26,6 +26,10 @@ Replace bracketed prompts before publishing. Describe only what ships in this ve
 
 Use [the compatibility matrix](COMPATIBILITY.md) to distinguish physically verified rigs from simulation-only or untested configurations. A passing simulator or build is not a hardware result.
 
+### Attribution
+
+- [Link the project's attribution inventory at this tag. List any additions or exceptions for the assets shipped, and point to the notices included in the native archives. Do not imply the artwork or its marks have new reuse terms unless an explicit grant was approved and documented.]
+
 ### Known limits and help
 
 - [What is still untested or unsupported, and any workaround.]

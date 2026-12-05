@@ -14,6 +14,7 @@ BOOTLOADER = "bootloader/bootloader.bin"
 PARTITION_TABLE = "partition_table/partition-table.bin"
 APPLICATION = "protonlink_watch.bin"
 WATCH_BINARIES = {BOOTLOADER, PARTITION_TABLE, APPLICATION}
+WATCH_NOTICE = "THIRD-PARTY-NOTICES.txt"
 # Supported ESP32-S3 release configuration; the app location comes from the
 # packaged table, not from a second hardcoded application offset.
 BOOTLOADER_OFFSET = 0x0
@@ -114,7 +115,7 @@ def verify_flash_map(archive, flash_files):
     return None if preserves_settings_region else SETTINGS_WARNING
 
 
-def verify_archive(path):
+def verify_archive(path, *, require_watch_notices=False):
     with ZipFile(path) as archive:
         names = archive.namelist()
         if len(names) != len(set(names)):
@@ -123,6 +124,8 @@ def verify_archive(path):
             raise ValueError("archive member failed its integrity check")
         if path.name == WATCH:
             require_files(archive, WATCH_BINARIES | {"flasher_args.json", "IBM-Plex-OFL.txt"})
+            if require_watch_notices:
+                require_files(archive, {WATCH_NOTICE})
             manifest = json.loads(archive.read("flasher_args.json"))
             flash_files = manifest.get("flash_files") if isinstance(manifest, dict) else None
             return verify_flash_map(archive, flash_files)
@@ -130,13 +133,13 @@ def verify_archive(path):
             require_files(archive, DESKTOP_FILES)
 
 
-def verify_release(directory, *, report_warning=warn):
+def verify_release(directory, *, report_warning=warn, require_watch_notices=False):
     """Return a checksum manifest only if all three expected archives pass."""
     checksums = []
     for name in sorted((WATCH, *MACS)):
         path = directory / name
         try:
-            advisory = verify_archive(path)
+            advisory = verify_archive(path, require_watch_notices=require_watch_notices)
             with path.open("rb") as artifact:
                 digest = hashlib.file_digest(artifact, "sha256").hexdigest()
         except (BadZipFile, OSError, ValueError, RuntimeError) as exc:
@@ -152,6 +155,8 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--warnings-file", type=Path,
                         help="Write non-blocking upgrade advisories for release notes")
+    parser.add_argument("--require-watch-notices", action="store_true",
+                        help="Require SDK notices for new builds (not historical ZIPs)")
     args = parser.parse_args()
     manifest = args.directory / "SHA256SUMS.txt"
     try:
@@ -159,7 +164,8 @@ def main():
         if args.warnings_file:
             args.warnings_file.unlink(missing_ok=True)
         advisories = []
-        checksums = verify_release(args.directory, report_warning=advisories.append)
+        checksums = verify_release(args.directory, report_warning=advisories.append,
+                                   require_watch_notices=args.require_watch_notices)
         for advisory in advisories:
             print(f"Warning: {advisory}", file=sys.stderr)
         if args.warnings_file:
