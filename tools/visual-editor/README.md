@@ -44,6 +44,53 @@ available.
 renaming, removing or hiding screens changes only the Visual Editor and its
 preview, not the standalone simulator or the watch's installed layout.
 
+## Resize and test a layout
+
+- **Protected theme geometry** keeps stock controls in place. Turn on
+  **Advanced layout tools** to prototype custom geometry. Field Lock and
+  Connection stay fixed. Nothing in layout tools can change the gates of
+  the selected GPStar command.
+- Select a layer on the canvas or in **Layers**. Drag its body or one of its
+  eight handles. Hold **Shift** while resizing for a fixed ratio, or turn
+  on **Keep aspect ratio**. Arrow keys nudge one pixel, **Shift** + arrow
+  moves ten, and handles accept arrow keys when focused. Use **Alt** during
+  a drag to skip alignment guides and grid snapping.
+- **Shift** + click adds or removes items from a selection. Use
+  **Alt** + **Shift** + click to cycle through stacked layers. Selected
+  layers share a bounding box and resize together. Open **Geometry** to
+  enter X/Y/Width/Height or align those layers.
+- The dashed inset marks the rounded **safe area**. Move foreground art and
+  controls inside it. For decoration that should extend to the frame,
+  turn on **Allow decorative bleed** on an image, panel, or hazard stripe.
+  Buttons cannot use decorative bleed.
+- **Touch bounds** overlays where presses count. A custom button can use
+  a separate touch rectangle; moving or resizing the visual layer carries
+  the rectangle with it. Preview respects the rectangle, the assigned
+  action's hold, and its equipment gates. A custom target must be at least
+  44 × 44 pixels, overlap its own art, stay in the safe area, and not
+  overlap another target. Invalid targets are blocked in Preview. Warnings
+  flag clipped labels or conflicting geometry without moving other layers.
+- **Fit** and **Zoom** change how the design appears on your monitor. At
+  **100% / watch pixels**, one layout pixel uses one CSS pixel. Physical
+  size still varies by display. Use **Preview state** and **Touch bounds**
+  to inspect the layout before sharing it.
+- A drag is one Undo step. **Escape** cancels it, and **Reset original
+  geometry** restores the selected bounds without resetting text, color,
+  art, or commands.
+- The editor autosaves the latest settled draft locally when the browser
+  permits it. Use **Recover autosave** to inspect and recover that copy, or
+  **Download backup** to save an independent copy. **Open project** shows
+  what a file contains before switching; the previous draft stays in the
+  artwork list until you close the tab.
+
+**Review layout export** lists which edits stay in the editor. Projects
+and Workshops keep all layers and bounds. The standalone simulator and
+native watch still use fixed layouts and can take supported
+fixed-slot commands/art, not custom touch boxes or layouts. The native
+asset exporter rejects incompatible changes to approved screens rather
+than deploying them. The legacy LVGL header is visual scaffolding only:
+it does not include custom touch regions, action callbacks or gates.
+
 ## Switch built-in artwork
 
 Unzip **ProtonLink Visual Editor**, keep the JavaScript files next to

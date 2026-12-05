@@ -13,11 +13,16 @@ SIM = HERE.parents[1] / "simulator"
 def editor_html(neutral_project=None):
     """Generate editable HTML for the shared editor or a neutral, single-file kit."""
     source = (HERE / "index.html").read_text(encoding="utf-8")
-    for name in ("workshop-archive.js", "command-gates.js"):
-        helper = f'<script src="../../simulator/{name}"></script>'
+    for directory, prefix, name in (
+        (SIM, "../../simulator/", "workshop-archive.js"),
+        (SIM, "../../simulator/", "command-gates.js"),
+        (HERE, "./", "layout-geometry.js"),
+        (HERE, "./", "layout-controls.js"),
+    ):
+        helper = f'<script src="{prefix}{name}"></script>'
         if source.count(helper) != 1:
             raise ValueError(f"Unexpected {name} script path")
-        helper_source = (SIM / name).read_text(encoding="utf-8")
+        helper_source = (directory / name).read_text(encoding="utf-8")
         if "</script" in helper_source.lower():
             raise ValueError(f"{name} cannot be safely embedded")
         source = source.replace(helper, "<script>" + helper_source + "</script>")
@@ -60,6 +65,8 @@ def main():
             "Choose Open project to resume from JSON or a ProtonLink review ZIP. "
             "Use Add screen, Rename screen, or Remove screen to prototype pages. "
             "You can hide or restore About and Presets; page changes affect only the editor preview. "
+            "Select a layer to resize it or change its logical geometry. Use Touch bounds and Preview state "
+            "to check a prototype, and Review layout export to see what stays in the editor. "
             "For a neutral starting point, download the separate ProtonLink-Theme-Template ZIP.\n\n"
             "Load the JSON or review ZIP with Load simulator buttons to rehearse offline. "
             "From a checkout, tools/visual-editor/build_workshop_share.py bundles the Workshop and Pack proof in one ZIP. "

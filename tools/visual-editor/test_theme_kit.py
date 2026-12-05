@@ -38,6 +38,19 @@ class ThemeValidationTests(unittest.TestCase):
                     validate_theme(self.theme, self.source)
                 control[field] = old
 
+    def test_export_rejects_editor_only_geometry_without_reinterpreting_it(self):
+        control = next(e for e in self.pack if e.get("action") == "start")
+        bounds = {key:control[key] for key in ("x", "y", "w", "h")}
+        control["touchBounds"] = {**bounds, "w":bounds["w"] + 1}
+        with self.assertRaisesRegex(ValueError, "Editor-only"):
+            validate_theme(self.theme, self.source)
+        del control["touchBounds"]
+        control["layoutOrigin"] = {"art":bounds,"touch":None}
+        validate_theme(self.theme, self.source)
+        control["y"] += 1
+        with self.assertRaisesRegex(ValueError, "Reset original geometry"):
+            validate_theme(self.theme, self.source)
+
     def test_supporting_controls_stay_bound(self):
         field = next(s["els"] for s in self.theme["screens"] if s["name"] == "Field Lock")
         next(e for e in field if e.get("action") == "unlock")["hold"] = 10
