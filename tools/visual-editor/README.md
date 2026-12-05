@@ -117,8 +117,13 @@ hold requirement, and stock or custom art. The report warns if an edit
 has no fixed slot or a new action still uses stock artwork.
 
 Use **Preview → Preview state** to compare ready, Field Lock, link lost,
-request pending, or a long sample status. This is a rehearsal and does not
-connect to gear or change the watch's geometry. Use the standalone simulator
+request pending, or a long sample status. Assigned action captions appear
+over the art in preview so the stock lettering does not mislead. This
+is a rehearsal and does not connect to gear or change watch geometry.
+
+The 410 × 502 canvas fits a narrow window automatically. Use **Actual size**
+to inspect individual pixels; **Fit canvas** restores the scaled view.
+Dragging in a scaled view still uses the real canvas coordinates. Use the standalone simulator
 to rehearse the full profile after export. For a printable Pack proof,
 run the exporter with `--button-profile` and `--review-zip`; the review
 ZIP includes `proofs/pack-control-states.png` captured from these examples.

@@ -98,3 +98,21 @@ cancel, and storage-denied fallback pass in Chromium.
 
 Next: fit the working face on a narrow window, keep control geometry
 protected by default, and improve access to layers and preview controls.
+
+## 5. Make previews honest and usable on a small screen
+
+Candidates surfaced by the actual proof: assigned labels covering stock
+lettering; a no-link status that does not still show connected Wi-Fi; fit
+the canvas on narrower displays without changing its coordinates.
+Completed all three. Preview labels are deliberately excluded from baked
+native artwork because native supplies its own action caption. The proof
+sheet still captures the review labels as seen in the editor.
+
+Checks: 131 Node tests, three native exporter checks (including untouched
+custom picture pixels), six Chromium tests (including a scaled drag
+that moves exactly 20 logical pixels), and both stock and custom real
+native desktop pointer suites. All passed on the first final run.
+
+Next: bring native Pack captions in line with the preview when using
+stock art; add more reviewed music options to the shared action picker;
+protect fixed controls from accidental layout editing.

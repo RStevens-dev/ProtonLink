@@ -231,6 +231,7 @@ class ButtonCustomizationTests(unittest.TestCase):
             page.get_by_role("button", name="Close review").click()
             page.locator("#preview").click()
             state = page.get_by_label("Preview state")
+            expect(slot.locator('.review-action-caption')).to_have_text('Hold · Vent pack')
             for value, explanation in (
                 ("locked", "Field Lock is on"),
                 ("offline", "No fresh equipment status"),
@@ -238,6 +239,8 @@ class ButtonCustomizationTests(unittest.TestCase):
             ):
                 state.select_option(value)
                 expect(slot).to_have_attribute("aria-disabled","true")
+                if value=='offline':
+                    expect(page.locator('#watch .review-sample-link')).to_have_text('NO LINK  |  SIM BAT 78%')
                 self.assertEqual(slot.evaluate(geometry),original)
                 slot.click(force=True, delay=125)
                 expect(page.get_by_role("status")).to_contain_text(explanation)
@@ -283,6 +286,31 @@ class ButtonCustomizationTests(unittest.TestCase):
             page.get_by_role("button", name="Keep recovery copy").click()
             expect(page.get_by_role("status")).to_contain_text("Use Save workshop bundle")
             expect(start_button()).to_have_value("vent")
+
+
+    def test_narrow_editor_fits_watch_and_drags_in_logical_pixels(self):
+        with sync_playwright() as playwright:
+            page=playwright.chromium.launch().new_page(viewport={"width":390,"height":850})
+            page.goto(EDITOR)
+            watch=page.locator("#watch")
+            width=watch.bounding_box()["width"]
+            self.assertLess(width,390)
+            self.assertEqual(watch.evaluate("(node) => [node.offsetWidth,node.offsetHeight]"),[410,502])
+            page.locator("#add").get_by_role("button",name="+ button",exact=True).click()
+            widget=watch.locator(".el.selected")
+            expect(widget).to_have_css("left","100px")
+            widget.scroll_into_view_if_needed()
+            box=widget.bounding_box()
+            x,y=box["x"]+box["width"]/2,box["y"]+box["height"]/2
+            page.mouse.move(x,y)
+            page.mouse.down()
+            page.mouse.move(x+20*width/410,y,steps=4)
+            page.mouse.up()
+            expect(widget).to_have_css("left","120px")
+            page.get_by_role("button", name="Actual size", exact=True).click()
+            self.assertAlmostEqual(watch.bounding_box()["width"],410,delta=1)
+            page.get_by_role("button", name="Fit canvas", exact=True).click()
+            self.assertLess(watch.bounding_box()["width"],390)
 
     def test_navigation_not_remappable_and_import_rejects_unknown_actions(self):
         with sync_playwright() as playwright:

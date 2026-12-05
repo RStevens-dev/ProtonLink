@@ -326,12 +326,12 @@ def capture_pack_state_proof(page, capture, destination):
     for index, (state, label) in enumerate(examples):
         page.evaluate("""state => {
             screen='Pack'; selected=null; preview=true; grid=false; safe=false;
-            rehearsalState=state; render();
+            rehearsalState=state; showReviewOverlay=true; render();
         }""", state)
         x, y = 12+218*(index % 3), 32+280*(index // 3)
         paper.paste(capture().resize((205,251),Image.Resampling.LANCZOS),(x,y))
         ink.text((x,y+255),label,fill="#b6dec2")
-    page.evaluate("rehearsalState='ready'; render();")
+    page.evaluate("rehearsalState='ready'; showReviewOverlay=false; render();")
     paper.save(destination)
     return destination
 
@@ -405,7 +405,7 @@ def main():
         if pack_profile:
             page.evaluate("p => {project=p; screen='Pack'; selected=null; render();}", design)
         page.evaluate("""() => {
-            screen='Pack'; selected=null; preview=true; grid=false; safe=false; render();
+            screen='Pack'; selected=null; preview=true; grid=false; safe=false; showReviewOverlay=false; render();
             document.getElementById('workspace').style.background='#000';
             document.getElementById('watch').style.boxShadow='none';
         }""")
