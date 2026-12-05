@@ -1,45 +1,50 @@
 # Original ProtonLink artwork packs
 
-| Pack | Artwork direction |
+| Pack | What it looks like |
 | --- | --- |
-| **Transit Dispatch** | Amber route markings, teal municipal panels, and a transit-map field instrument. |
-| **Cryogenic Response** | Ice-blue instrument glass, angular brackets, frost fractures, and a six-point cryogenic sensor. |
+| **Transit Dispatch** | A teal municipal console with amber route markings and a transit-map instrument. |
+| **Cryogenic Response** | Ice-blue glass, angular brackets, frost cracks, and a six-point instrument. |
 | **Containment Forge** | Copper hardware, vented rails, and an eight-spoke containment coil. |
 
-The three packs use new SVG artwork, not color filters over the default design.
-Each contains the same eight approved themed screens plus Audio Options and
-generated Connection tiles. Position, size, touch targets, navigation, command
-state mapping, and equipment behavior are not theme settings. Native utility
-screens and GPStar hardware settings are outside these packs.
+These are new SVG designs, not filters applied to Original Beta 1. They
+cover eight watch screens, Audio Options, and the generated Connection
+tiles. Button positions, navigation, command states, and equipment behavior
+stay the same. The packs don't replace native utility screens or change
+GPStar settings.
 
 ## Swap in a pack
 
-1. Unzip the chosen pack. Open its `preview-sheet.png` to compare screens.
-2. **Browser:** In a ProtonLink checkout, replace
-   `simulator/approved-assets.js` with `swap-in/browser/approved-assets.js`.
-   Serve the checkout over local HTTP and reload the simulator. Restore the
-   original file to revert.
-3. **Native watch or Mac:** Copy both files under `swap-in/native/` into
-   `firmware/main/generated/`, then [build as usual](../../firmware/README.md).
-   Do not rerun the default artwork exporter after copying them; it would
-   replace the selected theme. For a new watch image, follow the normal
-   backup and flashing instructions. The ZIP is not a flashable release.
+Open `preview-sheet.png` to see all the screens. If you just want to try the
+look, choose it from **Watch artwork** in the browser simulator. For a custom
+build, unzip the individual pack or open its folder in the editable bundle:
 
-To edit artwork, open the SVGs under `source/editable-art/` in a vector editor.
-Export any changed screen to 410 × 502 PNG. Open the included visual editor,
-load `source/design.json`, and replace the relevant screen art. Use the
-separate Audio Options PNG as input to `--audio-options`. Do not edit
-generated firmware headers. See `SWAP-IN.txt` and the [theme kit](README.md).
+1. **Browser:** In a ProtonLink checkout, replace
+   `simulator/approved-assets.js` with `swap-in/browser/approved-assets.js`.
+   Serve your checkout over local HTTP and reload the simulator. Put the
+   original file back to revert.
+2. **Watch or Mac:** Copy both files in `swap-in/native/` to
+   `firmware/main/generated/`, then [build as usual](../../firmware/README.md).
+   Running the default artwork exporter after that restores the original
+   art. If you build for the watch, follow the regular backup and flash
+   instructions. The theme ZIP isn't flashable firmware.
+
+To edit a screen, open its SVG from `source/editable-art/` in a vector
+editor and export a 410 × 502 PNG. Use the standalone pack's
+`source/visual-editor.html`, or the bundle's top-level `visual-editor.html`.
+Open `source/design.json` for the pack and use **Replace screen art**.
+Pass the separate Audio Options PNG to `--audio-options` when exporting.
+Edit the source, not generated firmware headers. See the [theme kit](README.md)
+for naming and export details.
 
 ## Rebuild the packs from source
 
-After installing the visual exporter's Python and Chromium dependencies,
-run from the checkout root:
+Install the [exporter dependencies](README.md#build-and-review-from-a-checkout)
+and run from the ProtonLink root:
 
 ```sh
 python tools/visual-editor/build_alternate_packs.py --out build/alternate-art
 ```
 
 Use `--theme transit-dispatch`, `--theme cryogenic-response`, or
-`--theme containment-forge` to build a single pack. Compilation for release
-requires CI and physical validation separately.
+`--theme containment-forge` to build just one. A theme build doesn't replace
+the CI checks or a review on the physical watch.

@@ -1,55 +1,77 @@
-# ProtonLink 2.0 Beta — Asset-driven interface
+# How ProtonLink draws the watch interface
 
-The approved Beta 1 artwork is the design reference. The browser has one
-watch renderer, and the native watch and Mac share the LVGL UI. The earlier
-manual and alpha layouts are historical, not alternate user modes.
+The industrial Beta 1 design is the reference for the 410 × 502 watch.
+The browser simulator has one watch renderer. The physical watch and Mac
+simulator share an LVGL interface. The older manual and alpha layouts aren't
+available as alternate modes.
 
 ## Shared source of truth
 
-Use the offline visual editor on the 410 × 502 canvas. Keep the static
-backgrounds, state images, live labels and action bindings separate. The
-exporter produces the native artwork/header and the browser asset module;
-the editor's simple C export is not the production pipeline. Equipment
-writes still pass through the existing command checks.
+The offline Visual Editor stores the layout. Backgrounds and button-state
+images supply the artwork; the app draws live labels and binds controls to
+actions. Keep these separate so new artwork doesn't change the controls or
+show made-up readings. The Python exporter generates the browser assets and
+native headers. The editor's legacy C export isn't used for production
+builds. Equipment commands still go through the same checks.
 
 ## Visual acceptance
 
-Compare browser, native Mac and physical watch at the same fixture state.
-Check rounded corners, text legibility, touch targets, Field Lock and command
-state cues without relying only on color. Verify pending, disabled and
-selected states, and confirm that lost telemetry never looks like a known
-reading. Mac and browser checks do not establish watch touch, battery or
-display performance. See [release gates](ROADMAP.md).
+Compare the browser, Mac, and physical watch on the same screen with the
+same equipment state. Check rounded corners, legibility, touch targets, Field
+Lock, and the cues for pressed, pending, disabled, and selected controls.
+A warning should be recognizable without color, and missing telemetry should
+never look like a reading.
+
+Use the physical watch to check touch, display, and battery behavior. Simulator
+results don't cover those checks. See the [release checklist](ROADMAP.md).
 
 ## Generate and edit the artwork
 
-Open the [visual theme kit guide](../tools/visual-editor/README.md) for the
-offline editor, editable project, naming scheme and review ZIP. The checked-in
-`tools/visual-editor/design.json` is the approved layered watch layout.
-Use **Replace screen art** for 410 × 502 raster backgrounds and **Replace
-color** for project-wide layer color changes. The original artwork remains the
-default. The exporter takes themes for Pack and seven supporting screens,
-while rejecting changes to bound controls, geometry, holds and telemetry.
+Start with the [visual theme kit](../tools/visual-editor/README.md). The
+checked-in `tools/visual-editor/design.json` is the approved layered layout.
+Use **Replace screen art** for 410 × 502 backgrounds and **Replace color**
+for matching colors in editable layers. You can retheme Pack and seven other
+screens. The exporter rejects changes to bound controls, geometry, hold
+times, and telemetry. Original Beta 1 remains the default.
 
-Native builds require the generated headers; CI renders them with pinned
-Playwright and Pillow. The watch workflow also produces a visual review ZIP.
-It includes an offline editor, the editable working project, the separate
-Audio Options image, named exports, a manifest and a contact sheet. See
-[branding provenance](BRANDING.md) for the separate owner-supplied SVG.
+The watch workflow uses pinned versions of Playwright and Pillow to generate
+the native headers. Its visual review ZIP contains the offline editor, the
+editable project, a separate Audio Options image, named exports, a manifest,
+and a preview sheet. The owner-supplied branding SVG is a different file;
+see [Branding](BRANDING.md).
 
-## Browser visual parity
+From the repository root, export the browser assets alongside the native art:
 
-The browser's approved mode uses the same exported PNG backgrounds, command-state images and geometry as native firmware, with existing browser telemetry and guarded command callbacks overlaid. The sole supported browser watch layout is the published v2.0.0-beta.1 layout. The browser theme picker swaps artwork on that layout only; it does not restore the retired renderer. Artwork load failures disable watch controls. Offline Connection entry points use native artwork and open the browser bridge tools without unlocking or initiating a connection. The browser does not edit the physical watch Wi-Fi credentials or perform native Wi-Fi discovery. Native utility pages and LVGL-specific rendering are not yet pixel-identical; do not claim complete parity until verified. The native Mac simulator remains the reference for exact firmware interaction.
-
-Generate the browser asset module together with the native images:
 ```sh
 python tools/visual-editor/export_pack.py --browser-out simulator/approved-assets.js
 ```
 
-The generated ES module contains no executable equipment actions and is committed for static GitHub Pages and the loopback bridge. Regenerate it whenever the editor project or export processing changes.
+Commit the regenerated browser module when the editor project or exporter
+changes. GitHub Pages and the local bridge use this checked-in file. It
+contains artwork and layout data, not equipment commands.
 
-The browser Display menu uses the native Beta 1 row layout. Swipe navigation is functional and saved locally; face selection, dynamic faces, PKE contact labels and marquee palette are explicitly disabled as native-only until supported by the approved renderer. Obsolete side-panel face and ambient controls are removed; browser presentation inspection is separate from watch settings.
+## Browser visual parity
 
-The browser library uses separate Search and Track Tools screens with native row geometry. Search and local title editing run within the watch; browser file import, profiles and playlist management open existing local panels. Live title overrides are not persisted by this browser implementation, so live editing/import/profile actions are disabled. Device title sync uses the existing read-only discovery path.
+The browser draws the same exported backgrounds, command-state images, and
+button geometry used by the watch. Its own code supplies live readings and
+guarded controls. **Watch artwork** changes the look of the published Beta 1
+layout, not the layout or controls. If the artwork can't load, watch controls
+are disabled. The Mac simulator is the better reference for exact firmware
+behavior; native utility screens and LVGL rendering still differ in places.
 
-The retired browser renderer, its event handlers and continuous face animation loop have been removed from the runtime entry point. Saved preferences from old layouts cannot select an obsolete screen. Reusable command guards, compatibility/backup parsing and native assets remain separate; unused historical styles and tested pure helpers are not part of this runtime cleanup.
+- **Connection:** The browser opens its local bridge tools without
+  unlocking or starting a connection. It can't edit the watch's Wi-Fi
+  credentials or run the watch's Wi-Fi discovery.
+- **Display:** Swipe navigation works and is saved in the browser. Face
+  selection, dynamic faces, PKE contact labels, and the Electronic Marquee
+  palette are native-only and disabled in the browser menu. Browser
+  presentation controls are separate from watch settings.
+- **Track library:** Search and Track Tools are separate watch screens.
+  Search and local title edits work within the simulated watch. File import,
+  profiles, and playlist management use the browser's local panels. The
+  browser doesn't save live title overrides, so editing, import, and profile
+  actions are disabled in live mode. Track title sync still uses the existing
+  read-only discovery path.
+
+Old preferences can't bring back a retired screen. The old renderer's
+handlers and continuous face animation no longer run.

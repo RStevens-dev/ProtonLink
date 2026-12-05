@@ -1,17 +1,31 @@
-# ProtonLink native watch — hardware bring-up
+# ProtonLink watch and Mac simulator
 
-Target: Waveshare ESP32-S3-Touch-AMOLED-2.06 with a 410 × 502 QSPI AMOLED and 8 MB octal PSRAM. The Waveshare BSP v2 initializes the panel and touch. BSP 2.0.1 probes CST820B- and FT5x06-compatible touch controllers. Record the detected controller from the boot log when validating a board revision. ESP-IDF Component Manager installs it and LVGL 9.5.0. The vendor lists 32 MB flash and configures its LVGL demo for 16 MB. ProtonLink uses the same 16 MB flash setting and reserves space for a 4 MiB factory app and four local track-library profiles.
+ProtonLink firmware runs on the **Waveshare ESP32-S3-Touch-AMOLED-2.06**
+watch. The Mac simulator runs the same watch interface in a window; it does
+not replace a test on the real watch.
+
+For a hardware test, the board has a 410 × 502 AMOLED display over QSPI and
+8 MB octal PSRAM. ESP-IDF Component Manager installs LVGL 9.5.0 and the
+Waveshare board support package. Version 2.0.1 checks for CST820B- and
+FT5x06-compatible touch controllers. Record which one the boot log reports.
+Waveshare lists 32 MB flash, but sets its demo to 16 MB. ProtonLink also
+uses the 16 MB setting, with a 4 MiB firmware slot and four local track
+library profiles.
 
 ## Install a release ZIP
 
-Use a USB data cable and the exact Waveshare ESP32-S3-Touch-AMOLED-2.06. Verify
-the ZIP using the [published checksum](../docs/DEPLOYMENT.md#verify-a-download)
-before extracting. Check the [release status](../docs/RELEASE_STATUS.md) to
-avoid confusing a CI artifact with a public release. If upgrading, make a
-flash backup first using [Espressif's read-flash instructions](https://docs.espressif.com/projects/esptool/en/release-v4/esp32s3/esptool/basic-commands.html#read-flash-contents-read-flash).
-Keep backups private: they may contain Wi-Fi credentials and saved settings.
-Do not erase the whole flash to upgrade. Preserving NVS sectors is not a
-guarantee that settings migrate across partition layouts.
+Use a USB data cable and the exact watch model named above. This firmware
+is not for the GPStar pack, wand, or any other ESP32-S3 board. Disconnect
+those devices before selecting a USB port.
+
+Check the [release status](../docs/RELEASE_STATUS.md) to distinguish the
+public release from test builds. Download the release ZIP and its
+[published checksum](../docs/DEPLOYMENT.md#verify-a-download), then verify the
+ZIP before extracting it. Before upgrading, follow
+[Espressif's backup instructions](https://docs.espressif.com/projects/esptool/en/release-v4/esp32s3/esptool/basic-commands.html#read-flash-contents-read-flash).
+Keep backups private: they can contain Wi-Fi passwords and personal settings.
+Do not erase the whole watch to upgrade. Even if the installer does not erase
+settings directly, a different flash layout may leave them unavailable.
 
 With the ESP-IDF 5.4.3 environment active, run the following **from the
 extracted Beta 1 watch ZIP directory**, replacing `YOUR_PORT` with the watch
@@ -29,7 +43,11 @@ before trying again; do not erase flash as a first recovery step.
 
 ## Build / flash
 
-Install [ESP-IDF 5.4.3](https://docs.espressif.com/projects/esp-idf/en/v5.4.3/esp32s3/get-started/index.html), matching CI, and activate its environment. From the repository root, install the [artwork exporter prerequisites](../docs/ASSET_DRIVEN_UI.md#generate-and-edit-the-artwork) before building. Connect the watch over USB with a data cable.
+Install and activate [ESP-IDF 5.4.3](https://docs.espressif.com/projects/esp-idf/en/v5.4.3/esp32s3/get-started/index.html)
+to match the automated build. Install the
+[tools used to generate watch artwork](../docs/ASSET_DRIVEN_UI.md#generate-and-edit-the-artwork).
+Run the first command from the root of the repository. Connect only your
+supported watch using a USB data cable before running the last command.
 
 ```sh
 python tools/visual-editor/export_pack.py
@@ -47,13 +65,28 @@ The watch starts on Field Lock. Without an equipment link, readings are unavaila
 
 ## Direct telemetry
 
-When the watch is offline, tap **Connection** on Field Lock, More, or Setup. Enter the Attenuator Wi-Fi network name, password, and actual HTTP status URL, then choose **Save & Restart**. For an open network, leave the password blank. Existing saved settings take precedence over defaults supplied in `idf.py menuconfig`. Beta downloads ship with blank connection defaults.
+When the watch is offline, tap **Connection** on Field Lock, More, or Setup.
+Enter the GPStar Wi-Fi name, password, and the device's actual HTTP
+`/status` address. Leave the password blank for an open network. Choose
+**Save & Restart**. Look for **PACK LIVE** on Field Lock in a development
+build before unlocking. Saved settings override the build defaults in
+`idf.py menuconfig`; public beta downloads do not include network details.
 
 In Mac simulation, settings stay in memory. Mac live mode uses the local bridge and requires explicit command opt-in.
 
 ## Supported watch commands
 
-Beta downloads enable GPStar commands at build time. Hold Field Lock for two seconds to unlock and hold START, STOP, or VENT for one second. Audio, Music, and Stream controls use the connected device's reported capabilities and live state. The watch checks fresh telemetry, serializes requests, and does not retry commands blindly. Current main rearms the physical watch after fresh equipment status returns if Field Lock is released, outside connection tools; stale requests are invalidated. Beta 1 requires a lock/unlock cycle after disarming. Unsupported controls stay disabled. See the [hardware capability matrix](../docs/GPSTAR_HARDWARE_CAPABILITIES.md) for the equipment distinction.
+Beta downloads can send GPStar commands. Hold Field Lock for two seconds
+to unlock. Hold **START**, **STOP**, or **VENT** for one second to request
+that action. Other controls depend on what your equipment supports and
+its current state. The watch checks for recent status, sends one request
+at a time, and does not automatically retry a command after a lost link.
+
+Development builds can restore control after GPStar status returns, but
+only if Field Lock is already off and you are not in the connection tools.
+Beta 1 requires you to lock and unlock again after controls are disabled by
+a lost link. See the [hardware capability matrix](../docs/GPSTAR_HARDWARE_CAPABILITIES.md)
+for supported equipment.
 
 ## Convention display and watch battery
 
@@ -74,12 +107,12 @@ hardware before relying on it at an event.
 ## Merge gates and next steps
 
 - Flash the actual Waveshare board and record its revision, detected touch controller, cold boot, host reboot, edge touch and Field Lock hold results.
-- Verify direct read-only status and reconnect on hardware; verify setup, saved settings and reconnect after reboot.
+- Check that live status arrives and controls respond correctly on hardware. Test the setup, saved settings, and reconnection after a reboot.
 - Verify the native Pack and Audio layouts and touch gestures; verify command outcomes and test every supported command on GPStar V1.
 - Verify watch battery reporting and low-battery indication on the board; validate readability outdoors and with gloves. Dimming, sleep/wake and OTA are separate follow-ups.
 - Record the installed pack, wand and Attenuator versions and verify each supported control against the resulting telemetry. Capture internal RAM and PSRAM during reconnect and track sync, then measure battery draw before tuning dimming or sleep.
 
-Reference: https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-2.06/tree/main/examples/esp-idf/02_lvgl_demo_v9
+[Waveshare board demo for ESP-IDF](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-2.06/tree/main/examples/esp-idf/02_lvgl_demo_v9)
 
 ## Native navigation
 
@@ -91,17 +124,32 @@ The native watch and Mac simulator share 16 screens. Eight use artwork: Field Lo
 - **More → Setup** includes default landing and connection settings. Setup returns to More. Connection is available from Field Lock, More, and Setup while the equipment link is down. Display Settings offers the PKE Monitor Field Lock face, dynamic faces, and swipe navigation.
 - **Music → Track List** opens Track Library. Track Tools includes playlist and profile controls, with edits handled by Catalog Editor.
 
-The browser bench keeps its own layout for equipment simulation and fault testing.
+The browser simulator has its own layout for practicing and testing failures.
 
-Track Tools can edit the current track title, import TXT, CSV, JSON, and M3U/M3U8 text, or read device titles from `/config/device`. On desktop, paste into the import editor with Command+V or Control+V. Explicit IDs must be within the reported range, and device names retain positional mapping. Local titles take precedence. Search matches the displayed title or track ID. Playlists preserve order and can be edited by holding their row. Four named pack-library profiles group local titles, favorites, and playlists. The Attenuator endpoint comes from the watch connection settings. The ESP32 saves local metadata when flash storage permits. Beta 1 caches synced titles for the session; current main saves them separately per profile in NVS. Physical reboot validation is outstanding.
+In Track Tools, edit a title, import TXT, CSV, JSON, or M3U/M3U8 text, or
+read titles from the GPStar `/config/device` route. On desktop, paste with
+Command+V or Control+V. Explicit IDs must be in the range the device reports.
+Names read from the device stay in their original track order. Your own
+titles take priority. Search by displayed title or track ID. To edit a
+playlist, hold its row. Four named profiles keep local titles, favorites, and
+playlists separate. The watch uses the endpoint from its Connection settings.
+Beta 1 keeps synced titles until reboot. Development builds save them
+separately per profile. This still needs a reboot test on hardware.
 
-Music and Stream options use reported OpenAPI PUT routes and current compatible telemetry. The watch reads OpenAPI into a bounded PSRAM buffer and checks the device’s reported stream modes when present. Optional controls remain unavailable when the equipment lacks those routes or the relevant state. Stream changes require an explicit telemetry window. The command queue rechecks the route and lock epoch before dispatch.
+Music and Stream options require the device to advertise a compatible
+command and report the right state. Stream changes also require the device
+to report that changes are currently allowed. Before sending a queued
+command, the watch checks the route and whether the connection or Field Lock
+changed. It reads the OpenAPI route list into a limited area of PSRAM.
 
-The native views use the same face concepts and telemetry, with independent LVGL layouts. Physical display and touch validation, hardware capability testing, and browser-only file pickers and configuration tools remain separate.
+The native views use the same face concepts and telemetry, with their own LVGL layouts. Test the actual watch for display, touch, and hardware compatibility. File pickers and some setup tools are browser-only.
 
 ## Native desktop live equipment testing
 
-The native Mac executable can now connect to the **local ProtonLink bridge** and send real GPStar commands. This is opt-in. The existing plain `./ProtonLinkDesktop` command still uses simulated telemetry and never reaches hardware.
+Use the **local ProtonLink bridge** when you want the Mac simulator to reach
+your real rig. Plain `./ProtonLinkDesktop` always starts in simulation.
+You do not need to run a separate read-only session before opting in to live
+commands.
 
 Connect the Mac to the Attenuator's Wi-Fi. In a Terminal inside the ProtonLink source checkout start the bridge **with command support**:
 
@@ -115,15 +163,33 @@ Replace DEVICE.local with your actual Attenuator hostname or use its IP address 
 ./ProtonLinkDesktop --live-control
 ```
 
-The app shows **LIVE GPSTAR CONTROL** in its window title. On macOS, **No Internet Connection** while joined to the Attenuator Wi-Fi is expected for an isolated pack network. You must still start the Python bridge separately. The watch's Connection screen is not used to connect the live Mac app. For telemetry-only native desktop testing, use `--live` and omit `--enable-commands` on the bridge. The desktop connects only to `127.0.0.1` and port `8080` by default; use `--bridge-port 8081` with a bridge started with `--port 8081` if port 8080 is occupied. It does not connect directly to the Attenuator and does not store the equipment password. The `Connection` screen is used by the physical watch, not by this native desktop bridge mode.
+The window title shows **LIVE GPSTAR CONTROL**. macOS may report **No
+Internet Connection** on the pack's private network; this is expected. The
+Mac app uses the Python bridge, not the watch's Connection screen. It does not
+store the equipment password. To see status without sending commands, run the
+app with `--live` and start the bridge without `--enable-commands`.
+Both use port 8080 on `127.0.0.1` by default. If it is occupied, add
+`--port 8081` to the bridge and `--bridge-port 8081` to the app.
 
-Live telemetry polls every two seconds; lost or stale telemetry locks the controls. Commands require the Field Lock unlock gesture, the existing command eligibility checks, a new fresh status check before submission and a bridge started with `--enable-commands`. START, STOP and VENT still require their one-second holds. Volume requests advance only after checking each reported step; no blind retries are made. Explicitly check the pack after any unknown or merely acknowledged outcome. Optional controls are enabled only when advertised in OpenAPI and permitted by telemetry; unavailable routes remain disabled. The desktop remains a development controller, not a field-ready safety device.
+Status checks run every two seconds. When status is missing or stale, the app
+blocks commands. Field Lock, the same equipment checks as on the watch, and
+the bridge's `--enable-commands` flag still apply. **START**, **STOP**, and
+**VENT** require their one-second holds. The app checks each reported volume
+change before requesting the next step. After any uncertain or acknowledged
+result, check the pack before trying again. Optional controls require the
+advertised route and the right equipment state. The desktop controller is for
+testing; do not rely on it as a safety device.
 
 The live transport uses libcurl and the local Python bridge. A regular desktop run remains fully simulated; its 0–3 scenario keys are ignored in live mode.
 
 ## Native macOS simulator
 
-The desktop target compiles the same watch UI and control sources as the ESP32, using LVGL 9.5 and SDL2 in a 410 × 502 window with simulated telemetry. It defaults to simulated telemetry. Explicit Mac live-control mode uses the local bridge. Download the appropriate Apple Silicon (arm64) or Intel (x86_64) artifact from the Native desktop simulator GitHub Actions workflow after it passes. Extract both ZIP layers if necessary, keep the executable in the extracted folder, and run from Terminal:
+The Mac simulator uses the same watch UI and controls as the ESP32. It opens
+a 410 × 502 window using LVGL 9.5 and SDL2. It starts with simulated status
+unless you explicitly select live mode. Find the matching Apple Silicon
+(arm64) or Intel (x86_64) build in the successful **Native desktop simulator**
+GitHub Actions run. Unzip both layers if needed, then open Terminal in the
+extracted folder:
 
 ```sh
 cd /path/to/dist
@@ -150,8 +216,19 @@ cmake --build build-bounded --parallel
 ./build-bounded/ProtonLinkDesktop --smoke
 ```
 
-The 2 MiB pool is a provisional UI regression budget, not a model of total ESP32 memory or DMA requirements. Smoke testing exercises LVGL pointer holds, link-loss locking and simulated telemetry states and reports LVGL pool usage; it does not replace physical touch and network tests. Watch startup logs report internal RAM and PSRAM free, largest free block and historical minimum free at display/UI/network initialization. Confirm actual memory budgets on hardware.
+This test limits the graphics library to 2 MiB to catch changes that use
+more memory than expected. It does not represent all watch memory or the
+memory used by the display hardware. The smoke test checks hold gestures,
+whether controls lock when the link drops, and simulated status. Test touch
+and networking separately on the watch. Watch startup logs report internal RAM and PSRAM free, largest free block and historical minimum free at display/UI/network initialization. Confirm actual memory budgets on hardware.
 
 ### Beta follow-up: reconnection and track cache
 
-The physical watch restores command authorization after a verified equipment status response when Field Lock is already released, except in connection setup and Wi-Fi scan screens. Field Lock remains authoritative; queued commands from an interrupted connection are not replayed. Device track titles are saved separately per pack profile in watch NVS after a successful sync; local title overrides still take priority. A failed import keeps the previous cache; a failed flash write is reported explicitly. The desktop test backend simulates profile storage in memory, not across process restarts. Bench-test a compatible upgrade without erasing NVS to verify that saved settings and titles survive; do not assume preservation across partition changes.
+The watch can restore control after a fresh reply from GPStar if Field Lock
+is already off and neither connection tool is open. It does not replay
+requests that were interrupted by a lost link. The watch saves synced titles
+separately per pack profile; locally edited titles still take priority.
+A failed import keeps the previous list, and the watch reports failed writes
+to flash. The Mac simulator keeps those settings in memory only. Test a
+same-layout update on the watch to check whether saved settings and titles
+survive. Do not assume an update with a changed layout keeps them.

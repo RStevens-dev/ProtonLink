@@ -1,16 +1,27 @@
 # Branch audit — single-main strategy (2026-12-02)
 
-**Historical audit.** The remote refs were checked on 2026-12-04: all four recovery tags resolve to the audited commits, and none of the removal candidates remains a branch. The web flasher was a separate temporary branch at the time of this audit. The later [two-branch development workflow](DEVELOPMENT.md) supersedes this plan. The execution notes below are retained for provenance; do not rerun the cleanup for this audit.
+**Historical audit. Do not rerun this cleanup.** This was the 2026-12-02 plan
+to keep `main` as the only permanent branch. The current
+[two-branch workflow](DEVELOPMENT.md) uses `main` for releases and `dev` for
+integration.
 
-Baseline: `c69855713fb5d82f3e8943f4e577118a83b1e4ea`. The original audit found 24 ancestors of main, three diverged branch names (two share the same commit), and main itself. Develop was fast-forwarded without losing work. The owner subsequently approved replacing the seven-branch retention plan with **main as the sole permanent branch**.
+A 2026-12-04 remote check found all four recovery tags at the recorded commits
+and confirmed that none of the 26 removal candidates remained. The web
+flasher was still in a separate temporary branch at the time of the audit.
+
+The baseline was `c69855713fb5d82f3e8943f4e577118a83b1e4ea`. The audit found
+24 branches already in main's history, three diverged branch names (two
+pointing to the same commit), and main itself. `develop` was moved forward
+without dropping commits. The owner chose the single-main plan over a prior
+proposal to keep seven branches.
 
 ## Retain only active work
 
-- `main`: sole permanent branch, source of truth.
-- `feature/web-flasher`: temporary, four unique commits, pending installation work.
-- Open pull request branches: temporary until merged.
+The plan kept `main` and left `feature/web-flasher` (four unique commits)
+and open pull request branches in place until their work was integrated.
 
-Historical recovery points become lightweight Git tags, not active branches or new downloadable releases. These tags do not match the beta release workflow.
+The four recovery tags are lightweight Git tags. They preserve history without
+creating a branch or triggering a beta release.
 
 | Previous branch | History tag | Audited commit |
 | --- | --- | --- |
@@ -19,11 +30,12 @@ Historical recovery points become lightweight Git tags, not active branches or n
 | `recovery/alpha-1.2` | `history/recovery-alpha-1.2` | `a21a0fe1548c0645c43f88d5d792158a60dac5b9` |
 | `release/waveshare-amoled-206` | `history/waveshare-amoled-206` | `2f250ee5448f6c8586e5355eed71286b2b99c76a` |
 
-The redundant feature/controller-v2 branch shares the archived Alpha 1.4 commit. No historical work is intentionally discarded.
+`feature/controller-v2` pointed to the same commit as the archived Alpha 1.4.
 
 ## Removal candidates
 
-26 audited remote branch refs will be removed only after the four recovery tags are verified remotely. No open cleanup PR branch is included.
+The audit listed these 26 remote branches for removal after all four recovery
+tags were verified. It did not include any open cleanup pull request branch.
 
 | Branch | Audited tip |
 | --- | --- |
@@ -56,7 +68,9 @@ The redundant feature/controller-v2 branch shares the archived Alpha 1.4 commit.
 
 ## Original owner execution plan
 
-The connected GitHub interface cannot create tags, delete branches or change repository settings directly. From a trusted local clone of the original repository, after this PR is merged:
+These commands are included to explain the audit, not as current instructions.
+At the time, the owner was to review a dry run from a trusted clone of the
+original repository after merging the cleanup pull request:
 
 ```sh
 git switch main
@@ -64,12 +78,15 @@ git pull --ff-only origin main
 python3 scripts/prune_historical_branches.py
 ```
 
-Review the dry run, then execute:
+The explicit `python3 scripts/prune_historical_branches.py --apply` step
+would create tags before deleting branches in a separate push. The script
+checked the fetch and push URLs, exact branch tips, ancestry, and published
+recovery tags. Both pushes were atomic; the deletion push used leases. A
+changed tip or conflicting tag stopped the cleanup. The dry run did not
+modify refs, and the cleanup did not change release tags.
 
-```sh
-python3 scripts/prune_historical_branches.py --apply
-```
-
-On Windows use `py -3` instead of `python3` if needed. The script checks the original fetch and push URLs, exact audited branch tips, ancestry and remote recovery tags. It creates tags in an atomic push before deleting branches in a separate atomic, lease-guarded push. A changed tip or conflicting tag stops the operation. Existing release tags are not altered. Preview does not change remote refs.
-
-Do not execute while collaborators have active work on candidates. After the cleanup PRs merge, enable **Automatically delete head branches** under [repository settings](https://github.com/RStevens-dev/ProtonLink/settings) and remove any remaining merged temporary branches after checking their ancestry. Keep the web-flasher branch until its work is integrated. Do not treat the retained history tags as stable releases.
+The plan also called for keeping active collaborator work, integrating the
+web flasher before removing its branch, and enabling **Automatically delete
+head branches** in [GitHub repository settings](https://github.com/RStevens-dev/ProtonLink/settings)
+once the cleanup pull requests merged. This is not a claim that every planned
+settings change was applied.

@@ -1,23 +1,40 @@
 # Communications console
 
-In offline simulation, **Tools → Show developer tools → Live output** is a browser-local protocol trace, not a packet capture. Its simulated timestamps do not measure real network latency. When explicitly connected, tools may also log observed bridge exchanges; see [live integration](LIVE_INTEGRATION.md). The Attenuator is the API gateway, not a direct pack network connection.
+In the browser, open **Tools → Show developer tools → Live output** to see
+what the simulated watch and Attenuator send each other. This is not a packet
+capture, and the timestamps do not measure network latency. If you explicitly
+connect to your equipment, the same tools can show real bridge exchanges.
+See [live integration](LIVE_INTEGRATION.md). ProtonLink sends requests to the
+Attenuator, not directly to the pack.
 
 ## Source evidence
+
 - [Attenuator routes](https://github.com/GPStarTechnologies/GPStar-Core-Source/blob/1a5601b7aaacd6839ed4423051ddc08680303b44/source/Attenuator/include/Webrouting.h)
 - [Attenuator handlers](https://github.com/GPStarTechnologies/GPStar-Core-Source/blob/1a5601b7aaacd6839ed4423051ddc08680303b44/source/Attenuator/include/Webhandler.h)
 - [Shared response helper](https://github.com/GPStarTechnologies/GPStar-Core-Source/blob/1a5601b7aaacd6839ed4423051ddc08680303b44/source/SharedLib/WebRouter/include/WebRouter.h)
-- [Web API documentation](https://github.com/GPStarTechnologies/GPStar-Core-Source/blob/1a5601b7aaacd6839ed4423051ddc08680303b44/docs/WEB_API_REFERENCE.md)
+- [Upstream Web API documentation](https://github.com/GPStarTechnologies/GPStar-Core-Source/blob/1a5601b7aaacd6839ed4423051ddc08680303b44/docs/WEB_API_REFERENCE.md)
 
-The real action handlers return JSON {"status":"success"} on acknowledgement, not the mock server's {"success":true}. GET /status and /ws carry equipment status; the latter pushes status when state changes. This model emits a subset of upstream fields; optional sensors and unsupported legacy fields are omitted. The WebSocket handshake is illustrative. No actual socket is opened. Stream naming and exact firmware variants need physical verification.
+A real action handler returns `{"status":"success"}` when it acknowledges a
+request. The upstream mock returns `{"success":true}` instead. Use
+`GET /status` or a `/ws` update to see whether anything changed. Offline
+simulation models only some status fields and does not open a real socket.
+Optional sensors, legacy fields, stream names, and firmware differences
+should be checked on the actual rig.
 
 ## Example
-1. Watch → Attenuator GET /status
-2. Attenuator → Watch 200 OK with current state
-3. Watch → Attenuator PUT /music/startstop (only if needed)
-4. Attenuator → Watch 200 OK with {"status":"success"}
-5. Attenuator → Watch /ws text frame with changed musicPlaying
-6. Watch → Attenuator GET /status to reconcile.
 
-A local lock or equipment-policy rejection is not an HTTP error: no request is emitted. Real gateway errors (400, 409 etc.) are documented upstream; the bench can inject selected conflicts, response loss and delays, but does not reproduce upstream server timing or all errors. Offline polling produces a simulated timeout, and physical changes made while offline are not delivered until reconnect. Reconnection performs a status read and simulated WebSocket handshake. Polling is optional and off by default. The 1000-event rolling buffer is exportable as JSON.
+1. The watch sends `GET /status`; the Attenuator returns HTTP 200 and its current state.
+2. If playback needs to change, the watch sends `PUT /music/startstop`.
+3. The Attenuator replies with HTTP 200 and `{"status":"success"}`. That is an acknowledgement, not proof that playback changed.
+4. The Attenuator sends a `/ws` text frame with the new `musicPlaying` value. The watch can read `GET /status` again to reconcile its view.
 
-The shared function suite verifies route selection, raw track IDs, acknowledgement shape, lock guards, no duplicate playback toggles, offline behavior and synchronization. It does not establish hardware compatibility.
+If Field Lock or an equipment-state check blocks a command, no HTTP request
+is sent. The bench can simulate faults such as a conflict, delay, or dropped
+response, but not every upstream error or its exact timing. While the watch
+is offline, the virtual pack can still change. A simulated reconnect reads
+its status and shows a simulated WebSocket handshake. Automatic polling is
+off by default. You can export the latest 1,000 events as JSON.
+
+The test suite covers route selection, raw track IDs, acknowledgement format,
+locks, duplicate playback toggles, and reconnects. Those tests do not certify
+compatibility with physical GPStar equipment.

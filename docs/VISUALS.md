@@ -1,14 +1,15 @@
 # Visual language
 
-The approved interface uses a 410 × 502 industrial watch layout and the
-Field Lock artwork approved for Beta 1. Retain the warning hierarchy, high
-contrast, clear system status and rounded display insets. Use text or shape
-as well as color for warnings, availability and confirmation. Keep decorative
-motion separate from command and connection indicators.
+Beta 1 sets the design for the 410 × 502 watch: industrial artwork, rounded
+display insets, and a Field Lock screen that makes its state obvious.
+Keep readings legible and use text or shape alongside color to distinguish
+warnings, available actions, and confirmations. Decorative animation
+shouldn't look like a command or connection indicator.
 
-The watch uses existing telemetry, not new sensors. The browser's pack lights
-and reactor animation illustrate equipment state, not measured LED timing,
-speed or sound level. The bench display controls affect presentation only;
-watch options belong to [native faces](FIELD_FACES.md). See
-[asset generation and visual acceptance](ASSET_DRIVEN_UI.md) and
-[branding provenance](BRANDING.md) before changing imagery.
+ProtonLink displays readings the equipment already reports; the theme
+doesn't add sensors. Pack lights and reactor movement in the browser
+illustrate equipment state, not measured LED timing, speed, or sound level.
+The simulator's bench controls change what you see, not watch settings.
+See [native faces](FIELD_FACES.md) for those settings, and check the
+[artwork and review guide](ASSET_DRIVEN_UI.md) and [branding sources](BRANDING.md)
+before changing imagery.

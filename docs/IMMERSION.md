@@ -1,14 +1,5 @@
 # Display and session tools
 
-The browser **Tools → Display / session** panel controls the bench's industrial
-finish, adaptive illumination, startup preview, animation intensity, brightness
-and event overlays. These are presentation controls, not equipment commands.
-Native face selection, dynamic faces, contact labels and marquee colors belong
-to [native Field Lock faces](FIELD_FACES.md). The retired browser renderer's
-ambient and legacy face modes are not available in the approved watch layout.
+In the browser simulator, open **Tools → Display / session** to change the industrial finish, illumination, startup preview, animation, brightness, and event overlays. These settings change what you see, not what the equipment does. Native face selection, contact labels, and marquee colors are covered in [Field Lock faces](FIELD_FACES.md). The browser does not offer the retired renderer's ambient or legacy face modes.
 
-Session statistics use observed telemetry for pack-on time, firing, vent
-transitions and power-level dwell time. Offline or unsampled intervals are
-unknown, not filled in. The panel can reset the session or export its JSON.
-This is an observation aid, not a direct sensor measurement or a watch
-battery benchmark. Inspect exports before sharing them.
+**Observed field session** totals pack-on time, firing, vent transitions, and time at each power level from the status it receives. Offline intervals and gaps in samples are unknown. These totals are not direct measurements or battery test results. Use **Reset session statistics** to start over or **Export session JSON** to save a copy. Review the file before sharing it.

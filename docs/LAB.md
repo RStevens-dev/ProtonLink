@@ -1,20 +1,24 @@
 # Browser simulator laboratory
 
-The [browser bench](https://rstevens-dev.github.io/ProtonLink/) starts in
-simulation. **Watch** shows approved artwork, **Pack** exposes independent
-simulated physical inputs, and **Tools** shows playback metadata and bench
-settings. Use **Show developer tools** to reveal Live output, Tests, Telemetry,
-Events, API, Faults, Compare, Replay and Reliability.
+The [browser simulator](https://rstevens-dev.github.io/ProtonLink/) opens
+without connecting to equipment. **Watch** shows the approved artwork,
+**Pack** lets you change the virtual pack independently of the watch, and
+**Tools** holds guided exercises and local settings.
 
-Use **Faults** to try latency, request or response loss, malformed responses
-and conflicts without touching equipment. A dropped request does not change
-the modeled pack; a dropped response can leave the cached watch state behind
-it. Use **Compare** and reconcile before interpreting an unknown outcome.
-Capability profiles and timing are illustrative, not firmware or hardware
-certification.
+Open **Tools → Start here** to practice a first connection, a dropped link,
+or an unsupported control. Then choose **Show developer tools** for Live
+output, Tests, Telemetry, Events, API, Faults, Compare, Replay, and Reliability.
 
-**Replay** records local action intents rather than raw packets and resets
-the virtual bench. The API explorer is a simulation, not a way to send
-arbitrary equipment requests or save EEPROM settings. For real read-only
-telemetry use the [explicit local bridge](LIVE_INTEGRATION.md). The native
-Mac simulator remains the reference for watch interaction parity.
+- **Faults** can add latency or simulate a lost request, lost response,
+  malformed response, or conflict. If the request never arrived, the virtual
+  pack should not change. If only the reply went missing, the watch may not
+  know what changed. Use **Compare** and refresh status before deciding.
+- **Replay** resets the virtual bench and replays recorded local actions, not
+  network packets. It does not connect to equipment.
+- **API** explores simulated requests. It does not send arbitrary requests
+  or save EEPROM settings on real equipment.
+
+These profiles and timings are models, not a claim about any particular
+firmware. Use the [local bridge](LIVE_INTEGRATION.md) for real telemetry.
+Use the native Mac simulator to check how the watch UI behaves, and a
+physical rig to verify equipment behavior.

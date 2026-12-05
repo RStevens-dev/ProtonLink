@@ -1,25 +1,27 @@
 # Development workflow
 
-**`main`** is the release branch and the GitHub Pages source. **`dev`** is
-the shared integration branch. Reuse `dev` for development, keep individual
-changes scoped and linked to issues, and promote verified work from `dev`
-to `main` through a pull request. Use local topic branches when helpful;
-do not leave extra remote branches standing. Release from an explicitly
-verified commit. Historical work remains in commit history or recovery tags.
+- **`dev`** is where the project combines and tests changes. Keep each change
+  focused and link it to a GitHub issue. Leave the issue open until you can
+  record what you checked and what happened.
+- **`main`** is the release branch and the source for the public GitHub Pages
+  site. Bring verified changes over from `dev` in a pull request. A merge can
+  update the public site. Release only from an explicitly verified, approved
+  commit; do not use release tags for tests.
+- You can use temporary branches on your own machine. Keep only `main` and
+  `dev` as standing branches on GitHub. The
+  [historical branch audit](BRANCH_AUDIT.md) records the old setup.
 
-Regression and native build workflows run on both branches. Native Pages
-publishing remains independent of CI, and simulation does not establish
-physical behavior. The [historical branch audit](BRANCH_AUDIT.md) is retained
-for provenance; it is not the current branching policy.
+The automated simulator and native build checks run on both branches. Passing
+them does not prove the watch works on physical equipment, and GitHub Pages
+publishes independently of these checks.
 
-Browser markup lives in `simulator/index.html`, styles in
-`simulator/styles.css`, and the entry point in `simulator/app.js`.
-The [web flasher](BROWSER_FLASHER.md) is separate from the local GPStar
-bridge and has no equipment network access.
+The browser simulator uses `simulator/index.html`, `simulator/styles.css`,
+and `simulator/app.js`. The [web flasher](BROWSER_FLASHER.md) does not use
+the bridge or connect to GPStar over the network.
 
 ## Local checks
 
-From the checkout root:
+Use Node 22 to match GitHub Actions. Run these from the repository root:
 
 ```sh
 npm test
@@ -29,13 +31,26 @@ npx playwright install chromium
 npx playwright test tests/browser.spec.mjs --workers=1
 ```
 
-Use Node 22 to match CI. Browser CI installs Chromium's system dependencies on
-the runner. For native artwork generation, watch builds, and Mac smoke testing,
-see the [asset pipeline](ASSET_DRIVEN_UI.md#generate-and-edit-the-artwork) and
-[firmware guide](../firmware/README.md).
+The GitHub runner also installs Chromium's system libraries. For artwork,
+watch builds, and Mac smoke tests, see [generating the artwork](ASSET_DRIVEN_UI.md#generate-and-edit-the-artwork)
+and the [firmware guide](../firmware/README.md).
 
 ## GPStar contract checks
 
-CI checks the native PUT route paths and the representative status fixture against GPStar Core v6.2.2 at commit `1a5601b7aaacd6839ed4423051ddc08680303b44`. To run this check locally, pass a checkout of that revision to `python3 tests/check_gpstar_contract.py /path/to/GPStar-Core-Source`. The browser and native smoke tests decode the same source-derived fixture. The legacy Gen 1 fixture remains a physical capture, while the v6.2.2 fixture uses representative values.
+The automated tests compare the native PUT routes and a sample status response
+with GPStar Core v6.2.2, commit `1a5601b7aaacd6839ed4423051ddc08680303b44`.
+To do the same check locally, run the following against a checkout of that
+commit:
 
-When updating the upstream revision, inspect route handlers and status serialization as well as the route registrations. Verify that an HTTP acknowledgement and an observed change are treated separately. GPStar can acknowledge a stream request that its debounce or capability checks suppress.
+```sh
+python3 tests/check_gpstar_contract.py /path/to/GPStar-Core-Source
+```
+
+The browser and native smoke tests read the same example status response.
+The v6.2.2 example uses representative values; the legacy Gen 1 fixture was
+captured from real equipment.
+
+When updating the GPStar reference, read how it handles each route and reports
+status, not just the route list. A response can acknowledge a stream request
+without applying it because GPStar is filtering rapid changes or blocking
+a capability. Keep an acknowledgement distinct from a confirmed change.

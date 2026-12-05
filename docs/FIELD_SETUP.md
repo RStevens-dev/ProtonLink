@@ -1,18 +1,7 @@
 # Field setup
 
-In the browser bench, open **Tools → Field setup** for playlists, favorites,
-equipment presets and simulated pack connection profiles. Search by title or
-track ID. Playlists organize track IDs; they do not automatically sequence the
-pack's playback. Pack profile host labels are simulation metadata, not live
-connection settings. Browser preference and track backups are in the
-developer **Reliability** tab.
+In the browser simulator, open **Tools → Field setup** to organize playlists, favorites, equipment presets, and simulated pack profiles. Search by title or track ID. Playlists group track IDs; they don't automatically advance playback on the pack. The host label in a simulated profile does not change the live connection. For browser preference and track backups, choose **Show developer tools → Reliability**.
 
-Use the approved watch's **Audio → Audio Options** for volume presets and
-temporary reduction where available. Restore is explicit. These are audio
-controls, not power controls. An equipment preset does not turn on pack power
-or smoke; availability and reported state still determine what can be
-applied. No preset changes Field Lock policy.
+On the watch, use **Audio → Audio Options** for volume presets and temporary volume reduction where available. Restore volume explicitly when you're ready. Equipment presets do not power on the pack, turn on smoke, or change Field Lock. Availability still depends on equipment capability and current status.
 
-Native watch setup is documented in [firmware setup](../firmware/README.md#native-navigation).
-Browser tools and native watch settings are not interchangeable; see
-[track library](TRACK_LIBRARY.md) and [live integration](LIVE_INTEGRATION.md).
+[Watch navigation](../firmware/README.md#native-navigation) · [Track library](TRACK_LIBRARY.md) · [Live integration](LIVE_INTEGRATION.md)

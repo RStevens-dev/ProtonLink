@@ -1,9 +1,11 @@
-## What changed?
+## What changed and why?
 
-## How did you check it?
+Link the issue and describe what someone will notice.
 
-- Automated or simulator results:
-- Hardware results (if any): ProtonLink build, board and GPStar revisions, Attenuator build/protocol, action and observed result.
-- Docs updated, or no docs impact:
+## How did you test it?
 
-Keep credentials and personal network details out of logs and fixtures. An automated pass is not physical validation.
+- Automated or simulator checks:
+- Physical hardware checks, if any: include the build, exact rig, and what you observed.
+- Docs updated, or why they don't need to change:
+
+Don't include credentials, device identifiers, private network details, or raw backups. A simulator pass is not a hardware pass.

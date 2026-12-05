@@ -1,38 +1,43 @@
 # Make a ProtonLink theme
 
-This creator kit is a neutral starting point for the eight artwork-backed
-watch screens plus Audio Options. It changes the look of the controller,
-not the connected GPStar equipment.
+Start with a neutral version of the watch interface. You can replace the
+art on eight watch screens plus Audio Options. The kit doesn't change
+your GPStar equipment.
 
 ## Start here
 
-1. Unzip the kit and open `preview-sheet.png`. Keep an untouched copy of
-   `source/design.json` so you can restart from the approved layout.
+1. Unzip the whole kit and open `preview-sheet.png` to see the starting
+   artwork. Keep an untouched copy of `source/design.json`.
 2. In Inkscape or another SVG editor, open a screen under
-   `source/editable-art/`. Import the matching file from `guides/` as a
-   separate, lockable layer. **Amber** marks fixed touch targets, **blue**
-   marks live readings, and **violet** marks interactive readouts such as
-   the audio faders. The dashed frame is a rounded-edge reference, not a
-   touch target. Some online and offline footprints are intentionally shared.
-3. Edit the artwork, then **hide or remove the guide layer**. Export a
-   410 × 502 PNG. Keep control labels readable, and don't paint sample
-   readings, permanent warnings, or connection states onto the background.
+   `source/editable-art/`. Add the matching SVG from `guides/` as a
+   separate layer and lock it. Amber boxes mark fixed touch targets, blue
+   marks live readings, and violet marks interactive areas such as the audio
+   faders. The dashed edge is a reference for the rounded case, not a touch
+   target. Some areas are shared between online and offline states.
+3. Edit the artwork. Hide or remove the guide layer, then export a
+   410 × 502 PNG. Keep control labels readable and leave room for live
+   values, warnings, and connection indicators instead of drawing them
+   into the background.
 4. Open the bundled `visual-editor.html` in Chrome or Edge. It starts with
-   the neutral template; use **Open project** with `source/design.json` if
-   you need a fresh copy. Pick the
-   screen, choose **Replace screen art**, and import the PNG. Repeat for the
-   screens you changed, then **Save project**. Keep the size, touch geometry,
-   action names, and hold times. The exporter rejects changes to bound controls.
+   the neutral project. To start over, choose **Open project** and load
+   `source/design.json`. Select a screen, choose **Replace screen art**,
+   and import your PNG. Repeat for each screen you changed, then choose
+   **Save project**.
 
-The editor and SVGs work offline without a checkout. You only need a
-checkout to export new simulator assets or build firmware.
-Audio Options uses a separate raster: edit `source/editable-art/audio-options.svg`
-and render it to replace `source/artwork/audio-options.png`.
+Use the editor and SVGs offline. You only need a ProtonLink checkout to
+export browser assets or build firmware. Keep the canvas size, touch targets,
+action names, and hold times unchanged. The exporter rejects changes to
+bound controls. `guides/layout-map.json` lists the exact coordinates.
+
+Audio Options is separate. Edit `source/editable-art/audio-options.svg`,
+export a 410 × 502 PNG, and use it in place of
+`source/artwork/audio-options.png`.
 
 ## Test and export
 
-From the checkout, install the exporter requirements (Playwright 1.51.0,
-Pillow 11.2.1, and Playwright Chromium). Replace the sample paths, then run:
+In your checkout, install Playwright 1.51.0 and Pillow 11.2.1, then install
+Chromium with `python -m playwright install chromium`. Replace the paths
+below with your own:
 
 ```sh
 python tools/visual-editor/export_pack.py \
@@ -43,15 +48,14 @@ python tools/visual-editor/export_pack.py \
   --review-zip build/protonlink-visuals-your-theme.zip
 ```
 
-For the browser, copy the generated `approved-assets.js` into
-`simulator/` in a test checkout and reload the locally served simulator.
-The kit's `swap-in/` folder contains prebuilt neutral assets if you want
-to try the template before editing. Native assets go under
-`firmware/main/generated/` before rebuilding; the kit is not flashable
-firmware. Utility screens without editable artwork are not part of the kit.
+For the browser, copy the new `approved-assets.js` to `simulator/` in a
+test checkout and reload the locally served simulator. To try the neutral
+artwork without editing, use the prebuilt files in `swap-in/`. For a native
+build, put the generated headers in `firmware/main/generated/` before
+rebuilding. The ZIP isn't flashable firmware and doesn't include utility
+screens that don't have editable artwork.
 
-Before sharing, check Field Lock, button states, live text contrast and
-navigation in the simulator. Keep the SVG sources and project JSON with your
-theme. Use a name such as `protonlink-visuals-your-theme.zip`, and use art
-you've made or have permission to redistribute. For exact fixed geometry,
-see `guides/layout-map.json`.
+Before sharing, check Field Lock, navigation, button states, and the contrast
+of live text. Keep the editable JSON and SVGs with the theme. Name the archive
+something like `protonlink-visuals-your-theme.zip`, and share only artwork
+you made or have permission to redistribute.

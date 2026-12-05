@@ -1,22 +1,23 @@
 # Browser flasher bench record
 
 Use this checklist for [issue #35](https://github.com/RStevens-dev/ProtonLink/issues/35).
-The automated browser test substitutes fake USB and flash. It does not validate
-a real Waveshare watch, its bootloader timing, or a factory restore.
+The automated browser test simulates USB and storage. It does not tell us
+whether a real watch connects, starts after installation, or restores its
+previous firmware.
 
 ## Before the session
 
 - Use the exact Waveshare ESP32-S3-Touch-AMOLED-2.06 model and a known-good USB
   data cable. Do not attach a pack, wand, or other ESP32 board to the computer.
 - Record the candidate commit and release identifier, watch board revision and
-  reported flash capacity, operating system and Chrome or Edge version. Use
+  storage capacity, operating system, and Chrome or Edge version. Use
   only approved artifacts and the checksum file from that same build.
 - Use an authorized spare or a watch approved for full recovery testing. Stop
   if the device has unsupported flash protection, an unrecognized capacity,
-  unstable power, or a backup that cannot be verified. Do not use backup bypass.
+  unstable power, or a backup you cannot verify. Do not skip the backup.
 - Keep all raw flash images, logs containing personal data, and Wi-Fi settings
-  private. Publish observations, not originals. Use a disposable, non-sensitive
-  profile to check settings persistence.
+  private. Report what happened, not the files themselves. Test whether settings
+  survive with a throwaway profile that contains nothing private.
 
 ## Get a development candidate
 
@@ -25,8 +26,8 @@ for the exact `dev` commit being tested. When the workflow has produced
 `protonlink-watch-bench-candidate`, download and unzip that **outer** artifact.
 Keep its Watch ZIP unextracted and select it with the included
 `SHA256SUMS.txt`. Record the commit from `BENCH-BUILD.txt`. A GitHub
-sign-in may be needed. This is for approved bench testing and is not a public
-release. The download does not start or authorize an installation.
+sign-in may be needed. This is a test build, not a public release. Downloading it does not install it
+or grant permission to flash a watch.
 
 ## Test and record
 
@@ -52,5 +53,5 @@ After a physical pass, note which browser/OS combinations actually passed.
 Do not publish the browser installer as the recommended path until those
 results are recorded. Keep the [command-line fallback](../firmware/README.md#install-a-release-zip)
 documented and independently usable. If a later hosted copy uses HTTPS,
-repeat startup, file selection and the USB chooser on that exact URL before
-advertising it; loading the page alone does not prove Web Serial is available.
+open that exact URL, select the files, and test the USB chooser before
+recommending it. A page that loads can still fail to access USB.

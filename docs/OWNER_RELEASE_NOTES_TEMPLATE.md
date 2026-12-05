@@ -1,37 +1,34 @@
-# ProtonLink release notes template
+# Release notes template
 
-Replace bracketed prompts before publishing. Describe only what ships in this version; list source-only work separately or leave it out. Link each resolved issue to the verification that supports closing it.
+Fill in the brackets. Describe what's in this download, not everything on `dev`.
 
-## ProtonLink [version] ([stable or prerelease], [date])
+## ProtonLink [version] ([beta or stable], [date])
 
-**For GPStar owners:** [Plain-language summary of what changed on the watch, simulator, or Visual Editor.]
+**What's new:** [What will a watch, simulator, or editor user notice?]
 
-**Action before updating:** [State whether settings were preserved in a tested upgrade, whether changed flash layout might affect settings, or whether preservation was not tested. Put the backup instructions here if anything may be overwritten.]
+**Before you update:** [Say whether settings were retained in a tested upgrade, may be overwritten by a layout change, or haven't been tested. Tell readers to back up the exact watch and keep the backup private.]
 
 ### Download and install
 
-- Watch: [link to the versioned Watch ZIP] and [link to checksums from the same release]; **Waveshare ESP32-S3-Touch-AMOLED-2.06 only**.
-- Mac and other downloads: [list actual builds, architectures, editor/theme bundles, and prerequisites; omit anything not shipped].
-- Follow the [installation and connection guide](GETTING_STARTED.md). [If this release includes a verified installer, link it and name supported browsers; otherwise link the documented command-line method.]
-- **Rollback:** [Link the previous version and the tested recovery instructions. Identify when a backup from the exact same watch is needed and what data a restore replaces.]
+- **Watch:** [Watch ZIP] and [matching SHA256SUMS.txt]. For the **Waveshare ESP32-S3-Touch-AMOLED-2.06** only. See [Getting started](GETTING_STARTED.md).
+- **Mac and themes:** [List the builds and bundles actually included, with the right Mac architecture and any requirements.]
+- **Roll back:** [Link the previous version and the recovery steps. Say if a backup from the exact same watch is required and what will be overwritten.]
 
 ### What was tested
 
-| Device or workflow | Exact hardware / firmware / build | Result | Evidence |
+| Check | Exact build and setup | Pass, fail, or not run | Evidence |
 | --- | --- | --- | --- |
-| Watch install, settings preservation, and recovery | [watch revision, previous version, tested artifact] | [pass / fail / not run] | [bench issue or notes] |
-| GPStar connection, supported controls, and reconnect | [pack and wand boards/firmware, Wi-Fi device and firmware, test method] | [pass / fail / not run] | [compatibility notes] |
-| Browser and desktop simulator | [browser / OS / app version] | [pass / fail / not run] | [CI run or manual results] |
-| Editor and theme bundle | [editor version, packs tested] | [pass / fail / not run] | [CI run or manual results] |
+| Watch install, settings and recovery | [board, firmware and file hash] | [result] | [bench record] |
+| GPStar connection, controls and reconnect | [pack, wand, Wi-Fi device and firmware] | [result] | [compatibility report] |
+| Browser and Mac simulators | [browser, OS and app version] | [result] | [CI or test log] |
+| Editor and theme packs | [editor version and packs] | [result] | [CI or test log] |
 
-Use [the compatibility matrix](COMPATIBILITY.md) to distinguish physically verified rigs from simulation-only or untested configurations. A passing simulator or build is not a hardware result.
+Don't count a simulator result as a real-device test. See [compatibility](COMPATIBILITY.md).
 
 ### Attribution
 
-- [Link the project's attribution inventory at this tag. List any additions or exceptions for the assets shipped, and point to the notices included in the native archives. Do not imply the artwork or its marks have new reuse terms unless an explicit grant was approved and documented.]
+[Link the credits and package notices for this version. Note any changes to reuse terms only if they were approved, and state which files they cover.]
 
 ### Known limits and help
 
-- [What is still untested or unsupported, and any workaround.]
-- [Link open issues affecting owners; give an exact version to include when reporting a problem.]
-- [Troubleshooting](TROUBLESHOOTING.md) · [GitHub issues](https://github.com/RStevens-dev/ProtonLink/issues)
+[Name anything still untested, a workaround if there is one, and which version to include in a report.] See [troubleshooting](TROUBLESHOOTING.md) or [GitHub issues](https://github.com/RStevens-dev/ProtonLink/issues).

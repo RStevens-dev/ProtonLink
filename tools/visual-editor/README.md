@@ -1,26 +1,21 @@
 # ProtonLink visual theme kit
 
-This kit changes the artwork on the watch and its simulators, not the GPStar
-pack's settings, lights, commands or firmware. The default look is the
-approved industrial Beta 1 artwork.
+Change how the watch looks without changing how it controls your GPStar
+pack. The original industrial Beta 1 design is still the default. You
+don't need a watch or a GPStar connection to edit or preview artwork.
 
 ## Download the editable kits
 
-- **`ProtonLink-Theme-Template.zip`** is a standalone neutral starting point.
-  Open `visual-editor.html` after unzipping. It includes editable SVGs, a
-  410 × 502 project, geometry overlays, and a quick-start guide.
-- **`ProtonLink-Editable-Theme-Packs.zip`** includes all eight presets as
-  editable projects, including the neutral template. Use the bundled
-  offline editor to open `packs/<theme-id>/source/design.json`. Alternates
-  have SVG masters; the original uses editable project layers and raster
-  references. Each pack includes a manifest and preview sheet.
+| If you want to… | Download |
+| --- | --- |
+| Make a theme from scratch | **`ProtonLink-Theme-Template.zip`**. The neutral project includes editable SVGs, a 410 × 502 canvas, layout guides, and an offline editor. |
+| Remix an existing design | **`ProtonLink-Editable-Theme-Packs.zip`**. All eight presets have a project, a manifest, and a preview sheet. Alternates include SVG masters. Original Beta 1 uses editable layers and raster art. |
 
-Look for these ZIP names in [releases](https://github.com/RStevens-dev/ProtonLink/releases)
-that advertise editable kits. For development builds, the
-[Theme kits workflow](https://github.com/RStevens-dev/ProtonLink/actions/workflows/theme-kits.yml)
-produces the ZIPs as run artifacts (a GitHub sign-in may be required).
-You can also build both ZIPs with this command after installing the
-[build dependencies](#build-and-review-from-a-checkout):
+Look for both ZIPs in [releases that include the theme kits](https://github.com/RStevens-dev/ProtonLink/releases).
+For development builds, get the **protonlink-editable-theme-kits** artifact
+from a successful [Theme kits run](https://github.com/RStevens-dev/ProtonLink/actions/workflows/theme-kits.yml).
+GitHub may ask you to sign in. You can also build both ZIPs from a checkout
+after installing the [exporter dependencies](#build-and-review-from-a-checkout):
 
 ```sh
 python tools/visual-editor/build_editable_theme_packs.py --out build/theme-kits
@@ -28,54 +23,60 @@ python tools/visual-editor/build_editable_theme_packs.py --out build/theme-kits
 
 ## Switch built-in artwork
 
-Open the standalone **ProtonLink Visual Editor** ZIP, keep its JS files beside
-`visual-editor.html`, and use **Artwork preset**. Each theme keeps a separate
-draft in the current tab. **Save project** before closing the tab. Themes
-include the original, both sets of alternates, and the Creator Template.
-The editor runs offline; themes never talk to equipment. Saved presets carry
-Audio Options artwork too, unless the exporter receives an explicit
-`--audio-options` override.
+Unzip **ProtonLink Visual Editor**, keep the JavaScript files next to
+`visual-editor.html`, and open the HTML file. **Artwork preset** switches
+between Original Beta 1, six alternates, and the Creator Template. Drafts
+stay separate while the tab is open. Choose **Save project** before closing
+the tab. When you save a built-in preset, its Audio Options art carries over
+unless you override it with `--audio-options` at export.
 
-In the browser simulator, **Watch artwork** switches the display without
-altering equipment status, Field Lock, or the current watch page. The choice
-is saved per browser. The layouts, commands, and holds stay fixed. Native
-watch artwork still requires a rebuild.
+Use **Watch artwork** in the browser simulator to try a design without
+changing the screen, Field Lock, or equipment status. The browser remembers
+your choice. On the physical watch, changing the artwork requires a rebuild.
 
 ## Edit without building
 
-1. Open `source/visual-editor.html` in Chrome or Edge. In a source checkout,
-   open `tools/visual-editor/index.html` instead.
-2. Choose **Open project** and load `source/design.json` (or the checkout's
-   `tools/visual-editor/design.json`). Save a working copy rather than editing
-   generated files.
-3. Select Pack, Field Lock, Audio, Music, More, Stream, Sensors or Power.
-   Select a layer to change colors, or use **Replace color** to apply an exact
-   hex swap across layer background, foreground and border values. This does
-   not recolor raster art. Use **Replace screen art** to import a new 410 × 502
-   PNG, JPEG or WebP under 2 MB for the selected screen. The image is embedded
-   in your project, so you can share one file. Use **Undo** to revert.
-4. Preview the screen and use **Save project** to download the edited JSON.
-   Functional touch geometry, navigation, telemetry and hold times must remain
-   as shipped. Keep warning text legible and leave live readout areas clear.
-   Other editor pages are prototypes, not the source for native utility screens.
-5. Use `preview-sheet.png` and `manifest.json` to review a kit. For untouched
-   reference material, use `assets/`; those are rendered exports, not masters.
+1. Unzip the whole kit and open the editor in Chrome or Edge. In the
+   template and the full collection, it is `visual-editor.html` at the
+   top level. In an individual review ZIP, it is
+   `source/visual-editor.html`. In a checkout, open
+   `tools/visual-editor/index.html`.
+2. Choose **Open project**. In the collection, open
+   `packs/<theme-id>/source/design.json`; in an individual ZIP or the
+   template, open `source/design.json`. The template also opens directly
+   into the neutral project. In a checkout, use
+   `tools/visual-editor/design.json`. Save a working copy rather than
+   editing generated files.
+3. Select Pack, Field Lock, Audio, Music, More, Stream, Sensors, or Power.
+   Select a layer to change its colors. **Replace color** swaps an exact
+   hex color in layer backgrounds, text, and borders, but doesn't recolor
+   an image. To change an image, choose **Replace screen art** and import a
+   410 × 502 PNG, JPEG, or WebP under 2 MB. The editor embeds it in the
+   project. Use **Undo** if you don't like the result.
+4. Preview the screen and choose **Save project** to download the JSON.
+   Leave the touch targets, navigation, live readouts, and hold times
+   unchanged. Keep warnings legible and leave space for live text. Other
+   editor pages are prototypes, not the source for native utility screens.
+5. Compare the screens in `preview-sheet.png` and check the file names in
+   `manifest.json`. Files under a pack's `assets/` are rendered exports;
+   edit the source files instead.
 
-The approved layered branding SVG is separate and is not included in the repo.
-Audio Options still uses separate fixed-size raster artwork; if retheming it,
-keep its text and touch layout aligned. Connection tiles derive from the
-supporting artwork and are not separate editor screens.
+For custom Audio Options artwork, edit the separate source where provided
+and export a 410 × 502 image; keep the labels aligned with the buttons.
+Connection tiles come from the supporting artwork and aren't separate
+editor screens. The layered branding SVG is separate from the theme kits
+and isn't included here.
 
 ## Build and review from a checkout
 
-Install the build's Python dependencies and Chromium once:
+Install the exporter's dependencies once:
 
 ```sh
 python -m pip install playwright==1.51.0 Pillow==11.2.1
 python -m playwright install chromium
 ```
 
-From the repository root:
+From the repository root, substitute your own project path:
 
 ```sh
 python tools/visual-editor/export_pack.py \
@@ -85,43 +86,53 @@ python tools/visual-editor/export_pack.py \
   --review-zip build/protonlink-visuals-my-theme.zip
 ```
 
-Omit `--project` for the checked-in default. Use `--audio-options` to pass
-a matching 410 × 502 raster master for that screen. For a full custom build,
-use `--out firmware/main/generated` for native firmware and
-`--browser-out simulator/approved-assets.js` for the browser sandbox,
-in your own checkout. Firmware changes require a rebuild and flash, not
-just copying the ZIP. Take simulator and watch screenshots before shipping
-new art; preview rendering is not a physical touch or legibility test.
+Omit `--project` to use the checkout's default. If you edited the separate
+Audio Options image, pass its path with `--audio-options` to use that
+410 × 502 image. To make a full custom build in your own checkout, use
+`--out firmware/main/generated` and
+`--browser-out simulator/approved-assets.js`. Updating the physical watch
+then requires a rebuild and flash. The art ZIP isn't firmware.
+
+Check screenshots in the simulator and on the watch before sharing a new
+theme. Previewing the art doesn't tell you how readable it is on the
+physical screen or whether it is easy to operate by touch.
 
 ## Asset names
 
-- Screen IDs use lowercase kebab-case: `field-lock`, `audio-options`.
-- Layer IDs begin with the screen name: `pack-start-button`.
-- Manifest control IDs are namespaced: `pack.start-button`; the runtime
-  action is still `start`.
-- PNG command states append `-normal`, `-pressed` or `-disabled`, for example
-  `pack-start-button-pressed.png`. Holding and pending remain runtime overlays.
-- Use `protonlink-visuals-<version-or-theme>.zip` for handoffs. Only rename your
-  working source and the ZIP; do not change action IDs or runtime asset keys.
+- Give screens lowercase IDs with hyphens: `field-lock`, `audio-options`.
+- Start layer IDs with the screen name, as in `pack-start-button`.
+- The manifest uses the control ID `pack.start-button`; the action is
+  still `start`.
+- Append `-normal`, `-pressed`, or `-disabled` to PNG command states,
+  as in `pack-start-button-pressed.png`. The app draws the holding and
+  pending states over the artwork.
+- Name a handoff ZIP `protonlink-visuals-<version-or-theme>.zip`. Rename
+  your working source file and ZIP as needed, not action IDs or runtime
+  asset keys.
 
 ## Original alternate artwork
 
-See [the three alternate packs](ALTERNATE_THEMES.md) to build or swap in
-Transit Dispatch, Cryogenic Response, or Containment Forge.
+The [original alternate packs](https://github.com/RStevens-dev/ProtonLink/blob/dev/tools/visual-editor/ALTERNATE_THEMES.md)
+are Transit Dispatch, Cryogenic Response, and Containment Forge. The
+[retro packs](https://github.com/RStevens-dev/ProtonLink/blob/dev/tools/visual-editor/REQUESTED_STYLES.md)
+are Ghostbusters ’95 (MS Paint style), Slimed Style, and Digital Field '84.
+Use the [creator template guide](https://github.com/RStevens-dev/ProtonLink/blob/dev/tools/visual-editor/CREATOR_TEMPLATE.md)
+to start from neutral artwork. Build the neutral ZIP on its own with:
 
-The [retro style set](REQUESTED_STYLES.md) adds Ghostbusters ’95 (MS Paint style), Slimed Style,
-and Digital Field '84 as independent swap-in packs.
+```sh
+python tools/visual-editor/build_creator_template.py --out build/theme-template
+```
 
-Making your own skin? Use the [creator template guide](CREATOR_TEMPLATE.md).
-Generate the neutral kit with
-`python tools/visual-editor/build_creator_template.py --out build/theme-template`.
+After changing a built-in theme, rebuild the catalog and commit the
+generated `simulator/theme-<id>.js` files. To refresh the README comparison
+images or make a local copy of the offline editor, use the corresponding
+command below:
 
-To regenerate the built-in catalog after changing an approved design, run
-`python tools/visual-editor/build_theme_catalog.py --work build/theme-catalog`.
-Commit the generated `simulator/theme-<id>.js` files. To package the offline
-editor locally, run `python tools/visual-editor/build_editor_release.py
---out build/ProtonLink-Visual-Editor.zip` on one command line.
+```sh
+python tools/visual-editor/build_theme_catalog.py --work build/theme-catalog
+python tools/visual-editor/build_theme_proof_sheets.py
+python tools/visual-editor/build_editor_release.py --out build/ProtonLink-Visual-Editor.zip
+```
 
-Regenerate the README proof sheets from the checked-in simulator artwork
-with `python tools/visual-editor/build_theme_proof_sheets.py`. The proof
-sheets show the Pack artwork and normal button plates, not live telemetry.
+The proof sheets show Pack artwork and normal-state buttons. They don't
+show live telemetry.

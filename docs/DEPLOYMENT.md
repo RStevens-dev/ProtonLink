@@ -1,24 +1,32 @@
 # GitHub Pages deployment
 
+The [public site](https://rstevens-dev.github.io/ProtonLink/) starts in offline
+simulation. Live equipment control requires a local bridge and a separate
+opt-in for commands. GitHub Pages can serve files from the whole public branch,
+so never commit private settings or credentials.
+
 ## Required repository setting
 
-Open https://github.com/RStevens-dev/ProtonLink/settings/pages and select:
-
-- Source: **Deploy from a branch**
-- Branch: **main**
-- Folder: **/ (root)**
-
-Save the setting. GitHub's native Pages service publishes the branch. The root index redirects to ./simulator/; the simulator imports its JavaScript modules directly from that directory. The root .nojekyll file disables Jekyll processing.
+In [the repository's Pages settings](https://github.com/RStevens-dev/ProtonLink/settings/pages),
+choose **Deploy from a branch → main → / (root)** and save. GitHub publishes
+`main` after changes reach it. The root page opens `./simulator/`. The
+`.nojekyll` file tells GitHub to serve files without processing them as a
+Jekyll project. The simulator uses `assets/branding/ProtonLink.png` if present.
 
 ## Regression testing
 
-The existing .github/workflows/pages.yml is now test-only, named Simulator regression tests. It runs on main pushes, pull requests and manual dispatch. It checks the shared regression suite, module syntax, root redirect and local module references. Native branch publishing is independent of this workflow and is not gated by its result. Check tests before merging changes. No custom upload artifact, deployment API, OIDC credential or Pages write permission remains.
+[Simulator regression tests](../.github/workflows/pages.yml) runs on pushes to
+`main` and `dev`, on pull requests, and when started manually. It tests the
+shared code, JavaScript syntax, and whether the entry page points to files that
+exist. Check the results before merging. A site publish is separate from these
+tests; this workflow does not upload the site or have permission to deploy it.
 
 ## Verify a download
 
-Download the ZIP and `SHA256SUMS.txt` from the same [GitHub release](https://github.com/RStevens-dev/ProtonLink/releases).
-Before extracting, run the command appropriate to your system in the download
-directory and compare the 64-character hash with the line for that exact file.
+Download the ZIP and `SHA256SUMS.txt` from the same
+[GitHub release](https://github.com/RStevens-dev/ProtonLink/releases). Before
+opening the ZIP, run the command for your system in the download folder and
+compare the 64-character checksum to the one beside that exact filename.
 
 | System | Example for the watch ZIP |
 | --- | --- |
@@ -26,62 +34,61 @@ directory and compare the 64-character hash with the line for that exact file.
 | Linux | `sha256sum ProtonLink-Watch-ESP32-S3.zip` |
 | Windows PowerShell | `Get-FileHash -Algorithm SHA256 ProtonLink-Watch-ESP32-S3.zip` |
 
-For a Mac download, substitute the name of the Apple Silicon or Intel ZIP.
-If the hashes do not match, do not extract, run, or flash the package.
-A checksum detects a mismatch against the published file; it is not a signature.
+For the Mac simulator, substitute the name of the Apple Silicon or Intel ZIP.
+If the checksums do not match, do not extract, run, or flash the download. A
+checksum checks for a mismatch against the published file; it is not a signature.
 
 ## Beta release workflow
 
-A tag matching `v2.0.0-beta.*` starts the [beta workflow](../.github/workflows/beta-release.yml)
-and can publish a GitHub **prerelease** once the watch, Mac and simulator checks
-pass. Do not use a release tag for a test run. Review the generated notes,
-archive contents and checksum file before sharing a prerelease. The Mac
-packages are ad-hoc signed, not notarized. See [release status](RELEASE_STATUS.md)
-and the [hardware checklist](ROADMAP.md#hardware-acceptance-checklist);
-green CI does not clear physical release gates.
+Pushing a tag that matches `v2.0.0-beta.*` starts the
+[beta workflow](../.github/workflows/beta-release.yml). The workflow can publish
+a GitHub prerelease if its checks pass, so **never push a release tag to test the
+workflow**. Publish only with explicit approval. Review the package contents,
+checksums, and owner-facing notes before sharing. Mac builds are ad-hoc signed,
+not notarized by Apple. See the [release status](RELEASE_STATUS.md) and
+[hardware checklist](ROADMAP.md#hardware-acceptance-checklist).
 
 ## Rationale
 
-Several November 26, 2026 runs passed tests but failed in custom artifact discovery or Pages publishing. The last direct API deployment (run 45760633876) created a deployment but received deployment_failed. Branch publishing removes the custom machinery. It does not guarantee GitHub service availability. If publishing fails, inspect the native pages build and deployment workflow and verify the source setting.
-
-Public URL: https://rstevens-dev.github.io/ProtonLink/
-
-The entire public branch may be served by Pages; do not commit private credentials or personal configuration. The public simulator defaults to offline simulation. Live equipment mode requires a locally operated bridge and explicit connection; commands require separate opt-in. The final branding image is optional and loaded from assets/branding/ProtonLink.png when present.
+GitHub's built-in branch publishing replaced the custom deployment process
+after November 26, 2026 runs passed tests but failed to publish. For example,
+run `45760633876` created a deployment that ended in `deployment_failed`.
+If the site stops updating, check the native Pages build and deployment
+workflow and confirm the source is still `main`.
 
 ## Beta release preflight
 
-The beta workflow builds the watch firmware and both Mac simulator packages,
-runs regression tests, then verifies all three ZIP files before publishing the
-prerelease. Verification checks archive integrity, required executables and
-notices, and that the watch's bootloader, partition table and application match
-the supported flash layout. The application must start at, and fit within,
-the factory partition described by the packaged ESP-IDF table. An otherwise
-valid layout that changes the released Beta 1 settings region warns without
-blocking publication. The warning appears at the top of the prerelease notes;
-back up the watch before flashing and be prepared to reconfigure it. Invalid
-layouts still fail. This check does not replace a physical upgrade test.
-To run this check against a local staging directory, use Python 3.11 or later:
+Before publishing, the workflow builds the watch firmware and both Mac
+packages, tests the simulator, and checks the watch and Mac ZIPs and the
+editable artwork downloads. The watch check verifies that the firmware files
+agree with the flash layout in the package, including where the app starts and
+how much space it can use.
+
+An otherwise valid layout that changes the released Beta 1 settings region
+produces a warning at the top of the prerelease notes, not a failure. Back up
+the watch before updating and be prepared to set it up again. An invalid layout
+still fails. These checks do not prove an update works on the watch.
+
+To check a local staging folder, use Python 3.11 or later:
 
 ```sh
 python3 scripts/verify_release.py release
 (cd release && shasum -a 256 -c SHA256SUMS.txt)
 ```
 
-For downloaded assets, use only the second command, from the directory containing
-the ZIPs and the published `SHA256SUMS.txt`. Do not regenerate the manifest to
-verify a download. Checksums detect a mismatch against the published files; they
-are not a signature. The Mac simulator packages are ad-hoc signed, not notarized.
+For published downloads, use only the checksum step with the release's
+`SHA256SUMS.txt`. Do not create a new checksum file to verify a download.
 
 ## Stable release gates
 
-- Record the exact ProtonLink and GPStar versions validated on physical equipment;
-  distinguish supported, simulation-tested, and hardware-verified configurations.
-  Use the [hardware acceptance checklist](ROADMAP.md#hardware-acceptance-checklist).
-- Verify a settings-preserving upgrade on the supported watch and document the
-  tested recovery path. Green CI alone does not clear this gate.
-- Review the approved industrial watch UI on the physical display and in the
-  simulators. Keep connection state, warnings, and Field Lock recognizable
-  without relying on color. See the [visual direction](BRANDING.md).
-- Resolve the project's license with the owner and verify permission and
-  attribution for any new distributed artwork. Do not label a candidate stable
-  before the outstanding gates are cleared.
+- List the exact ProtonLink and GPStar versions tested on equipment. Say
+  separately what was tested only in simulation or was not run. Use the
+  [hardware acceptance checklist](ROADMAP.md#hardware-acceptance-checklist).
+- Run an update that should keep settings on the supported watch. Check that
+  settings survive and document a recovery method tested on real hardware.
+- Check the [approved watch design](BRANDING.md) on the physical display and
+  in the simulators. Make the connection state, alerts, and Field Lock
+  recognizable without color alone.
+- Resolve the project's license with the owner. Verify permission and
+  attribution for any new artwork before distributing it. Do not call a
+  release stable while these requirements are open.

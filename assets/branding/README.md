@@ -1,7 +1,5 @@
 # Branding assets
 
-The owner-supplied `ProtonLink.svg` and `ProtonLink.png` are not tracked here.
-The demo falls back to the wordmark when the PNG is absent. Do not substitute a
-different logo; follow [branding provenance](../../docs/BRANDING.md) for the
-approved masters and the [visual pipeline](../../docs/ASSET_DRIVEN_UI.md) for
-watch artwork.
+The original `ProtonLink.svg` and `ProtonLink.png` aren't included here. If the PNG isn't available, the demo shows the ProtonLink wordmark. Don't substitute a different logo.
+
+For the approved artwork and its credits, see [Branding](../../docs/BRANDING.md). For editing the watch screens, start with [the artwork guide](../../docs/ASSET_DRIVEN_UI.md).
