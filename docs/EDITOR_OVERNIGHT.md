@@ -190,3 +190,25 @@ file, and observes zero HTTP requests. All passed.
 Next: add a visual preset gallery from the actual bundled art; exercise
 the standalone blank Creator Template ZIP; reset the layer search when
 navigating to a different screen.
+
+## 10. Make it visual and verify both real offline packages
+
+Candidates: actual bundled preset thumbnails; exercise the standalone
+blank Creator Template ZIP; clear obsolete layer filters on screen changes.
+Completed all three. The visual gallery previews the real four bundled
+designs without network access; the blank template stays separate and
+opens into neutral art. Navigation resets old layer filters.
+
+Checks: 131 Node, three exporter, ten real Chromium tests, the existing
+browser/installer suite (passed result file), and both actual stock and
+custom native desktop pointer builds. The neutral archive test opens its
+real offline editor, retains neutral art and fixed geometry, saves a
+working remap, and connects to no outside service.
+
+Inspection found a storage risk for the *largest possible custom profile*:
+the 4 MiB ESP32 application partition has only limited space beyond the
+existing stock build, and uncompressed extra images can exceed it.
+This has not been attempted on a physical watch. Next: cap extra
+compiled image bytes without changing the partition; preserve the best
+quality within the cap and clearly report downsampling; run a maximum-art
+profile render to verify all target slots still work.

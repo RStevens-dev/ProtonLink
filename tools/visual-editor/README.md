@@ -24,8 +24,9 @@ python tools/visual-editor/build_editable_theme_packs.py --out build/theme-kits
 ## Switch built-in artwork
 
 Unzip **ProtonLink Visual Editor**, keep the JavaScript files next to
-`visual-editor.html`, and open the HTML file. **Artwork preset** switches
-between Original Beta 1 and the three retro looks. The blank Creator Template is a separate download, not a preset. Drafts
+`visual-editor.html`, and open the HTML file. **Theme gallery** shows
+a preview of Original Beta 1 and the three retro looks before you switch.
+**Artwork preset** is the compact list view. The blank Creator Template is a separate download, not a preset. Drafts
 stay separate while the tab is open. Choose **Save project** before closing
 the tab. When you save a built-in preset, its Audio Options art carries over
 unless you override it with `--audio-options` at export.
@@ -104,7 +105,8 @@ and Shuffle slot buttons. They use the exact coordinates of the
 existing watch layout. Use **Search GPStar actions** in the inspector to
 find a reviewed command by name, group, or action ID. **Search layers**
 filters the list by artwork name, slot, action, or display field without
-hiding anything on the watch. Press Escape to clear it.
+hiding anything on the watch. Press Escape to clear it, or switch screens
+for an unfiltered list on the new screen.
 
 **Keep recovery copy** saves a recovery snapshot in your current browser.
 **Resume recovery copy** reopens it after a reload; it warns before

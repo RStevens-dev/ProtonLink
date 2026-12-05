@@ -10,6 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 import json
+import os
 from pathlib import Path
 from threading import Thread
 import unittest
@@ -393,6 +394,10 @@ class ButtonCustomizationTests(unittest.TestCase):
             search.press("Escape")
             expect(search).to_have_value("")
             self.assertGreater(layers.count(),1)
+            search.fill("pack.start")
+            page.locator("#screens").get_by_role("button",name="Audio",exact=True).click()
+            expect(search).to_have_value("")
+            self.assertGreater(layers.count(),1)
 
     def test_packaged_offline_editor_rethemes_and_reopens_a_single_file(self):
         with TemporaryDirectory() as folder, sync_playwright() as playwright:
@@ -409,7 +414,12 @@ class ButtonCustomizationTests(unittest.TestCase):
             page.goto(html)
             preset=page.get_by_label("Artwork preset")
             expect(preset.locator("option")).to_have_count(4)
-            preset.select_option("slimed-style")
+            page.get_by_role("button",name="Theme gallery").click()
+            gallery=page.get_by_role("dialog",name="Theme gallery")
+            expect(gallery.locator('[data-preview="ready"]')).to_have_count(4)
+            gallery.get_by_role("button",name="Slimed Style").click()
+            expect(gallery).to_be_hidden()
+            expect(preset).to_have_value("slimed-style")
             expect(page.get_by_role("status")).to_contain_text("Artwork switched")
             page.get_by_label("Search layers").fill("pack.start")
             page.locator("#layers").get_by_role("button",name="Start",exact=True).click()
@@ -429,6 +439,42 @@ class ButtonCustomizationTests(unittest.TestCase):
             page.get_by_label("Search layers").fill("pack.start")
             page.locator("#layers").get_by_role("button",name="Start",exact=True).click()
             expect(action).to_have_value("next")
+            self.assertEqual(traffic,[])
+
+
+    def test_actual_standalone_creator_template_keeps_neutral_art_and_slot_geometry(self):
+        with TemporaryDirectory() as folder, sync_playwright() as playwright:
+            temp=Path(folder)
+            tool=Path(__file__).with_name("build_creator_template.py").resolve()
+            args=[sys.executable,str(tool),"--out",str(temp/"build")]
+            if os.environ.get("PROTONLINK_TEST_CHROMIUM"):
+                args += ["--chromium",os.environ["PROTONLINK_TEST_CHROMIUM"]]
+            result=subprocess.run(args,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            output=temp/"build"/"ProtonLink-Theme-Template.zip"
+            with ZipFile(output) as archive:
+                manifest=json.loads(archive.read("manifest.json"))
+                canonical=json.loads(archive.read("source/design.json"))
+                self.assertIn("pack",manifest["guide_files"])
+                archive.extractall(temp/"kit")
+            page=playwright.chromium.launch().new_page(viewport={"width":1440,"height":950})
+            traffic=[]
+            page.route("http*://**",lambda route:(traffic.append(route.request.url),route.abort()))
+            page.goto((temp/"kit"/"visual-editor.html").as_uri())
+            expect(page.locator("#themeGalleryOpen")).to_be_hidden()
+            expect(page.locator("#editor-theme option")).to_have_text("Creator Template")
+            page.locator("#screens").get_by_role("button",name="Pack",exact=True).click()
+            page.get_by_label("Search layers").fill("pack.start")
+            page.locator("#layers button").click()
+            page.get_by_label("GPStar action (editor preview)").select_option("volume_music_up")
+            with page.expect_download() as saved:
+                page.get_by_role("button",name="Save workshop bundle").click()
+            bundle=json.loads(Path(saved.value.path()).read_text())
+            self.assertEqual(bundle["project"]["themeArt"]["pack"],canonical["themeArt"]["pack"])
+            original=next(e for s in canonical["screens"] if s["name"]=="Pack" for e in s["els"] if e.get("action")=="start")
+            revised=next(e for s in bundle["project"]["screens"] if s["name"]=="Pack" for e in s["els"] if e.get("action")=="start")
+            self.assertEqual([original[k] for k in ("x","y","w","h")],[revised[k] for k in ("x","y","w","h")])
+            self.assertEqual(bundle["buttonProfile"]["buttons"],[{"slot":"pack.start","action":"volume_music_up"}])
             self.assertEqual(traffic,[])
 
     def test_navigation_not_remappable_and_import_rejects_unknown_actions(self):
