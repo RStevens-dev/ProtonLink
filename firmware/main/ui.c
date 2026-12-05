@@ -1862,10 +1862,15 @@ static void v2_create(lv_obj_t *root)
             lv_obj_set_style_text_font(label,&pl_mono_12,0);
             lv_obj_set_style_text_align(label,LV_TEXT_ALIGN_CENTER,0);
             lv_obj_set_style_bg_color(label,lv_color_black(),0);
-            lv_obj_set_style_bg_opa(label,LV_OPA_80,0);
+            const bool own_art=pl_pack_picture_custom[i]!=0;
+            lv_obj_set_style_bg_opa(label,own_art?LV_OPA_80:LV_OPA_COVER,0);
+            if(!own_art) {
+                lv_obj_set_style_pad_top(label,8,0);
+                lv_obj_set_style_pad_bottom(label,8,0);
+            }
             lv_obj_remove_flag(label,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
             lv_label_set_long_mode(label,LV_LABEL_LONG_DOT);
-            lv_obj_align(label,LV_ALIGN_BOTTOM_MID,0,-13);
+            lv_obj_align(label,own_art?LV_ALIGN_BOTTOM_MID:LV_ALIGN_CENTER,0,own_art?-13:0);
         }
         lv_obj_add_event_cb(b,v2_hold_event,LV_EVENT_ALL,(void *)(intptr_t)(8+i));
         lv_obj_add_event_cb(b,pack_visual_event,LV_EVENT_ALL,(void *)(intptr_t)i);

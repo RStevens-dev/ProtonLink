@@ -116,7 +116,7 @@ class ButtonCustomizationTests(unittest.TestCase):
             self.assertNotIn("rect", direct["buttons"][0])
 
             editor.get_by_role("button", name="Customize Music Stop slot").click()
-            editor.get_by_label("GPStar action (editor preview)").select_option("next")
+            editor.get_by_label("GPStar action (editor preview)").select_option("shuffle_toggle")
             expect(editor.locator("#watch .el.selected")).to_have_attribute("data-id","fixed-music-stop")
             expect(editor.locator("#inspector")).to_contain_text("Fixed 65 × 70 Music Stop slot")
             with editor.expect_download() as saved:
@@ -126,14 +126,14 @@ class ButtonCustomizationTests(unittest.TestCase):
             self.assertEqual(bundle["format"], "protonlink-workshop")
             self.assertEqual(bundle["project"]["width"], 410)
             profile = {entry["slot"]: entry for entry in bundle["buttonProfile"]["buttons"]}
-            self.assertEqual(profile["music.music_stop"]["action"], "next")
+            self.assertEqual(profile["music.music_stop"]["action"], "shuffle_toggle")
             self.assertEqual(profile["music.next"], direct["buttons"][0])
             editor.reload()
             editor.locator("#file").set_input_files(bundle_path)
             expect(editor.get_by_role("status")).to_have_text("Workshop bundle loaded.")
             editor.get_by_role("button", name="Music", exact=True).first.click()
             editor.get_by_role("button", name="Customize Music Stop slot").click()
-            expect(editor.get_by_label("GPStar action (editor preview)")).to_have_value("next")
+            expect(editor.get_by_label("GPStar action (editor preview)")).to_have_value("shuffle_toggle")
             profile["music.music_stop"]["action"]="vent"
             editor.locator("#file").set_input_files({
                 "name": "bad-workshop.json", "mimeType": "application/json",
@@ -164,7 +164,10 @@ class ButtonCustomizationTests(unittest.TestCase):
             expect(mapped.locator("img")).to_be_visible()
             self.assertEqual(position_within_watch(mapped), old_box)
             expect(mapped).to_have_accessible_name("Hold to Start pack")
-            expect(watch.locator('[data-button-slot="music.music_stop"]')).to_have_accessible_name("Next track")
+            shuffle=watch.locator('[data-button-slot="music.music_stop"]')
+            expect(shuffle).to_have_accessible_name("Toggle shuffle")
+            shuffle.click()
+            expect(watch.locator('[data-act="shuffle"]')).to_have_text("SHUFFLE ON")
             pack = sim.locator('#physical button[data-physical="power"]')
             expect(pack).to_have_text("PACK · OFF")
             def begin_hold():

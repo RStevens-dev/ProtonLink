@@ -2,9 +2,11 @@
   "format": "protonlink-button-profile",
   "version": 1,
   "buttons": [
+    {"slot":"pack.start","action":"mute_toggle"},
     {"slot":"music.next","action":"start"},
     {"slot":"music.music_stop","action":"next"},
     {"slot":"stream.slime","action":"stop"},
-    {"slot":"audio.master.up","action":"next"}
+    {"slot":"audio.master.up","action":"next"},
+    {"slot":"audio.master.down","action":"shuffle_toggle"}
   ]
 }

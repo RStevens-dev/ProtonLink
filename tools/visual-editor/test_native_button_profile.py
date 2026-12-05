@@ -52,6 +52,7 @@ class NativeButtonProfileTests(unittest.TestCase):
                 {"slot": "pack.start", "picture": picture(), "action": "next"},
                 {"slot": "pack.stop", "action": "stream_slime"},
                 {"slot": "music.next", "action": "start"},
+                {"slot": "music.music_stop", "action": "repeat_toggle"},
                 {"slot": "audio.master.up", "action": "previous", "picture": picture()},
                 {"slot": "stream.slime", "action": "stop", "picture": picture()},
             )
@@ -68,6 +69,8 @@ class NativeButtonProfileTests(unittest.TestCase):
                 args += ["--chromium", os.environ["PROTONLINK_TEST_CHROMIUM"]]
             process = subprocess.run(args, capture_output=True, text=True)
             self.assertEqual(process.returncode, 0, process.stderr)
+            self.assertIn("pl_pack_picture_custom[PL_PACK_BUTTON_COUNT] = {1, 0, 0};",
+                          (out / "pl_pack_assets.h").read_text())
             self.assertIn("{PL_BIND_NEXT, PL_BIND_STREAM_SLIME, PL_BIND_DEFAULT}",
                           (out / "pl_pack_assets.h").read_text())
             controls = {x["id"]: x for x in json.loads((out / "pack-manifest.json").read_text())["controls"]}
@@ -88,6 +91,7 @@ class NativeButtonProfileTests(unittest.TestCase):
             self.assertTrue(native["stream.slime"]["custom_picture"])
             other = (out / "pl_button_profile_assets.h").read_text()
             self.assertIn("[PL_SLOT_MUSIC_NEXT] = PL_BIND_START", other)
+            self.assertIn("[PL_SLOT_MUSIC_MUSIC_STOP] = PL_BIND_REPEAT_TOGGLE", other)
             self.assertIn("[PL_SLOT_AUDIO_MASTER_UP] = &pl_custom_audio_master_up", other)
             self.assertIn("[PL_SLOT_STREAM_SLIME] = PL_BIND_STOP", other)
             with Image.open(out / "profile-audio-master-up.png") as image:

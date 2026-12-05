@@ -132,7 +132,8 @@ ZIP includes `proofs/pack-control-states.png` captured from these examples.
 
 The same JSON can customize the fixed Pack, Music transport, Stream and
 Audio volume button slots in a personal watch or native desktop build.
-Use any action in the reviewed GPStar picker. Audio sliders, navigation,
+Use any action in the reviewed GPStar picker, including mute, repeat,
+and shuffle when your pack advertises them. Audio sliders, navigation,
 and Field Lock stay unchanged.
 
 After installing the exporter dependencies, run this from your checkout:

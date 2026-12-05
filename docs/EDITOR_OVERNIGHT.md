@@ -116,3 +116,21 @@ native desktop pointer suites. All passed on the first final run.
 Next: bring native Pack captions in line with the preview when using
 stock art; add more reviewed music options to the shared action picker;
 protect fixed controls from accidental layout editing.
+
+## 6. Clear native captions and more reviewed music actions
+
+Candidates: center assigned captions over stock Pack lettering; add the
+already-guarded mute, repeat and shuffle options; protect fixed geometry
+during ordinary theme editing. Completed the first two. Native keeps the
+caption near the lower edge when supplied artwork should remain visible.
+The three new choices use the canonical option queue and require known
+settings and advertised support; they do not accept raw routes.
+
+Checks: native C harness including blocked missing capability and
+unknown option state; 131 Node tests; native renderer checks; six
+Chromium tests including real simulated Shuffle reassignment; both
+actual desktop pointer suites including centered stock-art caption and a
+Shuffle tap on a former volume key without moving that volume. All passed.
+
+Next: guard fixed layers in normal retheming; add more reviewed bounded
+audio level choices; improve search within long layer and action lists.

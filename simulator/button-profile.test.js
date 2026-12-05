@@ -9,6 +9,10 @@ test('portable buttons contain stable slots and reviewed typed actions only',()=
   assert.deepEqual(parsed.get('music.next'),{action:'start',picture:image});
   assert.deepEqual(buttonAction('start',{}),{label:'Start pack',quick:'on'});
   assert.deepEqual(buttonAction('play_pause',{playing:true}).intent,{type:'pause'});
+  assert.deepEqual(buttonAction('mute_toggle',{}),
+    {label:'Toggle mute',intent:{type:'mute'},observedField:'muted'});
+  assert.deepEqual(buttonAction('repeat_toggle',{}).intent,{type:'loop'});
+  assert.deepEqual(buttonAction('shuffle_toggle',{}).intent,{type:'shuffle'});
   assert.deepEqual(buttonAction('stream_slime',{}),{label:'Select Slime stream',quick:'stream:Slime'});
 });
 test('reject routes, repeated slots, geometry, reserved actions and outside imagery',()=>{

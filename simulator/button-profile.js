@@ -8,6 +8,11 @@ const slots = new Set([
   ...streams.map(name=>'stream.'+name.toLowerCase()),
   ...['master','effects','music'].flatMap(channel=>['down','up'].map(dir=>'audio.'+channel+'.'+dir)),
 ]);
+const toggles=Object.freeze({
+  mute_toggle:{label:'Toggle mute',type:'mute',field:'muted'},
+  repeat_toggle:{label:'Toggle repeat',type:'loop',field:'loop'},
+  shuffle_toggle:{label:'Toggle shuffle',type:'shuffle',field:'shuffle'},
+});
 const music = Object.freeze({
   previous:'Previous track', next:'Next track', play_pause:'Play / pause', music_stop:'Stop music'
 });
@@ -32,9 +37,13 @@ export function buttonAction(id,s) {
     const name=streams.find(value=>value.toLowerCase()===id.slice(7));
     return name?{label:'Select '+name+' stream',quick:'stream:'+name}:null;
   }
+  if(Object.hasOwn(toggles,id)){
+    const {label,type,field}=toggles[id];
+    return {label,intent:{type},observedField:field};
+  }
   if (!Object.hasOwn(music,id)) return null;
   const type=id==='previous'?'prev':id==='music_stop'?'stop':id==='play_pause'?(s.playing?'pause':'play'):'next';
-  return {label:music[id],intent:{type}};
+  return {label:music[id],intent:{type},requiresTrack:true};
 }
 
 export function parseButtonProfile(raw) {

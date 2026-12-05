@@ -14,6 +14,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 /* Render headlessly in CI; SDL dummy video is not a portable renderer. */
 static uint32_t smoke_buffer[410 * 32];
@@ -486,6 +487,16 @@ static int run_profile_smoke(void)
     if(pl_is_unlocked()) return 1;
     touch(205,250,true,2200); touch(205,250,false,100);
     protonlink_status_t s={0};
+    if(!pl_is_unlocked() || !press_button("PACK",100)) return 1;
+    lv_obj_t *pack_caption=find_visible_label(lv_screen_active(),"TOGGLE MUTE");
+    lv_obj_t *pack_button=find_visible_button(lv_screen_active(),"START");
+    lv_area_t plate,text;
+    if(!pack_caption || !pack_button) return 1;
+    lv_obj_get_coords(pack_caption,&text);
+    lv_obj_get_coords(pack_button,&plate);
+    if(abs((text.y1+text.y2)-(plate.y1+plate.y2))>4 || !press_button("MUSIC",100)) {
+        fprintf(stderr,"Native Pack reassignment caption is not centered on stock art\n"); return 1;
+    }
     if(!pl_is_unlocked() || !find_visible_label(lv_screen_active(),"START PACK") ||
        !find_visible_label(lv_screen_active(),"NEXT TRACK") ||
        !press_button("STOP",100) || !protonlink_snapshot(&s) || s.track!=501 ||
@@ -511,6 +522,16 @@ static int run_profile_smoke(void)
     touch(x,y,true,100); touch(x,y,false,350);
     if(!protonlink_snapshot(&s) || s.track!=502 || s.master!=master) {
         fprintf(stderr,"Custom Audio slot changed the default volume instead of the track\n"); return 1;
+    }
+    lv_obj_t *shuffle=find_visible_label(lv_screen_active(),"TOGGLE SHUFFLE");
+    if(!shuffle) return 1;
+    const uint32_t options=s.option_values;
+    lv_obj_get_coords(lv_obj_get_parent(shuffle),&area);
+    touch((area.x1+area.x2)/2,(area.y1+area.y2)/2,true,100);
+    touch((area.x1+area.x2)/2,(area.y1+area.y2)/2,false,350);
+    if(!protonlink_snapshot(&s) || ((s.option_values^options)&(1u<<PL_OPT_SHUFFLE))==0 ||
+       s.master!=master) {
+        fprintf(stderr,"Audited shuffle toggle failed or changed volume\n"); return 1;
     }
     mock_scenario(0); advance(500);
     if(pl_is_unlocked() || !lv_obj_has_state(button,LV_STATE_DISABLED)) {

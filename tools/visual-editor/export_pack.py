@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageOps
 from playwright.sync_api import sync_playwright
 
 from theme_kit import slug, validate_theme, write_review_kit
-from native_button_profile import ACTIONS as NATIVE_ACTIONS, MAX_WORKSHOP_FILE, parse_native_profile
+from native_button_profile import ACTIONS as NATIVE_ACTIONS, MAX_WORKSHOP_FILE, parse_native_profile, picture_valid
 
 ROOT = Path(__file__).resolve().parents[2]
 W, H = 410, 502
@@ -471,6 +471,8 @@ def main():
                     else NATIVE_ACTIONS[pack_profile[slot]["action"]] for slot in ACTIONS]
         out.append("static const pl_pack_binding_t pl_pack_bindings[PL_PACK_BUTTON_COUNT] = {"+
                    ", ".join(bindings)+"};\n")
+        out.append("static const uint8_t pl_pack_picture_custom[PL_PACK_BUTTON_COUNT] = {"+
+                   ", ".join("1" if picture_valid(e.get("buttonPicture")) else "0" for e in commands)+"};\n")
         out.append("static const lv_image_dsc_t *const pl_pack_command_images[3][3] = {\n")
         for a in ACTIONS:
             out.append("    {"+",".join("&pl_pack_"+a+"_"+s for s in ("normal","pressed","disabled"))+"},\n")

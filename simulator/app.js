@@ -546,7 +546,8 @@ function mappedAllowed(action) {
  if (liveMode||!action||!quickLink()||pending||!fresh(lastTelemetry))return false;
  if (action.quick)return heldAllowed(action.quick);
  const {type}=action.intent;
- return validRange(s.first,s.last)&&supportsControl(type)&&(type!=='stop'||s.playing);
+ return (!action.requiresTrack||validRange(s.first,s.last))&&supportsControl(type)&&
+   (!action.observedField||typeof s[action.observedField]==='boolean')&&(type!=='stop'||s.playing);
 }
 function mappedSlot(slot) {
  if (!slot||liveMode)return null;

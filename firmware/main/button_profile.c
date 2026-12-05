@@ -9,8 +9,13 @@ static pl_pack_binding_t effective(unsigned slot, pl_pack_binding_t binding)
     return binding == PL_BIND_DEFAULT ? defaults[slot] : binding;
 }
 
-static pl_option_t stream_option(pl_pack_binding_t binding)
+static pl_option_t button_option(pl_pack_binding_t binding)
 {
+    /* These existing native options flip to the advertised counterpart only
+       after the current setting is known. No custom route enters the queue. */
+    if(binding==PL_BIND_MUTE_TOGGLE) return PL_OPT_MUTE;
+    if(binding==PL_BIND_REPEAT_TOGGLE) return PL_OPT_REPEAT;
+    if(binding==PL_BIND_SHUFFLE_TOGGLE) return PL_OPT_SHUFFLE;
     static const pl_option_t streams[] = {
         PL_OPT_PROTON, PL_OPT_STASIS, PL_OPT_SLIME, PL_OPT_MESON, PL_OPT_SPECTRAL,
         PL_OPT_HALLOWEEN, PL_OPT_CHRISTMAS, PL_OPT_CUSTOM
@@ -40,7 +45,10 @@ unsigned pl_profile_action_hold(pl_pack_binding_t binding)
     case PL_BIND_PREVIOUS:
     case PL_BIND_NEXT:
     case PL_BIND_PLAY_PAUSE:
-    case PL_BIND_MUSIC_STOP: return 0;
+    case PL_BIND_MUSIC_STOP:
+    case PL_BIND_MUTE_TOGGLE:
+    case PL_BIND_REPEAT_TOGGLE:
+    case PL_BIND_SHUFFLE_TOGGLE: return 0;
     default: return PL_PACK_COMMAND_HOLD_MS; /* invalid entries never dispatch */
     }
 }
@@ -55,6 +63,8 @@ const char *pl_pack_button_caption(pl_pack_binding_t binding)
         [PL_BIND_STREAM_SLIME]="SLIME STREAM", [PL_BIND_STREAM_MESON]="MESON STREAM",
         [PL_BIND_STREAM_SPECTRAL]="SPECTRAL STREAM", [PL_BIND_STREAM_HALLOWEEN]="HALLOWEEN",
         [PL_BIND_STREAM_CHRISTMAS]="CHRISTMAS", [PL_BIND_STREAM_CUSTOM]="CUSTOM STREAM",
+        [PL_BIND_MUTE_TOGGLE]="TOGGLE MUTE", [PL_BIND_REPEAT_TOGGLE]="TOGGLE REPEAT",
+        [PL_BIND_SHUFFLE_TOGGLE]="TOGGLE SHUFFLE",
     };
     return binding > PL_BIND_DEFAULT && binding < PL_BIND_COUNT ? captions[binding] : NULL;
 }
@@ -63,7 +73,7 @@ bool pl_profile_action_available(pl_pack_binding_t binding, const protonlink_sta
                                  bool armed, bool busy)
 {
     if (!armed || busy || !s || !s->online) return false;
-    pl_option_t option=stream_option(binding);
+    pl_option_t option=button_option(binding);
     if (option != PL_OPT_COUNT) return pl_option_path(option,s) != NULL;
     pl_action_t action;
     return command(binding,s,&action) && pl_command_path(action,s) != NULL;
@@ -74,7 +84,7 @@ bool pl_profile_action_dispatch(pl_pack_binding_t binding, const protonlink_stat
 {
     if (elapsed_ms < pl_profile_action_hold(binding) ||
         !pl_profile_action_available(binding,s,armed,busy)) return false;
-    pl_option_t option=stream_option(binding);
+    pl_option_t option=button_option(binding);
     if (option != PL_OPT_COUNT) return pl_request_option(option);
     pl_action_t action;
     return command(binding,s,&action) && pl_request(action);

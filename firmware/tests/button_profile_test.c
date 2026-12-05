@@ -55,6 +55,14 @@ int main(void)
     assert(options==1 && option_seen==PL_OPT_SLIME);
     assert(pl_pack_button_dispatch(2,PL_BIND_DEFAULT,&s,true,false,1000));
     assert(commands==6 && action_seen==PL_VENT);
+    assert(!pl_profile_action_available(PL_BIND_MUTE_TOGGLE,&s,true,false));
+    s.advertised_options|=1u<<PL_OPT_MUTE;
+    assert(!pl_profile_action_available(PL_BIND_MUTE_TOGGLE,&s,true,false));
+    s.known_options|=1u<<PL_OPT_MUTE;
+    assert(!pl_profile_action_dispatch(PL_BIND_MUTE_TOGGLE,&s,false,false,0));
+    assert(pl_profile_action_dispatch(PL_BIND_MUTE_TOGGLE,&s,true,false,0));
+    assert(option_seen==PL_OPT_MUTE);
+    assert(!pl_profile_action_available(PL_BIND_SHUFFLE_TOGGLE,&s,true,false));
     s.online=false;
     assert(!pl_pack_button_dispatch(2,PL_BIND_NEXT,&s,true,false,5000));
     return 0;

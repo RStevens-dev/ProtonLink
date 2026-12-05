@@ -455,9 +455,13 @@ const actions = [
 const buttonPicturePattern = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
 const buttonPictureLimit = 1_500_000;
 const knownButtonPicture = value => typeof value === 'string' && value.length <= buttonPictureLimit && buttonPicturePattern.test(value);
-const equipmentActions = actions.filter(([group,id]) =>
-  group === 'Pack' || (group === 'Stream' && gpstarTiles.some(([stream]) => id === 'stream_'+stream)) ||
-  (group === 'Music' && ['previous','next','play_pause','music_stop'].includes(id)));
+const equipmentActions = [
+  ...actions.filter(([group,id]) =>
+    group === 'Pack' || (group === 'Stream' && gpstarTiles.some(([stream]) => id === 'stream_'+stream)) ||
+    (group === 'Music' && ['previous','next','play_pause','music_stop'].includes(id))),
+  ['Music','mute_toggle','Toggle mute'], ['Music','repeat_toggle','Toggle repeat'],
+  ['Music','shuffle_toggle','Toggle shuffle'],
+];
 const canMapEquipmentAction = e => e.type === 'button' && !e.target &&
   !['unlock','field_lock','field_unlock','scan','setup','connect','library'].includes(e.action);
 const mappedEquipmentAction = e => canMapEquipmentAction(e) &&
