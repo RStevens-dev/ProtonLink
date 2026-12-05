@@ -120,6 +120,13 @@ file you can back up or move to another browser.
 The simulator import never changes a physical watch. For the watch, compile
 an explicit profile as described below. A button profile is not firmware.
 
+Use **Customized buttons only** to isolate buttons with a new action or
+artwork. It works with Layers search and never hides the watch preview.
+**Download button PNG**, under the image controls, recovers the stored
+transparent PNG under a stable slot name such as
+`protonlink-music-next.png`. It downloads the stored image, not a screenshot
+or the cropped preview.
+
 ## Review before export
 
 Choose **Review buttons** for each changed slot's assigned action, tap or

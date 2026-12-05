@@ -284,3 +284,26 @@ credentials, and PMIC/battery were not part of this run.
 Next: isolate changed layers, let creators recover a normalized button PNG
 with a stable name, and consider a batch inventory export as the third
 alternative.
+
+## 14. Find modified controls and recover their PNGs
+
+The review identified three opportunities: isolate customized controls,
+make uploaded images individually reusable, and offer a separate batch
+inventory export. Implemented the first two. The Layers view can show only
+buttons with custom art or actions, alongside the current search; the
+watch itself stays intact. The Inspector downloads the saved transparent
+PNG using a name derived from the original slot (for example,
+`protonlink-music-next.png`). Choosing Fill does not destructively crop it.
+
+Checks: 131 Node, five exporter, ten real Chromium cases, and both native
+desktop pointer variants. The first browser run flagged a scroll-sensitive
+comparison after clicking Download: the document moved but the button did
+not. The assertion now measures logical watch coordinates at every step.
+The expanded exact ESP emulation of `da138600db4c` also showed custom
+Pack and Audio screens and yielded byte-identical Music frames before and
+after an offline long hold on a mapped Start button.
+
+Next, based on those actual 410×502 framebuffer captures: shorten long
+labels on narrow native buttons, cover misleading original action text
+under remapped Pack labels, and consider making the interactive ESP
+capture procedure independently reproducible from the repository.
