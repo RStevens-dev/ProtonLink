@@ -473,3 +473,140 @@ bool pl_catalog_save_playlist(int slot, const char *name, const char *ids, int f
     pl_catalog_save();
     return true;
 }
+
+static PL_EXTERNAL_BSS profile_t portable_candidate;
+#ifndef PROTONLINK_DESKTOP
+static PL_EXTERNAL_BSS profile_t portable_previous;
+#endif
+
+static bool portable_number(const cJSON *item,int min,int max,int *out)
+{
+    if(!cJSON_IsNumber(item) || item->valuedouble<min || item->valuedouble>max ||
+       item->valuedouble!=item->valueint) return false;
+    *out=item->valueint; return true;
+}
+static bool portable_text(const cJSON *item,char *out,size_t size)
+{
+    if(!cJSON_IsString(item)) return false;
+    size_t len=strlen(item->valuestring);
+    if(!len || len>=size) return false;
+    for(const unsigned char *p=(const unsigned char *)item->valuestring;*p;p++)
+        if(*p<32 || *p==127) return false;
+    memcpy(out,item->valuestring,len+1);
+    return true;
+}
+
+struct cJSON *pl_catalog_portable_export(void)
+{
+    cJSON *root=cJSON_CreateObject();
+    if(!root) return NULL;
+    cJSON *titles=cJSON_AddArrayToObject(root,"titles");
+    char favorites[sizeof(local.favorites)*2+1];
+    const char *hex="0123456789abcdef";
+    for(size_t i=0;i<sizeof(local.favorites);i++) {
+        favorites[i*2]=hex[local.favorites[i]>>4]; favorites[i*2+1]=hex[local.favorites[i]&15];
+    }
+    favorites[sizeof(favorites)-1]=0;
+    cJSON *playlists=cJSON_AddArrayToObject(root,"playlists");
+    if(!titles || !playlists || !cJSON_AddStringToObject(root,"name",local.name) ||
+       !cJSON_AddStringToObject(root,"favorites",favorites)) goto fail;
+    for(int i=0;i<PL_CATALOG_LIMIT;i++) {
+        const track_name_t *t=&local.titles[i];
+        if(!t->id || !t->title[0]) continue;
+        cJSON *entry=cJSON_CreateObject();
+        if(!entry) goto fail;
+        cJSON_AddItemToArray(titles,entry);
+        if(!cJSON_AddNumberToObject(entry,"id",t->id) || !cJSON_AddStringToObject(entry,"title",t->title)) goto fail;
+    }
+    for(int slot=0;slot<PL_PLAYLIST_LIMIT;slot++) {
+        const playlist_t *p=&local.playlists[slot];
+        if(!p->name[0]) continue;
+        cJSON *entry=cJSON_CreateObject();
+        if(!entry) goto fail;
+        cJSON_AddItemToArray(playlists,entry);
+        cJSON *ids=cJSON_AddArrayToObject(entry,"ids");
+        if(!ids || !cJSON_AddNumberToObject(entry,"slot",slot) || !cJSON_AddStringToObject(entry,"name",p->name)) goto fail;
+        for(int i=0;i<PL_PLAYLIST_TRACKS && p->ids[i];i++) {
+            cJSON *value=cJSON_CreateNumber(p->ids[i]);
+            if(!value) goto fail;
+            cJSON_AddItemToArray(ids,value);
+        }
+    }
+    return root;
+fail:
+    cJSON_Delete(root); return NULL;
+}
+
+static bool portable_decode(const cJSON *data,profile_t *next)
+{
+    if(!cJSON_IsObject(data) || cJSON_GetArraySize(data)!=4) return false;
+    memset(next,0,sizeof(*next));
+    if(!portable_text(cJSON_GetObjectItemCaseSensitive(data,"name"),next->name,sizeof(next->name))) return false;
+    const cJSON *titles=cJSON_GetObjectItemCaseSensitive(data,"titles");
+    const cJSON *favorites=cJSON_GetObjectItemCaseSensitive(data,"favorites");
+    const cJSON *playlists=cJSON_GetObjectItemCaseSensitive(data,"playlists");
+    if(!cJSON_IsArray(titles)||!cJSON_IsString(favorites)||!cJSON_IsArray(playlists) ||
+       strlen(favorites->valuestring)!=sizeof(next->favorites)*2) return false;
+    const char *hex="0123456789abcdef";
+    for(size_t k=0;k<sizeof(next->favorites);k++) {
+        const char *hi=strchr(hex,favorites->valuestring[k*2]);
+        const char *lo=strchr(hex,favorites->valuestring[k*2+1]);
+        if(!hi || !lo) return false;
+        next->favorites[k]=(uint8_t)(((hi-hex)<<4)|(lo-hex));
+    }
+    const cJSON *entry;
+    int i=0;
+    cJSON_ArrayForEach(entry,titles) {
+        int id;
+        if(i>=PL_CATALOG_LIMIT || !cJSON_IsObject(entry) || cJSON_GetArraySize(entry)!=2 ||
+           !portable_number(cJSON_GetObjectItemCaseSensitive(entry,"id"),PL_TRACK_MIN,PL_TRACK_MAX,&id) ||
+           !portable_text(cJSON_GetObjectItemCaseSensitive(entry,"title"),next->titles[i].title,PL_TITLE_SIZE)) return false;
+        for(int j=0;j<i;j++) if(next->titles[j].id==id) return false;
+        next->titles[i++].id=(uint16_t)id;
+    }
+    cJSON_ArrayForEach(entry,playlists) {
+        int slot;
+        if(!cJSON_IsObject(entry) || cJSON_GetArraySize(entry)!=3 ||
+           !portable_number(cJSON_GetObjectItemCaseSensitive(entry,"slot"),0,PL_PLAYLIST_LIMIT-1,&slot)) return false;
+        playlist_t *p=&next->playlists[slot];
+        const cJSON *ids=cJSON_GetObjectItemCaseSensitive(entry,"ids");
+        if(p->name[0] || !portable_text(cJSON_GetObjectItemCaseSensitive(entry,"name"),p->name,PL_NAME_SIZE) ||
+           !cJSON_IsArray(ids) || !cJSON_GetArraySize(ids)) return false;
+        i=0;
+        const cJSON *item;
+        cJSON_ArrayForEach(item,ids) {
+            int id;
+            if(i>=PL_PLAYLIST_TRACKS || !portable_number(item,PL_TRACK_MIN,PL_TRACK_MAX,&id)) return false;
+            for(int j=0;j<i;j++) if(p->ids[j]==id) return false;
+            p->ids[i++]=(uint16_t)id;
+        }
+    }
+    return true;
+}
+
+bool pl_catalog_portable_valid(const struct cJSON *data)
+{
+    return portable_decode(data,&portable_candidate);
+}
+
+bool pl_catalog_portable_apply(const struct cJSON *data)
+{
+    if(!portable_decode(data,&portable_candidate)) return false;
+#ifdef PROTONLINK_DESKTOP
+    local=portable_candidate;
+    pl_catalog_save();
+    return catalog_saved;
+#else
+    nvs_handle_t nvs;
+    if(nvs_open("pl_catalog",NVS_READWRITE,&nvs)!=ESP_OK) return false;
+    char key[8];
+    snprintf(key,sizeof(key),"slot%u",(unsigned)profile);
+    portable_previous=local;
+    local=portable_candidate;
+    bool saved=nvs_set_blob(nvs,key,encoded,pack_profile())==ESP_OK && nvs_commit(nvs)==ESP_OK;
+    nvs_close(nvs);
+    if(!saved) local=portable_previous;
+    else catalog_saved=true;
+    return saved;
+#endif
+}

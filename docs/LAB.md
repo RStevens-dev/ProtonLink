@@ -1,11 +1,24 @@
-# Expanded simulator laboratory
+# Browser simulator laboratory
 
-This revision provides local watch preferences, four Field Lock faces, warning views, hold-to-confirm overlays, swipe navigation, configurable favorite dock, era accents, ambient dimming, industrial control styling, capability-filtered streams and local lighting previews. It adds resizable columns, focus view, virtual gateway controls, API explorer, fault injection, state comparison and action recording/replay.
+The [browser simulator](https://rstevens-dev.github.io/ProtonLink/) opens
+without connecting to equipment. **Watch** shows the approved artwork,
+**Pack** lets you change the virtual pack independently of the watch, and
+**Tools** holds guided exercises and local settings.
 
-## Compatibility
-The upstream mock configuration exposes ledCycLidHue/Sat/Lum and ledPowercellHue/Sat/Lum, songList and streamModes. The workshop is preview-only: no POST or EEPROM requests are emitted. Hue conversion and brightness are illustrative. Profiles are simulated assumptions, not verified firmware releases. The conservative profile includes four core streams; the mock profile matches the five documented fixture modes; the extended profile exposes route candidates. OpenAPI previews are explicitly incomplete.
+Open **Tools → Start here** to practice a first connection, a dropped link,
+or an unsupported control. Then choose **Show developer tools** for Live
+output, Tests, Telemetry, Events, API, Faults, Compare, Replay, and Reliability.
 
-The pack state and cached watch status can diverge on dropped responses. The gateway is modeled as a link and local API emulator, not a separate complete serial firmware emulator. Delays are simulated, not measured. Request-loss probability and injected errors do not reproduce every real-world failure. Recording/replay stores action intents, not exact packets or fault timing; replay uses a clean default profile.
+- **Faults** can add latency or simulate a lost request, lost response,
+  malformed response, or conflict. If the request never arrived, the virtual
+  pack should not change. If only the reply went missing, the watch may not
+  know what changed. Use **Compare** and refresh status before deciding.
+- **Replay** resets the virtual bench and replays recorded local actions, not
+  network packets. It does not connect to equipment.
+- **API** explores simulated requests. It does not send arbitrary requests
+  or save EEPROM settings on real equipment.
 
-## Remaining validation
-Native device drivers, power management, haptic feedback, physical GPStar compatibility, actual configuration saves, full serial gateway emulation, realistic pack geometry, complete API coverage, screenshot export and production visual regression remain unverified or future work. No real network requests are sent.
+These profiles and timings are models, not a claim about any particular
+firmware. Use the [local bridge](LIVE_INTEGRATION.md) for real telemetry.
+Use the native Mac simulator to check how the watch UI behaves, and a
+physical rig to verify equipment behavior.

@@ -98,6 +98,29 @@ bool pl_reconnecting(void)
     return start && now_ms()-(start-1)<PL_RECONNECT_GRACE_MS;
 }
 static void wifi_transition(int phase) { atomic_store(&wifi_phase_ms,now_ms()); atomic_store(&wifi_phase,phase); }
+pl_link_stage_t pl_link_stage(void)
+{
+    if(!atomic_load(&wifi_ready)) return PL_LINK_UNAVAILABLE;
+    if(atomic_load(&scan_running) || atomic_load(&scan_pending)) return PL_LINK_SCANNING;
+    if(!wifi_configured) return PL_LINK_NOT_CONFIGURED;
+    switch(atomic_load(&wifi_phase)) {
+    case WIFI_JOINING: return PL_LINK_JOINING;
+    case WIFI_WAIT_IP: return PL_LINK_WAIT_IP;
+    case WIFI_READY: return PL_LINK_READY;
+    default: return PL_LINK_RETRY_WIFI;
+    }
+}
+bool pl_last_status_age(unsigned *seconds)
+{
+    if(!mutex || !seconds) return false;
+    xSemaphoreTake(mutex,portMAX_DELAY);
+    int64_t last=received_us;
+    xSemaphoreGive(mutex);
+    if(last<=0) return false;
+    int64_t age=(esp_timer_get_time()-last)/1000000;
+    *seconds=age<0?0:age>=3600?3600:(unsigned)age;
+    return true;
+}
 const char *pl_wifi_status_text(void)
 {
     if(!atomic_load(&wifi_ready)) return "WI-FI UNAVAILABLE";

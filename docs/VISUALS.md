@@ -1,3 +1,15 @@
-# Animated instrument design
+# Visual language
 
-The watch uses a 410 × 502 fixed canvas. Animation reflects reported/simulated state: pack active, power level, firing, direction, music playing/paused, alarm state and selected stream. Reactor and playback graphics are illustrative, not measured speed or sound amplitude. The unlock bar shows the local two-second hold. Music uses the same documented toggle logic and raw track IDs; mixer plus/minus controls retain incremental effects/music routes. The fader graphics are readouts, not arbitrary remote sliders. No new hardware commands are introduced. The workshop remains preview-only. Reduced motion disables decorative animation. Browser layout, gesture interaction, and physical display performance require verification.
+Beta 1 sets the design for the 410 × 502 watch: industrial artwork, rounded
+display insets, and a Field Lock screen that makes its state obvious.
+Keep readings legible and use text or shape alongside color to distinguish
+warnings, available actions, and confirmations. Decorative animation
+shouldn't look like a command or connection indicator.
+
+ProtonLink displays readings the equipment already reports; the theme
+doesn't add sensors. Pack lights and reactor movement in the browser
+illustrate equipment state, not measured LED timing, speed, or sound level.
+The simulator's bench controls change what you see, not watch settings.
+See [native faces](FIELD_FACES.md) for those settings, and check the
+[artwork and review guide](ASSET_DRIVEN_UI.md) and [branding sources](BRANDING.md)
+before changing imagery.

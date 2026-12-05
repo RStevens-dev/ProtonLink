@@ -1,11 +1,13 @@
 name: Native watch build
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
     paths:
       - 'firmware/**'
       - 'tools/visual-editor/**'
+      - 'simulator/theme-*.js'
+      - 'scripts/collect_watch_notices.py'
       - '.github/workflows/native-watch.yml'
   workflow_dispatch:
   workflow_call:
@@ -18,14 +20,26 @@ jobs:
   artwork:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: pip install playwright==1.51.0 Pillow==11.2.1
       - run: python -m playwright install --with-deps chromium
-      - run: python tools/visual-editor/export_pack.py
-      - uses: actions/upload-artifact@v4
+      - run: python -m unittest discover -s tools/visual-editor -p 'test_theme_kit.py'
+      - run: python tools/visual-editor/export_pack.py --review-zip dist/protonlink-visuals-${{ github.sha }}.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: protonlink-visuals
+          path: dist/protonlink-visuals-*.zip
+          if-no-files-found: error
+      - run: python tools/visual-editor/build_editor_release.py --out dist/ProtonLink-Visual-Editor.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: protonlink-visual-editor
+          path: dist/ProtonLink-Visual-Editor.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
         with:
           name: pack-artwork
           path: firmware/main/generated/
@@ -34,17 +48,23 @@ jobs:
     runs-on: ubuntu-latest
     container: espressif/idf:v5.4.3
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           name: pack-artwork
           path: firmware/main/generated
-      - name: Host command guard tests
+      - name: Host command guard, catalog, battery and connection-display tests
         run: |
           cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main firmware/main/control.c firmware/tests/control_test.c -o /tmp/protonlink-control-test
           /tmp/protonlink-control-test
+          cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main firmware/tests/power_test.c -o /tmp/protonlink-power-test
+          /tmp/protonlink-power-test
+          cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main firmware/tests/link_display_test.c -o /tmp/protonlink-link-display-test
+          /tmp/protonlink-link-display-test
           cc -std=c11 -Wall -Wextra -Werror -DPROTONLINK_DESKTOP -Ifirmware/main -I"$IDF_PATH/components/json/cJSON" firmware/main/catalog.c firmware/tests/catalog_test.c "$IDF_PATH/components/json/cJSON/cJSON.c" -lm -o /tmp/protonlink-catalog-test
           /tmp/protonlink-catalog-test
+      - name: Test watch notice collection
+        run: python -m unittest discover -s tests -p 'test_collect_watch_notices.py'
       - name: Build ESP32-S3 firmware
         shell: bash
         run: |
@@ -57,7 +77,9 @@ jobs:
             grep -Fxq 'CONFIG_PROTONLINK_'"$setting"'=""' sdkconfig
           done
           cp main/fonts/OFL.txt build/IBM-Plex-OFL.txt
-      - uses: actions/upload-artifact@v4
+          python ../scripts/collect_watch_notices.py --idf "$IDF_PATH" \
+            --managed managed_components --out build/THIRD-PARTY-NOTICES.txt
+      - uses: actions/upload-artifact@v6
         with:
           name: protonlink-watch-build
           path: |
@@ -66,3 +88,41 @@ jobs:
             firmware/build/partition_table/partition-table.bin
             firmware/build/flasher_args.json
             firmware/build/IBM-Plex-OFL.txt
+            firmware/build/THIRD-PARTY-NOTICES.txt
+  bench-package:
+    if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v7
+        with:
+          name: protonlink-watch-build
+          path: watch-build
+      - name: Package a development bench candidate
+        run: python -m scripts.package_watch_preview watch-build bench --revision "$GITHUB_SHA"
+      - name: Verify the candidate with the actual browser parser
+        run: |
+          node --input-type=module <<'JS'
+          import { readFile } from 'node:fs/promises';
+          import { openWatchZip, WATCH_ZIP } from './flasher/package.js';
+          import { JSZip, md5Bytes } from './flasher/vendor/usb.js';
+          const bytes=await readFile('bench/'+WATCH_ZIP);
+          const checksums=await readFile('bench/SHA256SUMS.txt','utf8');
+          const plan=await openWatchZip({name:WATCH_ZIP,bytes,checksums,JSZip,md5:md5Bytes});
+          console.log('Validated '+plan.images.length+' watch images.');
+          if(plan.warning) console.log('Advisory: '+plan.warning);
+          JS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: protonlink-watch-bench-candidate
+          path: bench/
+          if-no-files-found: error

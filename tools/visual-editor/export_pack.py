@@ -10,6 +10,8 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageOps
 from playwright.sync_api import sync_playwright
 
+from theme_kit import slug, validate_theme, write_review_kit
+
 ROOT = Path(__file__).resolve().parents[2]
 W, H = 410, 502
 ACTIONS = ("start", "stop", "vent")
@@ -153,7 +155,7 @@ def dress_controls(name, image, plates, groups, sensor_dock):
 STREAM_ACTIONS = ("proton", "stasis", "slime", "meson", "spectral", "halloween", "christmas", "custom")
 
 
-def approved_assets(page, design, capture, dest):
+def approved_assets(page, design, capture, dest, audio_options_path, *, review=False):
     """Export static art separately from live LVGL widgets."""
     screens = {screen["name"]: screen["els"] for screen in design["screens"]}
     stream, audio, field = (screens[name] for name in ("Stream", "Audio", "Field Lock"))
@@ -200,7 +202,7 @@ def approved_assets(page, design, capture, dest):
         output.append(f"static const pl_pack_rect_t pl_approved_{name}[] = {{\n")
         output.extend("    {" + ",".join(map(str, bounds)) + "},\n" for bounds in rectangles)
         output.append("};\n")
-    with Image.open(Path(__file__).with_name("artwork") / "audio-options.png") as source:
+    with Image.open(audio_options_path) as source:
         audio_options = source.convert("RGB")
     if audio_options.size != (W, H):
         raise ValueError("Audio Options artwork must be 410 x 502")
@@ -212,6 +214,9 @@ def approved_assets(page, design, capture, dest):
     # The Field Lock artwork already includes its prompt. Keep only the unlock geometry.
     for name, hidden in (("Stream", []), ("Audio", sliders), ("Field Lock", [unlock]), ("Music", []),
                          ("More", []), ("Sensors", groups["sensor_fields"]), ("Power", groups["power_fields"])):
+        if review:
+            page.evaluate("name => { screen=name; selected=null; preview=true; safe=false; render(); }", name)
+            capture().save(dest / (slug(name) + "-preview.png"))
         page.evaluate("""([name, ids]) => {
             screen=name; selected=null; preview=true; safe=false; render();
             document.querySelectorAll('.gpstar-selected').forEach(tile=>tile.classList.remove('gpstar-selected'));
@@ -258,6 +263,9 @@ def main():
     ap.add_argument("--out", type=Path, default=ROOT/"firmware/main/generated")
     ap.add_argument("--chromium", help="Optional installed Chromium executable")
     ap.add_argument("--browser-out", type=Path, help="Write the same backgrounds, command states and geometry as a browser ES module")
+    ap.add_argument("--audio-options", type=Path,
+                    help="Override the project's 410 x 502 Audio Options artwork")
+    ap.add_argument("--review-zip", type=Path, help="Write an editable visual handoff ZIP")
     args = ap.parse_args()
     canonical = ROOT/"tools/visual-editor/design.json"
     if args.project is None and canonical.is_file():
@@ -270,8 +278,7 @@ def main():
         starter = page.evaluate("() => JSON.parse(JSON.stringify(project))")
         if args.project:
             design = json.loads(args.project.read_text())
-            if (design.get("width"), design.get("height"), design.get("version")) != (W,H,1):
-                raise ValueError("Expected editor v1 project at 410 x 502")
+            validate_theme(design, starter)
             page.evaluate("p => {project=p; screen='Pack'; selected=null; render();}", design)
         design = page.evaluate("() => JSON.parse(JSON.stringify(project))")
         pack = [s for s in design["screens"] if s["name"] == "Pack"]
@@ -316,6 +323,8 @@ def main():
 
         preview = capture()
         preview.save(args.out/"pack-editor.png")
+        if args.review_zip:
+            preview.save(args.out/"pack-preview.png")
         # Strip demo telemetry from pixels but preserve the actual CRT and header surfaces.
         page.evaluate("""ids => {
             for(const id of ids) {
@@ -363,8 +372,23 @@ def main():
         (args.out/"pl_pack_assets.h").write_text("".join(out))
         (args.out/"pack-manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
         (args.out/"design.json").write_text(json.dumps(design,indent=2)+"\n")
-        page.evaluate("p => {project=p; render();}", starter)
-        geometry = approved_assets(page, starter, capture, args.out)
+        audio_options_path = args.audio_options
+        if audio_options_path is None and design.get("themeAudioOptions"):
+            data = base64.b64decode(design["themeAudioOptions"].split(",",1)[1],validate=True)
+            audio_options_path = args.out / "theme-audio-options.png"
+            with Image.open(io.BytesIO(data)) as image:
+                image.convert("RGB").save(audio_options_path)
+        if audio_options_path is None:
+            audio_options_path = Path(__file__).with_name("artwork") / "audio-options.png"
+        geometry = approved_assets(page, design, capture, args.out, audio_options_path,
+                                   review=bool(args.review_zip))
+        if args.review_zip:
+            write_review_kit(args.review_zip, args.out, manifest, {
+                "source/design.json": args.out / "design.json",
+                "source/visual-editor.html": Path(__file__).with_name("index.html"),
+                "source/artwork/audio-options.png": audio_options_path,
+                "README.md": Path(__file__).with_name("README.md"),
+            })
         if args.browser_out:
             # Use the exact exported PNGs rather than reconstructing the design in HTML/CSS.
             # Stable semantic geometry excludes the editor's ephemeral element IDs.

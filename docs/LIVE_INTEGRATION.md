@@ -1,15 +1,46 @@
 # Connecting to equipment
 
-Start the Python 3 bridge on a computer connected to the Attenuator’s network.
+The physical watch connects directly to GPStar. It does not use the bridge.
+The browser and Mac simulators start offline. To use either with your rig,
+join the computer to the GPStar network and run the bridge on that computer.
+
+## Start read-only
+
+Choose this mode if you only want to see what the equipment is doing. From
+the ProtonLink folder on your computer, run:
 
 ```sh
 python3 scripts/live_bridge.py --host YOUR_ATTENUATOR_HOSTNAME
 ```
 
-Open http://127.0.0.1:8080/simulator/ and connect in the Equipment connection panel. The bridge resolves the supplied hostname or local IPv4 address at startup. The browser subscribes directly to that address at /ws. Each complete status frame updates the watch and equipment diagram. The bridge reads /status every two seconds, including when the browser or firmware cannot open the socket. Socket retries back off from half a second to fifteen seconds. Disconnecting returns to simulation and cancels retries.
+Enter the Attenuator's hostname or private IPv4 address, without `http://` or
+`/status`. If the Attenuator uses a port other than 80, set `--upstream-port`.
+The bridge accepts connections only from this computer. Its default port is
+8080; use `--port` to change it. The bridge checks the hostname at startup and
+looks it up again for every request.
 
-Loss of authoritative HTTP telemetry locks controls. Recovery reads preferences again. Synchronized LED counts, custom spectral colors and brightness drive the diagnostic illustration. LED animation is illustrative. The gateway reports equipment state and configuration, not individual LED pixels.
+- **Browser:** Open [the local simulator](http://127.0.0.1:8080/simulator/).
+  Choose **Equipment connection → Connect via local bridge**. The public
+  simulator on GitHub Pages is for offline simulation, not live operation.
+- **Mac:** Run `./ProtonLinkDesktop --live`. If you changed the bridge port,
+  use the same number with the app's `--bridge-port` option.
+- **Watch:** Use the [watch connection instructions](../firmware/README.md#direct-telemetry).
 
-For hardware testing, the optional --enable-commands flag enables the existing allowlisted PUT routes. Live commands require a fresh status read, an unlocked watch, and the relevant equipment conditions. An acknowledged command triggers another status read for verification. Reconnection does not replay commands. Legacy firmware can omit state fields required to validate particular operations.
+The browser checks `/status` through the bridge. It can also listen directly
+for GPStar updates over WebSocket when available, but keeps checking status
+without it. The animation illustrates the reported state; it does not measure
+the pack lights. **Return to simulation** stops live updates and retries.
 
-[Upstream Attenuator implementation](https://github.com/gpstar81/GPStar-proton-pack/blob/main/source/Attenuator/include/Webhandler.h)
+## Opt in to commands only when needed
+
+If you intend to control your rig, start the bridge with `--enable-commands`.
+On Mac, use `--live-control` instead of `--live`. You do not need to run a
+separate read-only session first.
+
+Field Lock, recent status, supported routes, and the pack's current state
+still determine which actions are available. If a command is acknowledged,
+check the next status update or the pack itself to confirm that it worked.
+Commands interrupted by a lost connection are not replayed. Controls for
+unsupported or unknown capabilities stay off.
+
+See [compatibility](COMPATIBILITY.md) and [troubleshooting](TROUBLESHOOTING.md).

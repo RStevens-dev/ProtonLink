@@ -1,3 +1,7 @@
-# Batch 2 — Field functionality
+# Field setup
 
-Field setup in development tools manages module order and visibility, gestures, favorites, named track collections, equipment preferences and separate local pack metadata profiles. Playlists are selectable track collections, not automatic sequencing; upstream provides no verified track-completion event. Search is in the configuration panel. Audio presets and temporary reduction are on the watch Audio Presets page; reduction restore is explicit, not timed. Equipment presets use existing supported commands and never turn on pack power or smoke. Unavailable settings are skipped; commands are serial and stop on reported failure. Startup checks use observed telemetry and local policy, not a real safety certification. Pack profiles are metadata/host labels only; simulator does not connect to hardware. All settings are included in the existing JSON backup. Native firmware remains outstanding.
+In the browser simulator, open **Tools → Field setup** to organize playlists, favorites, equipment presets, and simulated pack profiles. Search by title or track ID. Playlists group track IDs; they don't automatically advance playback on the pack. The host label in a simulated profile does not change the live connection. For browser preference and track backups, choose **Show developer tools → Reliability**.
+
+On the watch, use **Audio → Audio Options** for volume presets and temporary volume reduction where available. Restore volume explicitly when you're ready. Equipment presets do not power on the pack, turn on smoke, or change Field Lock. Availability still depends on equipment capability and current status.
+
+[Watch navigation](../firmware/README.md#native-navigation) · [Track library](TRACK_LIBRARY.md) · [Live integration](LIVE_INTEGRATION.md)

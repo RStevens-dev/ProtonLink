@@ -1,3 +1,18 @@
-# Approved Field Lock faces
+# Field Lock faces
 
-PKE Scanner is the factory default and migration target for the old numeric face preference. Eleven approved faces are selectable through Settings and Next Face. Subsequent choices persist by stable ID. PKE uses four decorative wandering status contacts confined to their quadrants; offline contacts are gray. A shared alert banner preserves radar visibility during faults; other faces retain full-screen alerts. Analog needle wobble increases with power. Electronic Marquee uses a 5x7 dot matrix, scrolling status and a persisted HSV color wheel, saturation and brightness settings. Amber is default. No extra equipment calls or sensors are required. Canvas designs are adaptations of approved concepts, not exact pixel replicas or native watch firmware. Reduced motion is supported; actual hardware performance is unverified.
+On the watch and Mac simulator, **Field Lock Artwork** is the default.
+**Next Face** takes you from it to **PKE Monitor**. The other faces are
+Cyclotron Reactor, CRT Terminal, Pack Blueprint, Analog Instrument, Digital
+Cassette, Containment Grid, Power Cell, Electronic Marquee, Minimal Field,
+and Mission Control.
+
+The watch saves your choice. Mac simulator settings are kept in memory for
+the session. See [native navigation](../firmware/README.md#native-navigation)
+for how to get to these settings.
+
+PKE contact labels, dynamic face selection, and the Electronic Marquee
+palette are native settings. The faces use existing readings or simulated
+values; they don't add instruments or sensors. The browser uses the
+approved Field Lock layout with the selected artwork preset. It disables
+native-only settings rather than loading the retired renderer. See
+[what differs in the browser](ASSET_DRIVEN_UI.md#browser-visual-parity).

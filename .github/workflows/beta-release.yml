@@ -2,74 +2,149 @@ name: Beta release
 on:
   push:
     tags: ['v2.0.0-beta.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'New prerelease tag (example: v2.0.0-beta.2)'
+        type: string
+        required: true
 permissions:
   contents: read
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Verify release tag and source
+        id: version
+        env:
+          REQUESTED_TAG: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            test "$GITHUB_REF" = refs/heads/main
+            tag="$REQUESTED_TAG"
+          else
+            tag="$GITHUB_REF_NAME"
+          fi
+          if ! [[ "$tag" =~ ^v2\.0\.0-beta\.[1-9][0-9]*$ ]]; then
+            echo "Expected a tag such as v2.0.0-beta.2." >&2
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            tags="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref')"
+            if grep -Fxq "refs/tags/$tag" <<< "$tags"; then
+              echo "The requested tag already exists. Use a new beta number." >&2
+              exit 1
+            fi
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
   watch:
+    needs: prepare
     uses: ./.github/workflows/native-watch.yml
   desktop:
+    needs: prepare
     uses: ./.github/workflows/native-desktop.yml
   regression:
+    needs: prepare
     uses: ./.github/workflows/pages.yml
+  theme-kits:
+    needs: prepare
+    uses: ./.github/workflows/theme-kits.yml
   publish:
-    needs: [watch, desktop, regression]
+    needs: [prepare, watch, desktop, regression, theme-kits]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: protonlink-watch-build
           path: watch
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           pattern: ProtonLink-Mac-*
           path: release
           merge-multiple: true
-      - name: Package and checksum
+      - uses: actions/download-artifact@v7
+        with:
+          name: protonlink-visual-editor
+          path: release
+      - uses: actions/download-artifact@v7
+        with:
+          name: protonlink-editable-theme-kits
+          path: release
+      - uses: actions/checkout@v5
+        with:
+          path: source
+          persist-credentials: false
+      - name: Package and verify release artifacts
         run: |
-          test -s watch/flasher_args.json
-          test -s watch/bootloader/bootloader.bin
-          test -s watch/partition_table/partition-table.bin
-          test -s release/ProtonLink-Mac-arm64.zip
-          test -s release/ProtonLink-Mac-x86_64.zip
           (cd watch && zip -qr ../release/ProtonLink-Watch-ESP32-S3.zip .)
-          (cd release && sha256sum -- *.zip > SHA256SUMS.txt)
+          python3 source/scripts/verify_release.py release --require-watch-notices \
+            --warnings-file "$RUNNER_TEMP/protonlink-flash-warnings.txt"
+          unzip -tq release/ProtonLink-Visual-Editor.zip
+          unzip -tq release/ProtonLink-Theme-Template.zip
+          unzip -tq release/ProtonLink-Editable-Theme-Packs.zip
+          (cd release && sha256sum ProtonLink-Visual-Editor.zip ProtonLink-Theme-Template.zip \
+            ProtonLink-Editable-Theme-Packs.zip >> SHA256SUMS.txt)
       - name: Publish GitHub prerelease
         env:
+          BETA_TAG: ${{ needs.prepare.outputs.tag }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          cat > /tmp/protonlink-beta-notes.md <<'NOTES'
-          Asset-driven beta with 16 native views. Includes the two-second Field Lock, Audio Options, inline Music controls, three Sensors pages, and offline Connection setup.
-
-          The Waveshare ESP32-S3-Touch-AMOLED-2.06 build enables the supported watch commands. Field Lock, live telemetry, and equipment capability checks govern availability. Enter Attenuator settings on the watch. Pack configuration such as era, smoke and vibration is managed from mobile.
-
-          The Mac downloads default to simulation. Live control requires explicit opt-in through the local bridge. These are ad-hoc-signed development executables.
-
-          Automated browser, native Mac, and firmware build checks passed. Physical validation of this beta remains pending. See the firmware README for full-image flashing and partition details.
-          NOTES
-          if [ "$GITHUB_REF_NAME" = "v2.0.0-beta.2" ]; then
-            cat >> /tmp/protonlink-beta-notes.md <<'NOTES'
-
-          ## Beta 2 changes
-
-          - Automatically rearm after fresh equipment status returns while Field Lock is released and connection tools are closed. No automatic command replay; all existing command checks remain.
-          - Persist synchronized track names in separate per-profile ESP32 storage, preserve manual overrides, and report storage errors. Profile switching is blocked during synchronization.
-          - Make the published Beta 1 artwork the sole browser watch layout. Minor browser/native visual and utility-screen differences are tracked in issue #27; native firmware and Mac remain the reference.
-          - Consolidate documentation and repository structure; extract shared native UI widgets without intending to change native behavior.
-
-          ## Required hardware acceptance
-
-          - Verify cold boot starts locked, commands remain blocked while locked, and reconnecting while unlocked rearms only after fresh status.
-          - Confirm reconnecting while locked does not rearm or replay commands.
-          - Synchronize track titles, reboot without erasing NVS, and verify titles, manual overrides and profile isolation.
-          - Confirm supported pack, music and manual vent controls on a controlled bench. GPStar II motion is not validated.
-          - Record board revisions, Attenuator build/protocol, firmware tag and observations.
-
-          Back up existing flash/settings before updating; follow the full-image flashing instructions and do not erase NVS when testing persistence. Beta 2 is a test prerelease, not a stable release.
-          NOTES
+          warnings_file="$RUNNER_TEMP/protonlink-flash-warnings.txt"
+          : > /tmp/protonlink-beta-notes.md
+          if [ -s "$warnings_file" ]; then
+            {
+              echo '> [!WARNING]'
+              sed 's/^/> /' "$warnings_file"
+              echo
+            } >> /tmp/protonlink-beta-notes.md
           fi
-          gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease \
-            --title "ProtonLink 2.0 Beta (${GITHUB_REF_NAME##*.})" \
-            --notes-file /tmp/protonlink-beta-notes.md release/*
+          if [ -s "source/docs/releases/$BETA_TAG.md" ]; then
+            cat "source/docs/releases/$BETA_TAG.md" >> /tmp/protonlink-beta-notes.md
+          fi
+          docs="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$BETA_TAG/docs"
+          cat >> /tmp/protonlink-beta-notes.md <<NOTES
+
+          ## Before you update
+
+          This is a prerelease for the **Waveshare ESP32-S3-Touch-AMOLED-2.06** watch. Do not flash GPStar pack or wand electronics with this package. Back up the exact watch before flashing and keep that backup private. A package passing automated verification does not prove your saved settings will survive an upgrade.
+
+          ## Pick a download
+
+          - **Watch:** Use the Watch ZIP and SHA256SUMS.txt from this release. Follow [Get started]($docs/GETTING_STARTED.md) for installation and [troubleshooting]($docs/TROUBLESHOOTING.md) if you need to recover. Keep the prior release ZIP and your same-watch backup for rollback.
+          - **Mac:** Choose Apple Silicon or Intel. These ad-hoc-signed simulator builds start in simulation. Live use requires explicit opt-in through the [local bridge]($docs/LIVE_INTEGRATION.md).
+          - **Artwork:** The Visual Editor includes the built-in presets. The Theme Template ZIP gives you a blank starting point; the Editable Theme Packs ZIP includes the existing packs' working files. They are not firmware images. See [artwork and attribution]($docs/LICENSING.md); editable does not mean newly licensed for redistribution.
+
+          ## What was verified
+
+          The browser regression suite, native Mac simulator checks, and watch firmware build passed for this tag. These are automated checks, not physical watch or GPStar bench results. Check [release status]($docs/RELEASE_STATUS.md) and [GPStar compatibility]($docs/COMPATIBILITY.md) for the exact rigs and builds with recorded physical results. Report issues with the tag and hardware/firmware versions, without passwords or raw backups.
+
+          ## Attribution
+
+          ProtonLink is an independent fan project. See the [provenance and attribution notes]($docs/LICENSING.md) and third-party notices inside the native archives. No project or artwork license is granted by these release notes.
+          NOTES
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            # Tag creation is deferred until the build and bundle checks pass.
+            tags="$(gh api "repos/$GH_REPO/git/matching-refs/tags/$BETA_TAG" --jq '.[].ref')"
+            if grep -Fxq "refs/tags/$BETA_TAG" <<< "$tags"; then
+              echo "Tag appeared during this build; refusing to publish against it." >&2
+              exit 1
+            fi
+            tag_flags=(--target "$GITHUB_SHA")
+          else
+            tag_flags=(--verify-tag)
+          fi
+          gh release create "$BETA_TAG" "${tag_flags[@]}" --prerelease \
+            --title "ProtonLink 2.0 Beta (${BETA_TAG##*.})" \
+            --notes-file /tmp/protonlink-beta-notes.md \
+            release/ProtonLink-Watch-ESP32-S3.zip release/ProtonLink-Mac-arm64.zip \
+            release/ProtonLink-Mac-x86_64.zip release/ProtonLink-Visual-Editor.zip \
+            release/ProtonLink-Theme-Template.zip release/ProtonLink-Editable-Theme-Packs.zip \
+            release/SHA256SUMS.txt

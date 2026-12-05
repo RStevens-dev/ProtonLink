@@ -1,7 +1,7 @@
 name: Simulator regression tests
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -14,11 +14,11 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           repository: GPStarTechnologies/GPStar-Core-Source
           ref: 1a5601b7aaacd6839ed4423051ddc08680303b44
@@ -43,8 +43,10 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_branch_cleanup.py'
       - name: Read-only bridge tests
         run: python -m unittest discover -s tests -p 'test_bridge.py'
+      - name: Release package verification tests
+        run: python -m unittest discover -s tests -p 'test_verify_release.py'
       - name: Browser smoke tests
         run: |
           npm install --no-save --package-lock=false @playwright/test
           npx playwright install --with-deps chromium
-          npx playwright test tests/browser.spec.mjs --workers=1
+          npx playwright test tests/browser.spec.mjs tests/installer-preview.spec.mjs --workers=1

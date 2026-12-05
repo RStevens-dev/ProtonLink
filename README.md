@@ -1,38 +1,48 @@
 # ProtonLink
 
-**A wrist-mounted controller for GPStar proton pack electronics.**
+> [!IMPORTANT]
+> **Heavily AI-driven development.** ProtonLink’s code and artwork to date were generated with AI. Automated tests passed, and operation has been checked on specific equipment. That does not guarantee it will work on your setup. ProtonLink is provided as is, without warranty. You use it at your own risk; to the extent permitted by law, the project maintainers assume no liability for losses arising from its use.
 
-[![Simulator regression](https://github.com/RStevens-dev/ProtonLink/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/RStevens-dev/ProtonLink/actions/workflows/pages.yml) [![Native watch](https://github.com/RStevens-dev/ProtonLink/actions/workflows/native-watch.yml/badge.svg?branch=main)](https://github.com/RStevens-dev/ProtonLink/actions/workflows/native-watch.yml) [![Mac simulator](https://github.com/RStevens-dev/ProtonLink/actions/workflows/native-desktop.yml/badge.svg?branch=main)](https://github.com/RStevens-dev/ProtonLink/actions/workflows/native-desktop.yml)
+ProtonLink puts the status, audio controls, and music of a compatible GPStar proton pack prop on your wrist. It runs locally on the **Waveshare ESP32-S3-Touch-AMOLED-2.06** watch. It does not replace the firmware in your GPStar pack or wand.
 
-ProtonLink brings pack status, audio, music and guarded equipment controls to the Waveshare ESP32-S3-Touch-AMOLED-2.06 watch. It works locally with a GPStar Wi-Fi Attenuator, without a cloud account. Hardware capability checks and Field Lock govern command availability.
+[Try the browser demo](https://rstevens-dev.github.io/ProtonLink/) · [Download a release](https://github.com/RStevens-dev/ProtonLink/releases) · [Read the guides](docs/README.md)
 
-**Beta software:** automated builds and simulator tests are not a substitute for physical validation. The published Beta 1 has known rearming and track-cache issues; fixes are integrated in source for the next beta. See the release notes before flashing.
+**Start with the simulator.** No equipment or account is needed for the public demo. The watch starts locked. On compatible gear, live controls require Field Lock to be off, fresh pack status, and support for the requested action.
 
-[Try the browser demo](https://rstevens-dev.github.io/ProtonLink/) · [Download releases](https://github.com/RStevens-dev/ProtonLink/releases) · [Get started](docs/GETTING_STARTED.md)
+**What can I download today?** See [GitHub Releases](https://github.com/RStevens-dev/ProtonLink/releases) for the newest published beta. Code on `dev` can be newer than the latest download. See [release status](docs/RELEASE_STATUS.md) for what’s been tested.
 
 ## Choose your starting point
 
 | I want to… | Start here |
 | --- | --- |
-| Explore without hardware | [Browser simulator](https://rstevens-dev.github.io/ProtonLink/) |
-| Install or update a watch | [Getting started](docs/GETTING_STARTED.md) · [Firmware details](firmware/README.md) |
-| Run the actual watch UI on Mac | [Native simulator](firmware/README.md#native-macos-simulator) |
-| Connect a computer to my pack | [Local bridge](docs/LIVE_INTEGRATION.md) |
-| Check equipment compatibility | [Compatibility](docs/COMPATIBILITY.md) |
+| See what it does | [Browser simulator](https://rstevens-dev.github.io/ProtonLink/) |
+| Check my GPStar gear | [Compatibility](docs/COMPATIBILITY.md) |
+| Install and connect a watch | [Getting started](docs/GETTING_STARTED.md) |
+| Try the watch interface on my Mac | [Native simulator](firmware/README.md#native-macos-simulator) |
+| Use my computer with a pack | [Local bridge](docs/LIVE_INTEGRATION.md) |
+| Learn about installation and recovery | [Browser flasher](docs/BROWSER_FLASHER.md) |
 | Fix a problem | [Troubleshooting](docs/TROUBLESHOOTING.md) |
-| Develop or contribute | [Contributing](CONTRIBUTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) |
+| Make the watch look different | [Editable themes](tools/visual-editor/README.md) |
 
-## What ProtonLink supports
+## What ProtonLink does
 
-- Read-only pack and wand status, with unknown values kept unknown.
-- Guarded pack start, stop and manual vent; three independent audio volume channels.
-- Music transport, track selection, imported or synchronized names, favorites and local profiles.
-- Optional controls gated by advertised GPStar routes, hardware generation and equipment state.
+- Shows pack and wand status. If a reading is unknown, the display says so.
+- On supported rigs, lets you start or stop the pack, request a manual vent, and adjust three audio levels.
+- Lets you select music, save favorites, and organize track names in local libraries.
+- Shows only the controls your setup supports. The [compatibility guide](docs/COMPATIBILITY.md) says which setups have been tested.
 
-The reference rig uses GPStar I, a non-motion wand and an Attenuator reporting build `V6_20260714071426`, device protocol `60607` and audio version `111`. Other configurations require their own validation. See the [compatibility guide](docs/COMPATIBILITY.md) for limitations.
+## Watch theme proof sheets
+
+The four built-in looks use the same Pack screen layout and controls. This sheet shows them without live readings.
+
+![Pack screen comparison: Original Beta 1, Ghostbusters ’95, Slimed Style, and Digital Field ’84](docs/images/theme-proof-sheet-01.webp)
+
+[Get the blank template or the bundle of editable packs](tools/visual-editor/README.md#download-the-editable-kits). Choose **Watch artwork** in the browser simulator or **Artwork preset** in the offline editor. A theme changes the watch display, not the equipment.
+
+## Build with us
+
+See [how to contribute](CONTRIBUTING.md), the [roadmap](docs/ROADMAP.md), or the [physical test checklist](docs/ROADMAP.md#hardware-acceptance-checklist). [AGENTS.md](AGENTS.md) is the technical handoff for coding agents.
 
 ## Contributing and attribution
 
-Contributions can be tested in simulation without physical equipment. See [CONTRIBUTING.md](CONTRIBUTING.md) for the test and reporting workflow.
-
-ProtonLink is an independent project, not an official GPStar or Ghostbusters product. Upstream [GPStar firmware](https://github.com/GPStarTechnologies/GPStar-Core-Source) is GPL-3.0; ProtonLink does not vendor that firmware. The project's own license has not yet been selected. See the [Waveshare board guide](https://www.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-2.06) and [branding provenance](docs/BRANDING.md).
+ProtonLink is an independent fan project. It does not include the [GPStar firmware](https://github.com/GPStarTechnologies/GPStar-Core-Source). No project-wide license or artwork license has been adopted. Third-party material keeps its own terms. See [licensing and credits](docs/LICENSING.md) for what is known and what is still being reviewed.
