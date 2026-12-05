@@ -27,6 +27,7 @@ jobs:
       - run: pip install playwright==1.51.0 Pillow==11.2.1
       - run: python -m playwright install --with-deps chromium
       - run: python -m unittest discover -s tools/visual-editor -p 'test_theme_kit.py'
+      - run: python -m unittest discover -s tools/visual-editor -p 'test_button_customization.py'
       - run: python tools/visual-editor/export_pack.py --review-zip dist/protonlink-visuals-${{ github.sha }}.zip
       - uses: actions/upload-artifact@v6
         with:

@@ -67,6 +67,22 @@ Connection tiles come from the supporting artwork and aren't separate
 editor screens. The layered branding SVG is separate from the theme kits
 and isn't included here.
 
+## Customize one button
+
+Select a button in **Layers** and choose **Upload button image**. Use a PNG,
+JPEG, WebP, or GIF under 2 MB. The editor fits the image inside the existing
+button, keeps its transparency, and leaves the touch area unchanged. Animated
+images become still images. Use **Restore original button artwork** to remove
+the replacement. **Save project** keeps the picture with your editable JSON.
+
+Use **GPStar action (editor preview)** to try a different Pack, Music, or
+Stream action on a prop button. Navigation and Field Lock still work as
+before. Switch to **Preview** and press or hold the button to see which
+action it would send. The preview never contacts your pack. The saved
+override is editor-only for now: a theme export does not rebind the
+standalone simulator or watch. The current artwork exporter captures
+replacement button pictures for the Pack screen.
+
 ## Build and review from a checkout
 
 Install the exporter's dependencies once:
