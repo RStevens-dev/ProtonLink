@@ -10,6 +10,25 @@ This tool is awaiting a [physical bench test](BROWSER_FLASHER_BENCH.md); results
 The documented [command-line method](../firmware/README.md#install-a-release-zip)
 is a separate fallback. Nothing installs automatically when opening the page.
 
+## Rehearse in a browser, without hardware
+
+The simulation-only preview uses the same installer and ZIP validator but
+replaces USB and flash with in-memory substitutes. It cannot access a real
+watch or GPStar pack, and mock recovery files never leave the tab. Start with
+the built-in standard or settings-warning sample, or inspect a Watch ZIP and
+its matching checksum. No terminal or hardware is needed by the preview user.
+
+The preview is currently for private review, not the public installation
+path. To build its static files for an approved HTTPS preview host:
+
+```sh
+python3 scripts/build_installer_preview.py build/installer-preview
+```
+
+Serve that generated directory as its own HTTPS site, not as a replacement for
+the actual flasher. The standard and alternate-layout exercises are deliberately
+not bootable firmware. They can only write to the virtual watch.
+
 ## Open the installer and select the release
 
 From the source checkout, serve it on loopback:

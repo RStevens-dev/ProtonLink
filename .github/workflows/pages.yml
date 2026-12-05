@@ -49,4 +49,4 @@ jobs:
         run: |
           npm install --no-save --package-lock=false @playwright/test
           npx playwright install --with-deps chromium
-          npx playwright test tests/browser.spec.mjs --workers=1
+          npx playwright test tests/browser.spec.mjs tests/installer-preview.spec.mjs --workers=1

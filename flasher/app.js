@@ -1,9 +1,10 @@
 import {MAX_PORTABLE,parsePortable,readPortable,writePortable} from './portable.js';
 import {ESPLoader,Transport,JSZip,md5Bytes} from './vendor/usb.js';
 import {MAX_ZIP,openWatchZip,sha256} from './package.js';
+import {serial,keepBackup} from './device-mode.js';
 const $=id=>document.getElementById(id);
 let loader,transport,capacity=0,busy=false,backupOK=false,images=[],settings={},valid=false,layoutWarning="";
-const serialAvailable=()=>globalThis.isSecureContext&&!!navigator.serial;
+const serialAvailable=()=>globalThis.isSecureContext&&!!serial();
 const approvedInstall=()=>((backupOK&&$('saved').checked)||$('skipBackup').checked)&&valid&&
  $('replace').checked&&(!layoutWarning||$('layoutConfirm').checked)&&
  images.every(x=>x.address+x.data.length<=capacity);
@@ -39,7 +40,7 @@ function refresh(){const ready=!!loader&&capacity>0&&!busy;
 async function operation(fn){if(busy)return;busy=true;active=true;started=phaseStarted=lastActivity=clock();transferStarted=0;received=total=0;transferLabel='';progress(NaN);$('timeline').replaceChildren();metrics();refresh();try{await fn()}catch(e){log('ERROR: '+e.message);status('ERROR — inspect log',e.message);progress(NaN);}finally{finishedElapsed=(clock()-started)/1000;active=false;busy=false;metrics();refresh()}}
 async function close(){const t=transport;loader=null;transport=null;capacity=0;backupOK=false;$('saved').checked=false;$('skipBackup').checked=false;$('backupInfo').textContent='';$('device').textContent='';if(t)await t.disconnect();}
 $('connect').onclick=()=>operation(async()=>{try{
- status('SELECT USB DEVICE','Choose the watch in the browser USB serial dialog.');const port=await navigator.serial.requestPort();status('OPENING SERIAL PORT','Connecting to bootloader at 115200 baud.');transport=new Transport(port,false);
+ status('SELECT USB DEVICE','Choose the watch in the browser USB serial dialog.');const port=await serial().requestPort();status('OPENING SERIAL PORT','Connecting to bootloader at 115200 baud.');transport=new Transport(port,false);
  const terminal={clean(){},writeLine:log,write:s=>{lastActivity=clock();$('log').textContent+=s;$('log').scrollTop=$('log').scrollHeight;}};
  const candidate=new ESPLoader({transport,baudrate:115200,terminal});
  status('SYNC / DETECT CHIP','Synchronizing with ROM bootloader and uploading flash stub.');const chip=await candidate.main();
@@ -54,8 +55,8 @@ $('backup').onclick=()=>operation(async()=>{backupOK=false;$('saved').checked=fa
  const data=await loader.readFlash(0,capacity,(packet,received,total)=>transfer('Reading original flash',received,total));
  if(data.length!==capacity)throw Error('Backup size mismatch');
  status('CHECKSUM BACKUP','Calculating SHA-256 locally.');progress(NaN);const hash=await sha256(data);
- status('SAVING BACKUP','Preparing browser download.');const url=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));const a=document.createElement('a');a.href=url;a.download='waveshare-original-'+new Date().toISOString().replace(/[:.]/g,'-')+'.bin';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
- $('backupInfo').textContent='Backup download started: '+data.length.toLocaleString()+' bytes. SHA-256: '+hash;backupOK=true;progress(100);status('BACKUP READ / VERIFY DOWNLOAD','Confirm the saved file size before enabling installation.');log('Backup SHA-256 '+hash);
+ const stored=keepBackup(data,hash);status(stored.capture,stored.preparation);progress(NaN);
+ $('backupInfo').textContent=stored.result+': '+data.length.toLocaleString()+' bytes. SHA-256: '+hash;backupOK=true;progress(100);status(stored.state,stored.verify);log('Backup SHA-256 '+hash);
 });
 const validateSelection=()=>operation(async()=>{
  valid=false;images=[];layoutWarning="";$('replace').checked=false;$('manifest').textContent="";
@@ -101,7 +102,7 @@ async function cfgRequest(op,fields={}){
 async function cfgRun(fn){if(cfgBusy||busy)return;cfgBusy=true;refresh();try{await fn()}catch(e){cfgStatus('Error: '+e.message)}finally{cfgBusy=false;refresh()}}
 async function cfgGet(){cfgStatus('Reading saved settings...');const r=await cfgRequest('get');if(r.state!=='ok')throw Error(r.state);$('cfgSsid').value=r.ssid;$('cfgUrl').value=r.url;$('cfgMode').value='keep';$('cfgPassword').value='';$('cfgPasswordRow').hidden=true;cfgStatus(r.password_saved?'Settings loaded · password saved on device':'Settings loaded · no saved password');}
 async function cfgDisconnect(){const port=cfgPort;const reader=cfgReader;const writer=cfgWriter;cfgReader=null;cfgWriter=null;try{if(reader){await reader.cancel();await cfgReadLoop;reader.releaseLock();}}finally{try{if(writer)writer.releaseLock();}finally{if(port)await port.close();cfgPort=null;cfgReadLoop=null;}}$('cfgPassword').value='';cfgStatus('Disconnected');}
-$('cfgConnect').onclick=()=>cfgRun(async()=>{if(transport)throw Error('Disconnect flasher first');try{cfgPort=await navigator.serial.requestPort();await cfgPort.open({baudRate:115200});cfgReader=cfgPort.readable.getReader();cfgWriter=cfgPort.writable.getWriter();cfgReadLoop=cfgReadLines();await cfgGet();}catch(e){try{await cfgDisconnect()}catch{}throw e}});
+$('cfgConnect').onclick=()=>cfgRun(async()=>{if(transport)throw Error('Disconnect flasher first');try{cfgPort=await serial().requestPort();await cfgPort.open({baudRate:115200});cfgReader=cfgPort.readable.getReader();cfgWriter=cfgPort.writable.getWriter();cfgReadLoop=cfgReadLines();await cfgGet();}catch(e){try{await cfgDisconnect()}catch{}throw e}});
 for(const id of ['portableFile','portableConfirm'])$(id).addEventListener('change',refresh);
 const portableProgress=(done,size)=>cfgStatus('Transferring watch settings · '+done+' / '+size+' bytes');
 $('portableExport').onclick=()=>cfgRun(async()=>{
@@ -134,7 +135,7 @@ if(!ssid||length(ssid)>32||!validURL||mode==='replace'&&(length(password)<8||len
 }cfgStatus('Saving settings to watch...');try{const r=await cfgRequest('set',{ssid,url,password_mode:mode,...(mode==='replace'?{password}:{})});if(r.state!=='saved_restart_required')throw Error(r.state);cfgStatus('Saved. Restart watch to apply the connection.');}finally{$('cfgPassword').value='';}});
 $('cfgRestart').onclick=()=>cfgRun(async()=>{const r=await cfgRequest('restart');if(r.state!=='restarting')throw Error(r.state);try{await cfgDisconnect()}catch{}cfgStatus('Restart requested. Reconnect after the watch boots.');});
 
-if(serialAvailable()) navigator.serial.addEventListener('disconnect',event=>{
+if(serialAvailable()) serial().addEventListener('disconnect',event=>{
  const device=event.port||event.target;
  if(device===transport?.device||device===cfgPort){
   backupOK=false;$('saved').checked=false;$('skipBackup').checked=false;
