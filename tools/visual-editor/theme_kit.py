@@ -112,6 +112,8 @@ def write_review_kit(destination, exported, pack, inputs):
             })
     if "source/button-profile.json" in inputs:
         manifest["native_button_profile"] = "source/button-profile.json"
+    if "proofs/pack-control-states.png" in inputs:
+        manifest["pack_state_proof"] = "proofs/pack-control-states.png"
     manifest["bindings"] = {
         f"pack.{slug(binding['id'])}": {"binding": binding["id"], "rect": binding["rect"]}
         for binding in pack["bindings"]

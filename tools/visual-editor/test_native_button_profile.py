@@ -97,6 +97,14 @@ class NativeButtonProfileTests(unittest.TestCase):
                 self.assertEqual(archive.read("source/button-profile.json"), source.read_bytes())
                 data = json.loads(archive.read("manifest.json"))
                 self.assertEqual(data["controls"]["pack.start-button"]["profile_action"], "next")
+                self.assertEqual(data["pack_state_proof"], "proofs/pack-control-states.png")
+                with Image.open(io.BytesIO(archive.read(data["pack_state_proof"]))) as sheet:
+                    self.assertEqual(sheet.size,(665,610))
+                    frames=set()
+                    for i in range(5):
+                        x,y=12+218*(i%3),32+280*(i//3)
+                        frames.add(sheet.crop((x,y,x+205,y+251)).tobytes())
+                    self.assertEqual(len(frames),5,"The sheet must contain each actual rendered state")
 
 
 if __name__ == "__main__":

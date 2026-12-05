@@ -75,3 +75,26 @@ the dialog scrolled. The corrected watch-local rectangle assertion passes.
 Next: export a printable state sheet with real editor pixels; add an
 explicit recoverable copy for anyone interrupted mid-edit; make preview
 controls easier to reach when the editor scrolls.
+
+## 4. Portable proof sheet and recoverable drafts
+
+Candidates: printable proof of the five rehearsal states; recover an
+interrupted draft; make preview controls easier to reach on smaller
+windows. Completed the first two.
+
+A native review ZIP compiled with a button profile now includes the actual
+Pack rehearsal pixels from Chromium, five visibly different states in a
+named printable image. This is editor evidence, not five live equipment
+screens. The offline editor can also keep a local recovery copy and
+reopen it on the same browser. It warns before replacing a saved copy or
+the active view, and portable download still works if storage is blocked.
+
+Checks: 131 Node tests, three native exporter tests (including all five
+distinct captured frames in the ZIP and its manifest), both real native
+pointer variants, and five Chromium tests. The first recovery test
+exposed that reopening prompted to start on the first screen. Recovery
+now retains the screen where the copy was made; reload, safe overwrite
+cancel, and storage-denied fallback pass in Chromium.
+
+Next: fit the working face on a narrow window, keep control geometry
+protected by default, and improve access to layers and preview controls.

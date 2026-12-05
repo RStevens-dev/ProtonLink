@@ -312,6 +312,30 @@ def write_native_profiles(profile, geometry, pack_controls, dest):
     return files
 
 
+def capture_pack_state_proof(page, capture, destination):
+    """Capture the editor's Pack control rehearsal states, not live equipment."""
+    examples = [
+        ("ready", "Ready"), ("locked", "Field Lock"),
+        ("offline", "Link lost"), ("busy", "Request pending"),
+        ("long", "Long status"),
+    ]
+    paper = Image.new("RGB", (665, 610), "#111816")
+    ink = ImageDraw.Draw(paper)
+    ink.text((12, 12), "PROTONLINK | Pack control rehearsal | No equipment connected",
+             fill="#e6f5e9")
+    for index, (state, label) in enumerate(examples):
+        page.evaluate("""state => {
+            screen='Pack'; selected=null; preview=true; grid=false; safe=false;
+            rehearsalState=state; render();
+        }""", state)
+        x, y = 12+218*(index % 3), 32+280*(index // 3)
+        paper.paste(capture().resize((205,251),Image.Resampling.LANCZOS),(x,y))
+        ink.text((x,y+255),label,fill="#b6dec2")
+    page.evaluate("rehearsalState='ready'; render();")
+    paper.save(destination)
+    return destination
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--project", type=Path, help="Saved editor JSON; default uses built-in design")
@@ -472,6 +496,8 @@ def main():
                 path.write_bytes(profile_raw)
                 profile_source["source/button-profile.json"] = path
                 profile_source["native-profile-manifest.json"] = args.out / "native-profile-manifest.json"
+                proof = capture_pack_state_proof(page,capture,args.out / "pack-control-states.png")
+                profile_source["proofs/pack-control-states.png"] = proof
                 for image in picture_files:
                     profile_source[f"profiles/{image.name}"] = image
             write_review_kit(args.review_zip, args.out, manifest, {

@@ -255,6 +255,35 @@ class ButtonCustomizationTests(unittest.TestCase):
             page.mouse.up()
             self.assertEqual(traffic, [])
 
+
+    def test_recovery_copy_survives_reload_and_confirms_replacement(self):
+        with sync_playwright() as playwright:
+            page = playwright.chromium.launch().new_page(viewport={"width": 1440, "height": 950})
+            page.goto(EDITOR)
+            page.get_by_role("button", name="Resume recovery copy").click()
+            expect(page.get_by_role("status")).to_have_text("No recovery copy found in this browser.")
+            def start_button():
+                page.locator("#layers").get_by_role("button", name="Start", exact=True).click()
+                return page.get_by_label("GPStar action (editor preview)")
+            start_button().select_option("vent")
+            page.get_by_role("button", name="Keep recovery copy").click()
+            expect(page.get_by_role("status")).to_contain_text("Recovery copy saved in this browser")
+            start_button().select_option("stop")
+            page.once("dialog", lambda dialog: dialog.dismiss())
+            page.get_by_role("button", name="Keep recovery copy").click()
+            expect(page.get_by_role("status")).to_have_text("Recovery copy unchanged.")
+            page.reload()
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.get_by_role("button", name="Resume recovery copy").click()
+            expect(page.get_by_role("status")).to_have_text("Recovery copy opened.")
+            expect(start_button()).to_have_value("vent")
+            page.evaluate("""() => Object.defineProperty(window,'localStorage',{get(){
+                throw Error('Storage disabled for test');
+            }})""")
+            page.get_by_role("button", name="Keep recovery copy").click()
+            expect(page.get_by_role("status")).to_contain_text("Use Save workshop bundle")
+            expect(start_button()).to_have_value("vent")
+
     def test_navigation_not_remappable_and_import_rejects_unknown_actions(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

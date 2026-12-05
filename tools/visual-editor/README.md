@@ -102,6 +102,11 @@ Existing project JSON and standalone button profiles still work.
 On the Music page use **Customize Music Stop slot** in **Layers** to
 edit the dedicated Stop button without changing the stock transport layout.
 
+**Keep recovery copy** saves a recovery snapshot in your current browser.
+**Resume recovery copy** reopens it after a reload; it warns before
+replacing the current working view. Use **Save workshop bundle** for a
+file you can back up or move to another browser.
+
 The simulator import never changes a physical watch. For the watch, compile
 an explicit profile as described below. A button profile is not firmware.
 
@@ -114,7 +119,9 @@ has no fixed slot or a new action still uses stock artwork.
 Use **Preview → Preview state** to compare ready, Field Lock, link lost,
 request pending, or a long sample status. This is a rehearsal and does not
 connect to gear or change the watch's geometry. Use the standalone simulator
-to rehearse the full profile after export.
+to rehearse the full profile after export. For a printable Pack proof,
+run the exporter with `--button-profile` and `--review-zip`; the review
+ZIP includes `proofs/pack-control-states.png` captured from these examples.
 
 ## Build a native button profile
 
