@@ -21,6 +21,63 @@ after installing the [exporter dependencies](#build-and-review-from-a-checkout):
 python tools/visual-editor/build_editable_theme_packs.py --out build/theme-kits
 ```
 
+## Build your own watch layout locally
+
+Use **Save workshop bundle** after editing. With the ESP-IDF 5.4
+environment active and the [exporter dependencies](#build-and-review-from-a-checkout)
+installed, run from this checkout:
+
+```sh
+python tools/visual-editor/build_local_workshop.py my-workshop.json --out build/my-watch
+```
+
+A Project JSON or ProtonLink review ZIP is also accepted. Use a new or
+empty output folder. The command validates before compiling: unsupported
+commands, missing destinations, stranded screens, unsafe or overlapping
+touch regions, and artwork above the budget stop the build with an
+explanation. To validate and generate previews without ESP-IDF, use the
+same arguments with `tools/visual-editor/compile_local_workshop.py`.
+
+The local build starts in the native Field Lock, then opens the authored
+Pack layout when unlocked. You can replace supported stock pages and add
+custom pages with routes, images, labels, independent touch regions,
+typed GPStar actions and supported readouts. Each page must be
+reachable from Pack and must have a route back to stock More, Settings,
+or Connection, directly or through another page. Field Lock and
+Connection remain stock. The command's native hold and equipment gates
+still apply when you move it to a different button. Gen I/Gen II tags
+filter display fields only. Unknown or stale readings do not establish
+a rig generation or show generation-specific fields.
+
+The stock watch, ordinary fixed-slot simulator exports and the legacy
+LVGL scaffolding are separate. This compiler rejects edited protected
+pages, custom sliders, unsupported fields and unreviewed actions; it
+does not make up readings or silently omit those edits. Use the stock
+Audio controls, a reviewed volume-step button, or a supported field
+where appropriate. The local watch uses its built-in fonts for dynamic
+readouts; background art is rendered from the offline editor and stored
+in a bounded palette. Keep button labels understandable at 410 × 502.
+The local build keeps the stock 4 MiB factory partition if the linked
+app fits. Larger artwork uses an explicitly reported 6 MiB local
+factory partition. Only its size changes: factory starts at the same
+offset and every other partition, including NVS settings, is identical.
+Use `--partition stock` to reject designs that don't fit the stock map,
+or `--partition expanded` to choose the larger local layout explicitly.
+Neither choice writes NVS or requests a mass erase. Back up before
+installing or rolling back between layouts anyway; the build cannot
+guarantee any particular watch's existing contents.
+
+Open `protonlink-layout-preview.json` in the offline **Workshop
+rehearsal** to inspect the generated design. In the checkout, start
+`python -m http.server --bind 127.0.0.1 8000` and open
+`http://127.0.0.1:8000/simulator/workshop.html`; it starts disconnected.
+It can simulate display
+generations, pack state and holds, not contact equipment. The build
+writes `watch/ProtonLink-Watch-ESP32-S3.zip` beside `watch/SHA256SUMS.txt`
+for the Waveshare ESP32-S3-Touch-AMOLED-2.06 only. It does not install
+anything. Back up the exact watch and keep a known bootable stock image
+before choosing to write a custom build.
+
 ## Add or remove screens
 
 Use **Add screen** under **Screens**. Give the page a distinct name; the editor
@@ -41,8 +98,10 @@ Preview until restored. Field Lock, Connection and other stock pages stay
 available.
 
 **Save project** or **Save workshop bundle** preserves your changes. Adding,
-renaming, removing or hiding screens changes only the Visual Editor and its
-preview, not the standalone simulator or the watch's installed layout.
+renaming or removing custom screens is reflected in a valid local
+Workshop build. Hiding optional stock pages remains an Editor feature;
+restore those before building. Neither feature changes an existing stock
+installation or the ordinary fixed-layout simulator.
 
 ## Resize and test a layout
 
@@ -83,12 +142,11 @@ preview, not the standalone simulator or the watch's installed layout.
   what a file contains before switching; the previous draft stays in the
   artwork list until you close the tab.
 
-**Review layout export** lists which edits stay in the editor. Projects
-and Workshops keep all layers and bounds. The standalone simulator and
-native watch still use fixed layouts and can take supported
-fixed-slot commands/art, not custom touch boxes or layouts. The native
-asset exporter rejects incompatible changes to approved screens rather
-than deploying them. The legacy LVGL header is visual scaffolding only:
+**Review layout export** distinguishes the fixed stock exports from a
+custom local Workshop build. Projects and Workshops keep all layers and
+bounds. For custom touch boxes or layouts, use the local build or
+Workshop rehearsal instead of the ordinary fixed-slot simulator profile
+or stock asset exporter. The legacy LVGL header is visual scaffolding only:
 it does not include custom touch regions, action callbacks or gates.
 
 ## Show a field on one generation
@@ -106,10 +164,10 @@ through.
 
 These tags affect what the Editor shows, not which commands equipment
 supports. Buttons, navigation, sliders, and Field Lock can't be tagged.
-**Save project** and **Save workshop bundle** keep the tags. They aren't
-applied by the standalone simulator or watch. The native asset exporter
-rejects generation tags on approved watch screens and the legacy LVGL
-export cannot carry them. **Review layout export** lists tagged fields.
+**Save project** and **Save workshop bundle** keep the tags. The local
+Workshop build and Workshop rehearsal apply them. They aren't applied by
+the ordinary fixed-slot simulator, stock asset exporter or legacy LVGL
+export. **Review layout export** lists tagged fields.
 
 ## Switch built-in artwork
 

@@ -64,14 +64,15 @@ def main():
             "Choose Save workshop bundle for one file that keeps your source art and simulator buttons together. "
             "Choose Open project to resume from JSON or a ProtonLink review ZIP. "
             "Use Add screen, Rename screen, or Remove screen to prototype pages. "
-            "You can hide or restore About and Presets; page changes affect only the editor preview. "
+            "You can hide or restore About and Presets; hiding stock pages affects only Editor Preview. "
             "Select a layer to resize it or change its logical geometry. Use Touch bounds and Preview state "
             "to check a prototype, and Review layout export to see what stays in the editor. "
             "Use Display field visibility and Preview rig to rehearse Gen I, Gen II and unknown rigs. "
             "For a neutral starting point, download the separate ProtonLink-Theme-Template ZIP.\n\n"
             "Load the JSON or review ZIP with Load simulator buttons to rehearse offline. "
             "From a checkout, tools/visual-editor/build_workshop_share.py bundles the Workshop and Pack proof in one ZIP. "
-            "For a custom watch firmware build, use the visual exporter from the ProtonLink checkout. "
+            "For a custom watch firmware build, choose Local watch build and run the documented local command "
+            "from the ProtonLink checkout. "
             "This editor does not flash the watch or connect to equipment.\n"
         ))
         for asset in assets:

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<title>ProtonLink Workshop rehearsal</title>
+<link rel="stylesheet" href="./workshop-rehearsal.css">
+</head>
+<body>
+<main>
+  <header>
+    <a href="./">Back to the fixed-layout simulator</a>
+    <h1>Workshop rehearsal</h1>
+    <p>Offline only. Load the local builder’s <code>protonlink-layout-preview.json</code> to check authored pages and touch regions. This page never connects to equipment.</p>
+  </header>
+  <div class="rehearsal-layout">
+    <section aria-label="Rehearsal controls">
+      <label for="compiledFile">Compiled layout preview JSON</label>
+      <input id="compiledFile" type="file" accept="application/json,.json">
+      <p>The editable Workshop and firmware ZIP are not preview files.</p>
+      <label for="statusSample">Simulated equipment</label>
+      <select id="statusSample">
+        <option value="offline">Disconnected (default)</option>
+        <option value="standby">Pack off, wand off</option>
+        <option value="active">Pack on, wand off</option>
+        <option value="firing">Pack and wand firing</option>
+      </select>
+      <label for="sampleRig">Sample rig generation</label>
+      <select id="sampleRig">
+        <option value="unknown">Unknown (default)</option>
+        <option value="gpstar-i">GPStar Gen I</option>
+        <option value="gpstar-ii">GPStar Gen II</option>
+      </select>
+      <label class="check"><input type="checkbox" id="sampleSupport" checked> Simulate advertised command support</label>
+      <label class="check"><input type="checkbox" id="showTouches"> Show actual touch bounds</label>
+      <button type="button" id="relock" disabled>Engage Field Lock</button>
+      <p>Examples are fictional; a physical watch uses its fresh equipment status. Stock recovery destinations are placeholders here.</p>
+      <p id="workshopStatus" role="status" aria-live="polite">No Workshop loaded.</p>
+    </section>
+    <section class="watch-column" aria-label="Watch layout">
+      <h2 id="pageTitle">No layout loaded</h2>
+      <div class="workshop-watch" id="workshopWatch" aria-labelledby="pageTitle"></div>
+    </section>
+  </div>
+  <dialog id="loadReview" aria-labelledby="loadReviewHeading">
+    <h2 id="loadReviewHeading">Review this compiled preview</h2>
+    <p id="loadSummary"></p>
+    <p>Opening a preview starts at Field Lock. It does not change your project or install firmware.</p>
+    <button type="button" id="openPreview">Open offline preview</button>
+    <button type="button" id="cancelPreview">Cancel</button>
+  </dialog>
+</main>
+<script type="module" src="./workshop-rehearsal.js"></script>
+</body>
+</html>

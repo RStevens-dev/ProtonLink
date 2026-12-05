@@ -24,6 +24,9 @@
 #endif
 #include "ui.h"
 #include "ui_widgets.h"
+#ifdef PL_WORKSHOP_HEADER
+#include "workshop_layout.h"
+#endif
 #include <stdint.h>
 #include <string.h>
 #include <time.h>
@@ -118,6 +121,18 @@ static uint32_t gesture_start;
 static lv_point_t gesture_origin;
 static void refresh(lv_timer_t *timer);
 static void show_page(lv_obj_t *page);
+#ifdef PL_WORKSHOP_HEADER
+static void show_page_stock(lv_obj_t *page);
+static void select_sensor_page(unsigned index);
+static void approved_library(lv_event_t *e);
+static void workshop_route(int route);
+static bool workshop_locked(void) { return field_locked; }
+static void workshop_result(bool queued)
+{
+    notice=queued?"REQUEST QUEUED":"REQUEST BLOCKED";
+    notice_at=lv_tick_get();
+}
+#endif
 static void save_preferences(void);
 static bool ui_online;
 static bool dragging[3];
@@ -164,9 +179,31 @@ static void command(lv_event_t *event)
     pl_action_t a = (pl_action_t)(intptr_t)lv_event_get_user_data(event);
     notice=pl_request(a)?"REQUEST QUEUED":"REQUEST BLOCKED / BUSY"; notice_at=lv_tick_get();
 }
+#ifdef PL_WORKSHOP_HEADER
 static void show_page(lv_obj_t *page)
 {
+    if(!field_locked) {
+        const char *name=page==approved_audio?"Audio":page==approved_music?"Music":
+            page==approved_more?"More":page==stream_page?"Stream":
+            page==sensor_screen?(sensor_page==2?"Power":"Sensors"):NULL;
+        int replacement=page==v2_pack?pl_workshop_pack_index():pl_workshop_index_named(name);
+        if(replacement>=0 && pl_workshop_select((unsigned)replacement)) {
+            show_page_stock(pl_workshop_page_obj());
+            return;
+        }
+    }
+    show_page_stock(page);
+}
+
+static void show_page_stock(lv_obj_t *page)
+#else
+static void show_page(lv_obj_t *page)
+#endif
+{
     v2_cancel();
+#ifdef PL_WORKSHOP_HEADER
+    pl_workshop_set_visible(page==pl_workshop_page_obj());
+#endif
     active_page=page;
     lv_obj_t *pages[]={field,v2_pack,approved_audio,approved_music,approved_more,stream_page,
                        sensor_screen,audio_options,library,catalog_tools,catalog_editor,
@@ -238,6 +275,14 @@ static void gesture_tick(lv_timer_t *timer)
     lv_arc_set_value(field_progress,0);
     field_locked=false;
     pl_set_unlocked(ui_online);
+#ifdef PL_WORKSHOP_HEADER
+    /* A successfully compiled Workshop uses its authored Pack landing.
+       A missing or unusable custom page keeps the ordinary stock choice. */
+    if(pl_workshop_pack_index()>=0 && pl_workshop_select((unsigned)pl_workshop_pack_index())) {
+        show_page_stock(pl_workshop_page_obj());
+        return;
+    }
+#endif
     show_page(v2_landing());
 }
 static void refresh(lv_timer_t *timer)
@@ -363,6 +408,9 @@ static void refresh(lv_timer_t *timer)
     }
     update_subsystems(&s,armed,busy);
     v2_refresh(&s,armed,busy);
+#ifdef PL_WORKSHOP_HEADER
+    pl_workshop_refresh(&s,ui_online,armed,busy);
+#endif
     if(active_page==audio_options) {
         const char *summary=!ui_online?"LINK LOST":volume_locked()?"ADJUSTING VOLUME":
             notice && lv_tick_elaps(notice_at)<2500?notice:"";
@@ -1454,6 +1502,9 @@ static void profile_refresh(const protonlink_status_t *s,bool armed,bool busy)
 
 static void v2_cancel(void)
 {
+#ifdef PL_WORKSHOP_HEADER
+    pl_workshop_cancel();
+#endif
     profile_cancel();
     v2_hold=-1;
     for(int i=0;i<8;i++) if(v2_stream_bars[i]) lv_bar_set_value(v2_stream_bars[i],0,LV_ANIM_OFF);
@@ -1495,6 +1546,9 @@ static void v2_hold_event(lv_event_t *e)
 }
 static void v2_tick(void)
 {
+#ifdef PL_WORKSHOP_HEADER
+    pl_workshop_tick();
+#endif
     profile_tick();
     if(v2_hold<0) return;
     int i=v2_hold;
@@ -1744,6 +1798,34 @@ static void select_sensor_page(unsigned index)
     lv_obj_set_state(sensor_previous,LV_STATE_DISABLED,index==0);
     lv_obj_set_state(sensor_next,LV_STATE_DISABLED,index==2);
 }
+
+#ifdef PL_WORKSHOP_HEADER
+static void workshop_route(int route)
+{
+    if(field_locked || active_page!=pl_workshop_page_obj()) return;
+    if(route>=0) {
+        if(pl_workshop_select((unsigned)route)) {
+            show_page_stock(pl_workshop_page_obj());
+            refresh(NULL);
+        } else show_page_stock(approved_more);
+        return;
+    }
+    switch(route) {
+    case PL_WORKSHOP_STOCK_PACK: show_page_stock(v2_pack); break;
+    case PL_WORKSHOP_AUDIO: show_page_stock(approved_audio); break;
+    case PL_WORKSHOP_MUSIC: show_page_stock(approved_music); break;
+    case PL_WORKSHOP_MORE: show_page_stock(approved_more); break;
+    case PL_WORKSHOP_STREAM: show_page_stock(stream_page); break;
+    case PL_WORKSHOP_SENSORS: select_sensor_page(0); show_page_stock(sensor_screen); break;
+    case PL_WORKSHOP_POWER: select_sensor_page(2); show_page_stock(sensor_screen); break;
+    case PL_WORKSHOP_SETTINGS: show_page_stock(settings); break;
+    case PL_WORKSHOP_CONNECTION: connection_setup(NULL); break;
+    case PL_WORKSHOP_LOCK: engage_lock(); break;
+    case PL_WORKSHOP_LIBRARY: approved_library(NULL); break;
+    default: break;
+    }
+}
+#endif
 
 static void open_sensor_page(lv_event_t *event)
 {
@@ -2083,6 +2165,9 @@ void protonlink_ui_create(void)
     create_connection_page(root);
     v2_create(root);
     create_consolidated_controls();
+#ifdef PL_WORKSHOP_HEADER
+    pl_workshop_create(root,workshop_route,workshop_locked,workshop_result);
+#endif
     lv_obj_t *swipe_pages[]={v2_pack,approved_audio,approved_music,stream_page,approved_more};
     for(int i=0;i<5;i++) {
         lv_obj_remove_flag(swipe_pages[i],LV_OBJ_FLAG_GESTURE_BUBBLE);

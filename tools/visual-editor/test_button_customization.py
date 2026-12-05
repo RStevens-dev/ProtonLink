@@ -1477,7 +1477,7 @@ class EditorPagesTests(unittest.TestCase):
         # Keep the editor-only nav above the stock Start/Stop touch regions.
         self.set_property("Y (px)",120)
         choose_target = self.page.get_by_label("Navigate to screen", exact=True)
-        choose_target.select_option(label="My Workshop (editor only)")
+        choose_target.select_option(label="My Workshop (custom screen)")
         self.button("▶ Preview").click()
         self.page.locator("#watch").get_by_role("button", name="My Workshop", exact=True).press("Enter")
         expect(page).to_have_attribute("aria-current", "true")
