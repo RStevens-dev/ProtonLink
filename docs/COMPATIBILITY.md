@@ -6,7 +6,8 @@ ProtonLink has physical Beta 1 results for **GPStar I**, a **non-motion Neutrona
 
 | Feature | What we know |
 | --- | --- |
-| Pack and wand status | The capture includes power, firing, cable, lid, temperature, track and three volume levels. The watch reads GPStar directly; the browser and Mac use the local bridge. The browser can also receive WebSocket updates. |
+| Pack and wand status | The capture includes power, firing, cable, lid, vent/overheat state, track and three volume levels. The watch reads GPStar directly; the browser and Mac use the local bridge. The browser can also receive WebSocket updates. |
+| Measured pack temperature | On current development builds, **Sensors → Pack Temp** is shown only when synchronized preferences identify a GPStar II pack. This is separate from vent/overheat status and the watch's own PMIC temperature. An Attenuator's default 0 °C / 0 °F pair is not a reading. Exact GPStar II hardware validation remains in [#35](https://github.com/RStevens-dev/ProtonLink/issues/35). |
 | Pack power and manual vent | **START**, **STOP**, and **VENT** require a hold and valid pack state. **VENT** requires the pack to be on. Its physical confirmation is still pending. |
 | Audio mixer | **System Output** is master volume, **Discharge Effects** is sound-effects volume, and **Auxiliary Audio** is music volume. Live faders apply steps and check the reported level. |
 | Music and track titles | Start/stop, pause/resume, previous/next, and track selection are implemented. This rig reports tracks 500–514. Playback behavior needs checking on each firmware version. Track title sync worked on Beta 1 after correcting the list. |

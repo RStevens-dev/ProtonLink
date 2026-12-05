@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {discover,configured,deviceTracks} from './discovery.js';
 import {commandPath,outcome,sendCommand} from './commands.js';
-import {hardwareProfile} from './hardware.js';
+import {hardwareProfile,packGeneration} from './hardware.js';
 test('legacy discovery requests preferences before reading',async()=>{const calls=[];const p=await discover({get:async k=>{calls.push(k);return {prefsAvailable:true,smokeEnabled:true,cyclotronDirection:1}}},()=>true,async()=>{});assert.deepEqual(calls,['settings/pack','config/pack','settings/wand','config/wand','settings/smoke','config/smoke']);assert.equal(configured(p).smoke,true);assert.equal(configured({smoke:{prefsAvailable:false,smokeEnabled:false}}).smoke,null)});
 test('duplicate prefix retains positional track with warning',()=>{const x=deviceTracks({songList:'513 Saving Repeat\n513 thunderstruck'},513,514);assert.equal(x.names[514],'thunderstruck');assert.equal(x.warnings.length,1)});
 test('explicit command and outcome are independent',async()=>{assert.equal(commandPath({...initial(),smoke:true}, {type:'smoke',value:false}),'/pack/smoke/off');assert.throws(()=>commandPath({}, {type:'smoke'}));assert.equal(outcome({}, {online:true,smoke:null},{type:'smoke',value:false}),'ACKNOWLEDGED / UNOBSERVABLE');assert.equal(outcome({}, {online:true,pack:true},{type:'power',value:true}),'CONFIRMED');await sendCommand('/pack/on',async(path,opts)=>{assert.equal(path,'/bridge/pack/on');assert.equal(opts.method,'PUT');return {ok:true,json:async()=>({status:'success'})}})});
@@ -192,4 +192,22 @@ test('all channels clamp at volume limits and stop before an unreachable target'
   assert.equal(nextVolumeIntent(channel, 2, 0, true).value, 0);
   assert.equal(nextVolumeIntent(channel, 53, 55, true), null);
  }
+});
+
+test('numeric pack temperature never establishes generation and zero-pair is not a reading',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const fixture=JSON.parse(await readFile(new URL('../tests/fixtures/gpstar-v6.2.2-status.json',import.meta.url)));
+ const sample=(packTempC,packTempF)=>decodeStatus({...fixture,packTempC,packTempF,temperature:'Venting'});
+ assert.equal(sample(0,0).packTempC,null);
+ assert.equal(sample(0,0).packTempF,null);
+ assert.equal(sample(0,0).temperature,'Venting');
+ assert.equal(sample(0,32).packTempC,0);
+ assert.equal(sample(0,32).packTempF,32);
+ assert.equal(sample(-0.5,null).packTempC,-0.5);
+ assert.equal(sample(null,0).packTempF,0);
+ assert.equal(packGeneration({pack:sample(27,80.6)}),null);
+ assert.equal(packGeneration({pack:{prefsAvailable:false,esp32Pack:true}}),null);
+ assert.equal(packGeneration({pack:{prefsAvailable:true,esp32Pack:'true'}}),null);
+ assert.equal(packGeneration({pack:{prefsAvailable:true,esp32Pack:false}}),1);
+ assert.equal(packGeneration({pack:{prefsAvailable:true,esp32Pack:true}}),2);
 });

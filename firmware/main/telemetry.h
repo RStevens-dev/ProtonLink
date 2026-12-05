@@ -53,6 +53,12 @@ typedef struct {
     char temperature[24];
     char cyclotron[24];
 } protonlink_status_t;
+/* Pack preferences, not a Wi-Fi adapter name or the status JSON, identify the sensor-capable board. */
+static inline bool pl_show_pack_temperature(const protonlink_status_t *s)
+{
+    return s && s->online && s->pack_generation_known && s->modern_pack;
+}
+
 bool protonlink_decode(const char *json, protonlink_status_t *out);
 void protonlink_network_start(void);
 bool protonlink_snapshot(protonlink_status_t *out);

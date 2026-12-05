@@ -4,7 +4,7 @@ import {connectionStatus,controlStatus,capabilityStatus,diagnosticReport} from '
 
 import {subscribeTelemetry} from './telemetry.js';
 import {liveStreamAllowed,commandPath,optionRoutes,sendCommand,commandedField,outcome} from './commands.js';
-import {lightColor,hardwareProfile,discoveredRing} from './hardware.js';
+import {lightColor,packGeneration,hardwareProfile,discoveredRing} from './hardware.js';
 import {discover,configured,deviceTracks} from './discovery.js';
 import {initial,dispatch,streams,themes,canChangeStream} from './model.js';
 import {runCases} from './cases.js';
@@ -99,7 +99,7 @@ function watchRender(){applyVisual();
  if(!approvedPages.includes(page))page=approvedHome;
  const ids=page==="library"?selectTracks(s.first,s.last,id=>trackTitle(trackStore.local,trackStore.synced,id,s.first),librarySearch,libraryFilter==="favorites"?fieldSettings.favorites:null):[];
  if(page==="library")libraryOffset=Math.min(libraryOffset,Math.max(0,Math.floor((ids.length-1)/7)*7));
- const view=approvedMarkup(approvedAssets,page,{s,liveMode,readOnly:liveMode&&!liveControl,
+ const view=approvedMarkup(approvedAssets,page,{s,liveMode,packGeneration:liveMode?packGeneration(livePrefs):null,readOnly:liveMode&&!liveControl,
     link:linked(s,cfg)&&fresh(lastTelemetry),busy:pending||volumeFlushing,
     can:supportsControl,holdAllowed:heldAllowed,mappedSlot,trackTitle:trackTitle(trackStore.local,trackStore.synced,s.track,s.first),
     titleFor:id=>trackTitle(trackStore.local,trackStore.synced,id,s.first),volumeQueue,reduced:!!reducedAudio,

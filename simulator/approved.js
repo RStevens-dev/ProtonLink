@@ -153,8 +153,12 @@ export function approvedMarkup(assets,page,ctx){
   background=index===2?"approved-power":"approved-sensors";
   content=text([126,33,250,24],watchStatus,"approved-small");
   if(index===0){
-   const values=ctx.liveMode?[s.battVoltage,s.packTempC,s.wandAmps,s.canChangeStream]:[null,null,null,null];
+   const showPackTemp=ctx.liveMode&&online&&link&&ctx.packGeneration===2;
+   const packTemp=Number.isFinite(s.packTempC)?s.packTempC.toFixed(1)+" C":
+     Number.isFinite(s.packTempF)?s.packTempF.toFixed(1)+" F":null;
+   const values=ctx.liveMode?[s.battVoltage,packTemp,s.wandAmps,s.canChangeStream]:[null,null,null,null];
    g.sensor_fields.forEach(([x,y,w,h],i)=>{
+    if(i===1&&!showPackTemp)return;
     const v=values[i];content+='<div class="approved-card" style="'+position([x,y,w,h])+'"><small>'+["PACK BATTERY","PACK TEMP","WAND CURRENT","STREAM WINDOW"][i]+'</small><strong>'+esc(v==null?"--":String(v))+'</strong></div>';
    });
   }else if(index===1){

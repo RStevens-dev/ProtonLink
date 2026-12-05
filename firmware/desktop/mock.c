@@ -64,6 +64,15 @@ bool pl_request(pl_action_t a){
     command_result = PL_RESULT_CONFIRMED;
     return true;
 }
+void mock_pack_temperature(bool generation_known,bool modern_pack)
+{
+    if(live_active()) return;
+    state.pack_generation_known=generation_known;
+    state.modern_pack=modern_pack;
+    state.pack_temp_c_known=state.pack_temp_f_known=true;
+    state.pack_temp_c=0;
+    state.pack_temp_f=32;
+}
 void mock_scenario(int scenario){
     if(live_active())return;
     state.online=scenario!=0;state.firing=scenario==2;state.lockout=scenario==3;

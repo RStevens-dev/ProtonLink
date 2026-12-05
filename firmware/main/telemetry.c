@@ -90,6 +90,11 @@ bool protonlink_decode(const char *json, protonlink_status_t *out)
         read_measurement(root,"battVoltage",&s.battery_voltage,&s.battery_voltage_known);
         read_measurement(root,"packTempC",&s.pack_temp_c,&s.pack_temp_c_known);
         read_measurement(root,"packTempF",&s.pack_temp_f,&s.pack_temp_f_known);
+        // Untouched Attenuator defaults are zero in both units. A real 0 C is 32 F.
+        if(s.pack_temp_c_known && s.pack_temp_f_known && s.pack_temp_c==0 && s.pack_temp_f==0) {
+            s.pack_temp_c_known=false;
+            s.pack_temp_f_known=false;
+        }
         read_measurement(root,"wandAmps",&s.wand_amps,&s.wand_amps_known);
         const cJSON *power=cJSON_GetObjectItemCaseSensitive(root,"power");
         if(cJSON_IsString(power) && power->valuestring[0]>='1' && power->valuestring[0]<='5' && !power->valuestring[1])
