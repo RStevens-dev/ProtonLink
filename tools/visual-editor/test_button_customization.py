@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import io
+import re
 import json
 from pathlib import Path
 from threading import Thread
@@ -140,10 +141,34 @@ class ButtonCustomizationTests(unittest.TestCase):
             expect(mapped).to_have_accessible_name("Hold to Start pack")
             pack = sim.locator('#physical button[data-physical="power"]')
             expect(pack).to_have_text("PACK · OFF")
-            mapped.click(delay=110)
+            def begin_hold():
+                # Refresh virtual status so this tests the hold, not a stale
+                # telemetry boundary reached on a slower runner.
+                sim.locator("#poll").evaluate("button => button.click()")
+                expect(watch).to_have_attribute("data-fresh", "live")
+                mapped.hover()
+                box = mapped.bounding_box()
+                sim.mouse.down()
+                expect(mapped).to_have_class(re.compile(r"\bholding\b"))
+                return box
+
+            begin_hold()
+            sim.wait_for_timeout(100)
+            sim.mouse.up()
             expect(pack).to_have_text("PACK · OFF")
-            mapped.click(delay=1100)
+
+            box = begin_hold()
+            sim.mouse.move(box["x"] + box["width"]/2 + 35, box["y"] + box["height"]/2)
+            expect(mapped).not_to_have_class(re.compile(r"\bholding\b"))
+            sim.wait_for_timeout(1100)
+            sim.mouse.up()
+            expect(pack).to_have_text("PACK · OFF")
+
+            begin_hold()
+            # Let Chromium finish the guarded action while still pressed;
+            # do not race a pointerup against the browser's timer.
             expect(pack).to_have_text("PACK · ON")
+            sim.mouse.up()
             expect(mapped).to_be_disabled()
             expect(watch.locator('[data-act="next"]')).to_have_count(0)
 
