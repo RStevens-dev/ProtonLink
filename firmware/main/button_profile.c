@@ -34,9 +34,8 @@ static bool command(pl_pack_binding_t binding, const protonlink_status_t *s, pl_
     return true;
 }
 
-unsigned pl_pack_button_hold(unsigned slot, pl_pack_binding_t binding)
+unsigned pl_profile_action_hold(pl_pack_binding_t binding)
 {
-    binding=effective(slot,binding);
     switch (binding) {
     case PL_BIND_PREVIOUS:
     case PL_BIND_NEXT:
@@ -60,26 +59,41 @@ const char *pl_pack_button_caption(pl_pack_binding_t binding)
     return binding > PL_BIND_DEFAULT && binding < PL_BIND_COUNT ? captions[binding] : NULL;
 }
 
-bool pl_pack_button_available(unsigned slot, pl_pack_binding_t binding,
-                             const protonlink_status_t *s, bool armed, bool busy)
+bool pl_profile_action_available(pl_pack_binding_t binding, const protonlink_status_t *s,
+                                 bool armed, bool busy)
 {
     if (!armed || busy || !s || !s->online) return false;
-    binding=effective(slot,binding);
     pl_option_t option=stream_option(binding);
     if (option != PL_OPT_COUNT) return pl_option_path(option,s) != NULL;
     pl_action_t action;
     return command(binding,s,&action) && pl_command_path(action,s) != NULL;
 }
 
-bool pl_pack_button_dispatch(unsigned slot, pl_pack_binding_t binding,
-                            const protonlink_status_t *s, bool armed, bool busy,
-                            unsigned elapsed_ms)
+bool pl_profile_action_dispatch(pl_pack_binding_t binding, const protonlink_status_t *s,
+                                bool armed, bool busy, unsigned elapsed_ms)
 {
-    if (elapsed_ms < pl_pack_button_hold(slot,binding) ||
-        !pl_pack_button_available(slot,binding,s,armed,busy)) return false;
-    binding=effective(slot,binding);
+    if (elapsed_ms < pl_profile_action_hold(binding) ||
+        !pl_profile_action_available(binding,s,armed,busy)) return false;
     pl_option_t option=stream_option(binding);
     if (option != PL_OPT_COUNT) return pl_request_option(option);
     pl_action_t action;
     return command(binding,s,&action) && pl_request(action);
+}
+
+unsigned pl_pack_button_hold(unsigned slot, pl_pack_binding_t binding)
+{
+    return pl_profile_action_hold(effective(slot,binding));
+}
+
+bool pl_pack_button_available(unsigned slot, pl_pack_binding_t binding,
+                              const protonlink_status_t *s, bool armed, bool busy)
+{
+    return pl_profile_action_available(effective(slot,binding),s,armed,busy);
+}
+
+bool pl_pack_button_dispatch(unsigned slot, pl_pack_binding_t binding,
+                             const protonlink_status_t *s, bool armed, bool busy,
+                             unsigned elapsed_ms)
+{
+    return pl_profile_action_dispatch(effective(slot,binding),s,armed,busy,elapsed_ms);
 }

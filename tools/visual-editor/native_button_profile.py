@@ -1,4 +1,4 @@
-"""Validate a v1 editor profile and select the native Pack control slots."""
+"""Validate a v1 editor profile for the native fixed control slots."""
 import base64
 import binascii
 import io
@@ -48,22 +48,18 @@ def parse_native_profile(raw):
             or not isinstance(doc["buttons"], list)
             or not 1 <= len(doc["buttons"]) <= len(KNOWN_SLOTS)):
         raise ValueError("Unsupported or empty button profile")
-    seen, pack = set(), {}
+    slots = {}
     for entry in doc["buttons"]:
         if (not isinstance(entry, dict) or set(entry) - {"slot", "action", "picture"}
                 or not isinstance(entry.get("slot"), str) or entry["slot"] not in KNOWN_SLOTS
-                or entry["slot"] in seen):
+                or entry["slot"] in slots):
             raise ValueError("Unknown or repeated button slot")
         slot = entry["slot"]
-        seen.add(slot)
         if "action" in entry and (not isinstance(entry["action"], str) or entry["action"] not in ACTIONS):
             raise ValueError("Unsupported GPStar action")
         if "picture" in entry and not picture_valid(entry["picture"]):
             raise ValueError("Invalid button picture")
         if "picture" not in entry and "action" not in entry:
             raise ValueError("Button has no custom action or picture")
-        if slot.startswith("pack."):
-            pack[slot[5:]] = entry
-    if not pack:
-        raise ValueError("Native profiles currently need at least one Pack button")
-    return pack, len(seen)-len(pack)
+        slots[slot] = entry
+    return slots

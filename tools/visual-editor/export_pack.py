@@ -258,6 +258,60 @@ def approved_assets(page, design, capture, dest, audio_options_path, *, review=F
             "music_toggles": MUSIC_TOGGLES, "music_transport": MUSIC_TRANSPORT}
 
 
+def write_native_profiles(profile, geometry, pack_controls, dest):
+    """Keep original rectangles, with per-slot opaque button image surfaces."""
+    placements = {f"pack.{name}": controls["rect"]
+                  for name, controls in pack_controls.items() if name in ACTIONS}
+    placements.update(zip((f"stream.{name}" for name in STREAM_ACTIONS), geometry["stream_buttons"]))
+    placements.update(zip(("music.previous", "music.play_pause", "music.music_stop", "music.next"),
+                          geometry["music_transport"]))
+    placements.update(zip((f"audio.{channel}.{step}" for channel in ("master", "effects", "music")
+                           for step in ("down", "up")), geometry["audio_keys"]))
+    entries, bindings, pictures, data, files = [], [], [], {}, []
+    for slot, entry in sorted(profile.items()):
+        area = placements[slot]
+        action = entry.get("action")
+        summary = {"rect": area}
+        if action:
+            summary.update(action=action, hold_ms=1000 if action in ACTIONS or action.startswith("stream_") else 0)
+        data[slot] = summary
+        if slot.startswith("pack."):
+            if "picture" in entry:
+                summary["custom_picture"] = True
+            continue
+        label = slot.replace(".", "_")
+        enum = "PL_SLOT_" + label.upper()
+        if action:
+            bindings.append(f"    [{enum}] = {NATIVE_ACTIONS[action]},\n")
+        if "picture" in entry:
+            width, height = area[2:]
+            im = Image.new("RGBA", (width, height), "#080b08")
+            raw = base64.b64decode(entry["picture"].split(",", 1)[1], validate=True)
+            with Image.open(io.BytesIO(raw)) as supplied:
+                art = ImageOps.contain(supplied.convert("RGBA"), (width, height), Image.Resampling.LANCZOS)
+            im.alpha_composite(art, ((width-art.width)//2, (height-art.height)//2))
+            im = im.convert("RGB")
+            entries.append(descriptor("pl_custom_" + label, im))
+            path = dest / f"profile-{label.replace('_', '-')}.png"
+            im.save(path)
+            files.append(path)
+            pictures.append(f"    [{enum}] = &pl_custom_{label},\n")
+            summary["custom_picture"] = True
+    output = [
+        "/* Generated custom Native button bindings. */\n#pragma once\n#include \"button_profile.h\"\n",
+        *entries,
+        "static const pl_pack_binding_t pl_profile_bindings[PL_SLOT_OTHER_COUNT] = {\n",
+        *(bindings or ["    PL_BIND_DEFAULT,\n"]),
+        "};\nstatic const lv_image_dsc_t *const pl_profile_pictures[PL_SLOT_OTHER_COUNT] = {\n",
+        *(pictures or ["    NULL,\n"]), "};\n",
+    ]
+    (dest / "pl_button_profile_assets.h").write_text("".join(output))
+    if profile:
+        (dest / "native-profile-manifest.json").write_text(
+            json.dumps({"version": 1, "slots": data}, indent=2) + "\n")
+    return files
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--project", type=Path, help="Saved editor JSON; default uses built-in design")
@@ -268,7 +322,7 @@ def main():
                     help="Override the project's 410 x 502 Audio Options artwork")
     ap.add_argument("--review-zip", type=Path, help="Write an editable visual handoff ZIP")
     ap.add_argument("--button-profile", type=Path,
-                    help="Compile a v1 button profile for the native Pack controls only")
+                    help="Compile a v1 profile for the fixed Pack, Stream, Music, and Audio controls")
     args = ap.parse_args()
     profile, profile_raw = {}, None
     if args.button_profile:
@@ -276,9 +330,8 @@ def main():
             ap.error("Use the simulator's profile import instead of --browser-out with a button profile")
         with args.button_profile.open("rb") as handle:
             profile_raw = handle.read(MAX_FILE + 1)
-        profile, skipped = parse_native_profile(profile_raw)
-        if skipped:
-            print(f"Skipped {skipped} non-Pack customization(s); the native profile supports Pack only.")
+        profile = parse_native_profile(profile_raw)
+    pack_profile = {slot[5:]: entry for slot, entry in profile.items() if slot.startswith("pack.")}
     canonical = ROOT/"tools/visual-editor/design.json"
     if args.project is None and canonical.is_file():
         args.project = canonical
@@ -319,13 +372,13 @@ def main():
         for e in commands + nav:
             if min(e["w"], e["h"]) < 48:
                 raise ValueError("Touch target is smaller than 48 pixels")
-        for action, entry in profile.items():
+        for action, entry in pack_profile.items():
             element = unique(items, "action", action)
             if "picture" in entry:
                 element["buttonPicture"] = entry["picture"]
             if "action" in entry:
                 element["buttonCommand"] = entry["action"]
-        if profile:
+        if pack_profile:
             page.evaluate("p => {project=p; screen='Pack'; selected=null; render();}", design)
         page.evaluate("""() => {
             screen='Pack'; selected=null; preview=true; grid=false; safe=false; render();
@@ -372,8 +425,8 @@ def main():
                     manifest["bindings"].append(info)
                 else:
                     info["hold_ms"]=e.get("hold",0)
-                    if group=="command" and name in profile and "action" in profile[name]:
-                        mapped = profile[name]["action"]
+                    if group=="command" and name in pack_profile and "action" in pack_profile[name]:
+                        mapped = pack_profile[name]["action"]
                         info["profile_action"] = mapped
                         info["profile_hold_ms"] = 1000 if mapped in ACTIONS or mapped.startswith("stream_") else 0
                     manifest["controls"].append(info)
@@ -390,8 +443,8 @@ def main():
                 out.append(descriptor(name,im))
                 im.save(args.out/(name+".png"))
             node.evaluate("""n=>{n.style.filter='none';const lamp=n.querySelector('.lamp');if(lamp){lamp.style.background='';lamp.style.boxShadow='';}}""")
-        bindings = ["PL_BIND_DEFAULT" if "action" not in profile.get(slot,{})
-                    else NATIVE_ACTIONS[profile[slot]["action"]] for slot in ACTIONS]
+        bindings = ["PL_BIND_DEFAULT" if "action" not in pack_profile.get(slot,{})
+                    else NATIVE_ACTIONS[pack_profile[slot]["action"]] for slot in ACTIONS]
         out.append("static const pl_pack_binding_t pl_pack_bindings[PL_PACK_BUTTON_COUNT] = {"+
                    ", ".join(bindings)+"};\n")
         out.append("static const lv_image_dsc_t *const pl_pack_command_images[3][3] = {\n")
@@ -411,12 +464,16 @@ def main():
             audio_options_path = Path(__file__).with_name("artwork") / "audio-options.png"
         geometry = approved_assets(page, design, capture, args.out, audio_options_path,
                                    review=bool(args.review_zip))
+        picture_files = write_native_profiles(profile,geometry,{row["id"]: row for row in manifest["controls"]},args.out)
         if args.review_zip:
             profile_source = {}
             if profile_raw is not None:
                 path = args.out / "button-profile.json"
                 path.write_bytes(profile_raw)
                 profile_source["source/button-profile.json"] = path
+                profile_source["native-profile-manifest.json"] = args.out / "native-profile-manifest.json"
+                for image in picture_files:
+                    profile_source[f"profiles/{image.name}"] = image
             write_review_kit(args.review_zip, args.out, manifest, {
                 **profile_source,
                 "source/design.json": args.out / "design.json",

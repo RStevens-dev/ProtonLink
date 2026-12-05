@@ -95,12 +95,12 @@ action it would send. The preview never contacts your pack. To try your buttons 
 The simulator import never changes a physical watch. For the watch, compile
 an explicit profile as described below. A button profile is not firmware.
 
-## Build a native Pack profile
+## Build a native button profile
 
-The same JSON can customize the three Pack control slots in a personal
-watch build or native Mac simulator build. Music, Stream, and Audio button
-slots are skipped in native builds for now. Pack slots can still use any
-action listed in the editor's GPStar picker.
+The same JSON can customize the fixed Pack, Music transport, Stream and
+Audio volume button slots in a personal watch or native desktop build.
+Use any action in the reviewed GPStar picker. Audio sliders, navigation,
+and Field Lock stay unchanged.
 
 After installing the exporter dependencies, run this from your checkout:
 
@@ -113,11 +113,17 @@ python tools/visual-editor/export_pack.py \
 Build with the normal [watch instructions](../../firmware/README.md#build--flash).
 Do not regenerate artwork a second time without the profile. Generate
 again without `--button-profile` and rebuild to restore stock actions.
-The profile keeps the Pack layout and Field Lock. The assigned action
+The profile keeps the original watch layout and Field Lock. The assigned action
 determines whether you tap or hold and still requires fresh status
 and a supported rig state. A caption identifies the assigned action
 even if you keep stock art. Use the browser simulator's profile import
 rather than `--browser-out` with this option.
+
+Maintainers can use `firmware/tests/fixtures/native-button-profile.json` as
+the profile, compile the [native desktop simulator](../../firmware/README.md#native-macos-simulator),
+then run its executable with `--smoke-profile`. This drives the rendered
+Music, Stream, and Audio buttons against the mock pack. Re-export stock art
+before running the default `--smoke` test.
 
 ## Build and review from a checkout
 

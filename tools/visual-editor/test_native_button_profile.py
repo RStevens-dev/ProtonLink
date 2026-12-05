@@ -34,13 +34,16 @@ class NativeButtonProfileTests(unittest.TestCase):
             [{"slot": "pack.start", "action": "start"}, {"slot": "pack.start", "action": "vent"}],
             [{"slot": "pack.start", "picture": "https://example.invalid/button.png"}],
             [{"slot": "pack.start", "picture": picture((411, 1))}],
-            [{"slot": "music.next", "action": "start"}],
         ):
             with self.subTest(buttons=buttons):
                 with self.assertRaises(ValueError):
                     parse_native_profile(profile(*buttons))
 
-    def test_explicit_profile_exports_fixed_pack_slots_and_state_art(self):
+    def test_accepts_supported_non_pack_profiles(self):
+        slots = parse_native_profile(profile({"slot": "music.next", "action": "start"}))
+        self.assertEqual(slots["music.next"]["action"], "start")
+
+    def test_explicit_profile_exports_fixed_slots_and_state_art(self):
         editor = Path(__file__).resolve().parent
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)
@@ -49,6 +52,8 @@ class NativeButtonProfileTests(unittest.TestCase):
                 {"slot": "pack.start", "picture": picture(), "action": "next"},
                 {"slot": "pack.stop", "action": "stream_slime"},
                 {"slot": "music.next", "action": "start"},
+                {"slot": "audio.master.up", "action": "previous", "picture": picture()},
+                {"slot": "stream.slime", "action": "stop", "picture": picture()},
             ))
             out, kit = path / "assets", path / "review.zip"
             args = [sys.executable, str(editor / "export_pack.py"), "--button-profile", str(source),
@@ -57,7 +62,6 @@ class NativeButtonProfileTests(unittest.TestCase):
                 args += ["--chromium", os.environ["PROTONLINK_TEST_CHROMIUM"]]
             process = subprocess.run(args, capture_output=True, text=True)
             self.assertEqual(process.returncode, 0, process.stderr)
-            self.assertIn("Skipped 1 non-Pack", process.stdout)
             self.assertIn("{PL_BIND_NEXT, PL_BIND_STREAM_SLIME, PL_BIND_DEFAULT}",
                           (out / "pl_pack_assets.h").read_text())
             controls = {x["id"]: x for x in json.loads((out / "pack-manifest.json").read_text())["controls"]}
@@ -71,6 +75,18 @@ class NativeButtonProfileTests(unittest.TestCase):
             self.assertNotIn("profile_action", controls["vent"])
             with Image.open(out / "pl_pack_start_normal.png") as image:
                 self.assertEqual(image.getpixel((image.width//2, image.height//2)), (247, 19, 160))
+            native = json.loads((out / "native-profile-manifest.json").read_text())["slots"]
+            self.assertEqual(native["music.next"]["rect"], [298,254,77,70])
+            self.assertEqual(native["music.next"]["hold_ms"], 1000)
+            self.assertEqual(native["audio.master.up"]["hold_ms"], 0)
+            self.assertTrue(native["stream.slime"]["custom_picture"])
+            other = (out / "pl_button_profile_assets.h").read_text()
+            self.assertIn("[PL_SLOT_MUSIC_NEXT] = PL_BIND_START", other)
+            self.assertIn("[PL_SLOT_AUDIO_MASTER_UP] = &pl_custom_audio_master_up", other)
+            self.assertIn("[PL_SLOT_STREAM_SLIME] = PL_BIND_STOP", other)
+            with Image.open(out / "profile-audio-master-up.png") as image:
+                self.assertEqual(image.size, tuple(native["audio.master.up"]["rect"][2:]))
+                self.assertEqual(image.getpixel((image.width//2,image.height//2)), (247,19,160))
             with ZipFile(kit) as archive:
                 self.assertEqual(archive.read("source/button-profile.json"), source.read_bytes())
                 data = json.loads(archive.read("manifest.json"))

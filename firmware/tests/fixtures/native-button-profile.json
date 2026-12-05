@@ -1,0 +1,10 @@
+{
+  "format": "protonlink-button-profile",
+  "version": 1,
+  "buttons": [
+    {"slot":"music.next","action":"start"},
+    {"slot":"music.music_stop","action":"next"},
+    {"slot":"stream.slime","action":"stop"},
+    {"slot":"audio.master.up","action":"next"}
+  ]
+}

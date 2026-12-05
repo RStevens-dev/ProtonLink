@@ -17,3 +17,17 @@ bool pl_pack_button_available(unsigned slot, pl_pack_binding_t binding,
 bool pl_pack_button_dispatch(unsigned slot, pl_pack_binding_t binding,
                             const protonlink_status_t *s, bool armed, bool busy,
                             unsigned elapsed_ms);
+
+typedef enum {
+    PL_SLOT_STREAM_PROTON, PL_SLOT_STREAM_STASIS, PL_SLOT_STREAM_SLIME, PL_SLOT_STREAM_MESON,
+    PL_SLOT_STREAM_SPECTRAL, PL_SLOT_STREAM_HALLOWEEN, PL_SLOT_STREAM_CHRISTMAS, PL_SLOT_STREAM_CUSTOM,
+    PL_SLOT_MUSIC_PREVIOUS, PL_SLOT_MUSIC_PLAY_PAUSE, PL_SLOT_MUSIC_MUSIC_STOP, PL_SLOT_MUSIC_NEXT,
+    PL_SLOT_AUDIO_MASTER_DOWN, PL_SLOT_AUDIO_MASTER_UP, PL_SLOT_AUDIO_EFFECTS_DOWN, PL_SLOT_AUDIO_EFFECTS_UP,
+    PL_SLOT_AUDIO_MUSIC_DOWN, PL_SLOT_AUDIO_MUSIC_UP, PL_SLOT_OTHER_COUNT
+} pl_profile_slot_t;
+
+unsigned pl_profile_action_hold(pl_pack_binding_t binding);
+bool pl_profile_action_available(pl_pack_binding_t binding, const protonlink_status_t *s,
+                                 bool armed, bool busy);
+bool pl_profile_action_dispatch(pl_pack_binding_t binding, const protonlink_status_t *s,
+                                bool armed, bool busy, unsigned elapsed_ms);
