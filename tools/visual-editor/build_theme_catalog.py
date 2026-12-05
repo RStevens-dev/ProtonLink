@@ -9,12 +9,11 @@ from pathlib import Path
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
-from build_alternate_packs import THEMES as EARLY, package_one, runtime_data
+from build_alternate_packs import package_one, runtime_data
 from build_requested_styles import THEMES as RETRO, renderer
-from build_creator_template import TEMPLATE, neutral_art
 
 HERE = Path(__file__).resolve().parent
-ALL = RETRO + EARLY + (TEMPLATE,)
+ALL = RETRO
 
 
 def webp(url):
@@ -61,8 +60,7 @@ def main():
         for theme in themes:
             build = args.work / theme.name
             if not args.reuse:
-                art = retro if theme in RETRO else neutral_art if theme == TEMPLATE else None
-                package_one(theme, args.work.resolve(), browser, args.chromium, design, artwork=art)
+                package_one(theme, args.work.resolve(), browser, args.chromium, design, artwork=retro)
             catalog_entry(theme, build, args.out)
         browser.close()
 

@@ -11,7 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
-from build_alternate_packs import THEMES as EARLY, package_one, verify_runtime_geometry
+from build_alternate_packs import package_one, verify_runtime_geometry
 from build_creator_template import TEMPLATE, neutral_art, package_template
 from build_editor_release import editor_html
 from build_requested_styles import THEMES as RETRO, renderer
@@ -163,11 +163,10 @@ def main():
         packs = {"original": original_pack(work, args.chromium)}
         browser = pw.chromium.launch(headless=True, executable_path=args.chromium)
         retro_art = renderer(browser)
-        for theme in RETRO + EARLY + (TEMPLATE,):
-            art = retro_art if theme in RETRO else neutral_art if theme == TEMPLATE else None
-            packs[theme.name] = package_one(theme, work, browser, args.chromium, design, artwork=art)
-        packs[TEMPLATE.name] = package_template(packs[TEMPLATE.name], work / TEMPLATE.name / "approved-assets.js",
-                                                out / TEMPLATE_ZIP)
+        for theme in RETRO:
+            packs[theme.name] = package_one(theme, work, browser, args.chromium, design, artwork=retro_art)
+        template = package_one(TEMPLATE, work, browser, args.chromium, design, artwork=neutral_art)
+        package_template(template, work / TEMPLATE.name / "approved-assets.js", out / TEMPLATE_ZIP)
         write_collection(out / COLLECTION_ZIP, packs, work)
         verify_downloads(browser, out, work)
         browser.close()

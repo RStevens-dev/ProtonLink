@@ -49,7 +49,7 @@ def main():
             "Keep the theme files beside it; no server or GPStar connection is required.\n\n"
             "Use Artwork preset to switch looks. Each theme has its own draft in this browser tab. "
             "Use Save project before closing the tab, then Open project to resume later. "
-            "Use Creator Template for a neutral starting point.\n\n"
+            "For a neutral starting point, download the separate ProtonLink-Theme-Template ZIP.\n\n"
             "For simulator and native exports, use the visual exporter from the ProtonLink checkout. "
             "This editor does not flash the watch or connect to equipment.\n"
         ))

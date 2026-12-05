@@ -9,7 +9,7 @@ don't need a watch or a GPStar connection to edit or preview artwork.
 | If you want to… | Download |
 | --- | --- |
 | Make a theme from scratch | **`ProtonLink-Theme-Template.zip`**. The neutral project includes editable SVGs, a 410 × 502 canvas, layout guides, and an offline editor. |
-| Remix an existing design | **`ProtonLink-Editable-Theme-Packs.zip`**. All eight presets have a project, a manifest, and a preview sheet. Alternates include SVG masters. Original Beta 1 uses editable layers and raster art. |
+| Remix an existing design | **`ProtonLink-Editable-Theme-Packs.zip`**. All four built-in presets have a project, a manifest, and a preview sheet. Alternates include SVG masters. Original Beta 1 uses editable layers and raster art. |
 
 Look for both ZIPs in [releases that include the theme kits](https://github.com/RStevens-dev/ProtonLink/releases).
 For development builds, get the **protonlink-editable-theme-kits** artifact
@@ -25,7 +25,7 @@ python tools/visual-editor/build_editable_theme_packs.py --out build/theme-kits
 
 Unzip **ProtonLink Visual Editor**, keep the JavaScript files next to
 `visual-editor.html`, and open the HTML file. **Artwork preset** switches
-between Original Beta 1, six alternates, and the Creator Template. Drafts
+between Original Beta 1 and the three retro looks. The blank Creator Template is a separate download, not a preset. Drafts
 stay separate while the tab is open. Choose **Save project** before closing
 the tab. When you save a built-in preset, its Audio Options art carries over
 unless you override it with `--audio-options` at export.
@@ -112,10 +112,10 @@ physical screen or whether it is easy to operate by touch.
 
 ## Original alternate artwork
 
-The [original alternate packs](https://github.com/RStevens-dev/ProtonLink/blob/dev/tools/visual-editor/ALTERNATE_THEMES.md)
-are Transit Dispatch, Cryogenic Response, and Containment Forge. The
-[retro packs](https://github.com/RStevens-dev/ProtonLink/blob/dev/tools/visual-editor/REQUESTED_STYLES.md)
-are Ghostbusters ’95 (MS Paint style), Slimed Style, and Digital Field '84.
+The [three retro packs](https://github.com/RStevens-dev/ProtonLink/blob/dev/tools/visual-editor/REQUESTED_STYLES.md)
+are Ghostbusters ’95 (MS Paint style), Slimed Style, and Digital Field ’84.
+The [previous alternates](https://github.com/RStevens-dev/ProtonLink/blob/dev/tools/visual-editor/ALTERNATE_THEMES.md)
+are no longer part of the built-in catalog or editable pack collection.
 Use the [creator template guide](https://github.com/RStevens-dev/ProtonLink/blob/dev/tools/visual-editor/CREATOR_TEMPLATE.md)
 to start from neutral artwork. Build the neutral ZIP on its own with:
 

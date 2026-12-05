@@ -209,7 +209,8 @@ test('watch artwork presets preserve page, controls, lock, and equipment state',
   await page.goto('http://127.0.0.1:8765/simulator/');
   const picker=page.locator('#watchTheme'), body=page.locator('#body');
   await expect(picker).toBeEnabled();
-  await expect(picker.locator('option')).toHaveCount(8);
+  await expect(picker.locator('option')).toHaveCount(4);
+  expect(await picker.locator('option').evaluateAll(options=>options.map(o=>o.value))).toEqual(['original','made-in-ms-paint','slimed-style','digital-field-84']);
   const before=await body.evaluate(el=>el.style.backgroundImage);
   await picker.selectOption('made-in-ms-paint');
   await expect(page.locator('#layoutStatus')).toHaveText('Ghostbusters ’95 · WATCH ARTWORK');
@@ -225,8 +226,6 @@ test('watch artwork presets preserve page, controls, lock, and equipment state',
   const equipment=await page.locator('#packData').innerText();
   for(const [id,label] of [
     ['slimed-style','Slimed Style'],['digital-field-84','Digital Field'],
-    ['transit-dispatch','Transit Dispatch'],['cryogenic-response','Cryogenic Response'],
-    ['containment-forge','Containment Forge'],['creator-template','Creator Template'],
   ]){
     await picker.selectOption(id);
     await expect(page.locator('#layoutStatus')).toContainText(label);
@@ -237,10 +236,21 @@ test('watch artwork presets preserve page, controls, lock, and equipment state',
     expect(await page.locator('#packData').innerText()).toEqual(equipment);
   }
   await page.reload();
-  await expect(picker).toHaveValue('creator-template');
-  await expect(page.locator('#layoutStatus')).toContainText('Creator Template');
+  await expect(picker).toHaveValue('digital-field-84');
+  await expect(page.locator('#layoutStatus')).toContainText('Digital Field');
   await expect(body).toHaveAttribute('data-page','native-field');
   expect(calls).toEqual([]);
+});
+
+test('a saved retired theme falls back to the original without loading retired assets', async ({page})=>{
+  const removed=['transit-dispatch','cryogenic-response','containment-forge','creator-template'];
+  const requests=[];
+  page.on('request',r=>{if(removed.some(id=>r.url().endsWith(`theme-${id}.js`)))requests.push(r.url());});
+  await page.addInitScript(()=>localStorage.setItem('protonlink.watch-artwork','containment-forge'));
+  await page.goto('http://127.0.0.1:8765/simulator/');
+  await expect(page.locator('#watchTheme')).toHaveValue('original');
+  await expect(page.locator('#layoutStatus')).toContainText('APPROVED ARTWORK');
+  expect(requests).toEqual([]);
 });
 
 test('failed watch artwork fetch keeps the original controls and selected theme', async ({page})=>{
@@ -257,13 +267,14 @@ test('failed watch artwork fetch keeps the original controls and selected theme'
 test('visual editor keeps each artwork draft while changing presets', async ({page})=>{
   await page.goto('http://127.0.0.1:8765/tools/visual-editor/index.html');
   const picker=page.locator('#editor-theme');
-  await expect(picker.locator('option')).toHaveCount(8);
+  await expect(picker.locator('option')).toHaveCount(4);
+  expect(await picker.locator('option').evaluateAll(options=>options.map(o=>o.value))).toEqual(['original','made-in-ms-paint','slimed-style','digital-field-84']);
   await picker.selectOption('made-in-ms-paint');
   await expect(page.locator('#notice')).toContainText('Artwork switched');
   const before=await page.evaluate(()=>project.themeArt.pack);
   expect(before).toMatch(/^data:image\/webp;base64,/);
   await page.evaluate(()=>{current().els[0].text='unsaved working draft'});
-  await picker.selectOption('creator-template');
+  await picker.selectOption('slimed-style');
   await expect(picker).toBeEnabled();
   expect(await page.evaluate(()=>project.themeArt.pack)).not.toBe(before);
   expect(await page.evaluate(()=>current().els[0].text)).not.toBe('unsaved working draft');

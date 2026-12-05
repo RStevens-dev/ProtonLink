@@ -9,7 +9,7 @@ ProtonLink puts the status, audio controls, and music of a compatible GPStar pro
 
 **Start with the simulator.** No equipment or account is needed for the public demo. The watch starts locked. On compatible gear, live controls require Field Lock to be off, fresh pack status, and support for the requested action.
 
-**What can I download today?** [2.0 Beta 1](https://github.com/RStevens-dev/ProtonLink/releases/tag/v2.0.0-beta.1) is a public prerelease. Source on `dev` has changes that aren't in that download. See [release status](docs/RELEASE_STATUS.md) for what's been tested.
+**What can I download today?** See [GitHub Releases](https://github.com/RStevens-dev/ProtonLink/releases) for the newest published beta. Code on `dev` can be newer than the latest download. See [release status](docs/RELEASE_STATUS.md) for what’s been tested.
 
 ## Choose your starting point
 
@@ -33,7 +33,7 @@ ProtonLink puts the status, audio controls, and music of a compatible GPStar pro
 
 ## Watch theme proof sheets
 
-All eight looks use the same Pack screen layout and controls. This sheet shows four of them without live readings.
+The four built-in looks use the same Pack screen layout and controls. This sheet shows them without live readings.
 
 ![Pack screen comparison: Original Beta 1, Ghostbusters ’95, Slimed Style, and Digital Field ’84](docs/images/theme-proof-sheet-01.webp)
 

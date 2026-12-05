@@ -6,10 +6,6 @@
     {id:"made-in-ms-paint", label:"Ghostbusters ’95"},
     {id:"slimed-style", label:"Slimed Style"},
     {id:"digital-field-84", label:"Digital Field ’84"},
-    {id:"transit-dispatch", label:"Transit Dispatch"},
-    {id:"cryogenic-response", label:"Cryogenic Response"},
-    {id:"containment-forge", label:"Containment Forge"},
-    {id:"creator-template", label:"Creator Template"},
   ].map(Object.freeze));
   const ids = new Set(presets.slice(1).map(p => p.id));
   const registered = new Map();

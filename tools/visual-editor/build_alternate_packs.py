@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Draw original artwork for the approved, fixed ProtonLink touch layout."""
-import argparse
 import base64
 from dataclasses import dataclass
 from html import escape
@@ -9,7 +8,6 @@ from pathlib import Path
 import subprocess
 import sys
 
-from playwright.sync_api import sync_playwright
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from theme_kit import SCREENS, slug
@@ -30,16 +28,6 @@ class Theme:
     edge: str
     accent: str
     ink: str
-
-
-THEMES = (
-    Theme("transit-dispatch", "Transit Dispatch", "NY / TD-84", "SUPERNATURAL RESPONSE DIV.",
-          "#254845", "#0a2224", "#25454c", "#80ab9e", "#ffcf72", "#fff1cc"),
-    Theme("cryogenic-response", "Cryogenic Response", "CR / FE-24", "LOW-TEMPERATURE RESPONSE",
-          "#28405f", "#0b1429", "#182744", "#78afdb", "#92def2", "#e8f6fc"),
-    Theme("containment-forge", "Containment Forge", "CF / MK-89", "CONTAINMENT ENGINEERING",
-          "#65382d", "#241414", "#3a282c", "#af7e67", "#ffae78", "#ffede0"),
-)
 
 
 class Art:
@@ -363,24 +351,3 @@ def package_one(theme, out, browser, chromium, design, artwork=None):
                          "Edit the SVG masters in source/editable-art; render to 410 × 502 PNG\n"
                          "before replacing screen art in the editor. Keep all named controls.\n")
     return pack
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--chromium", help="Use an installed Chromium executable")
-    parser.add_argument("--theme", choices=[t.name for t in THEMES], help="Build only this pack")
-    args = parser.parse_args()
-    out = args.out.resolve()
-    source = json.loads((HERE / "design.json").read_text())
-    themes = tuple(t for t in THEMES if args.theme in (None, t.name))
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, executable_path=args.chromium)
-        packs = [package_one(t, out, browser, args.chromium, source) for t in themes]
-        browser.close()
-    for p in packs:
-        print(p.name)
-
-
-if __name__ == "__main__":
-    main()
