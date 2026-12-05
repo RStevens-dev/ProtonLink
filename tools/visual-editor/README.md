@@ -102,7 +102,9 @@ Existing project JSON and standalone button profiles still work.
 On the Music page, **Layers** includes dedicated Stop, Mute, Repeat,
 and Shuffle slot buttons. They use the exact coordinates of the
 existing watch layout. Use **Search GPStar actions** in the inspector to
-find a reviewed command by name, group, or action ID.
+find a reviewed command by name, group, or action ID. **Search layers**
+filters the list by artwork name, slot, action, or display field without
+hiding anything on the watch. Press Escape to clear it.
 
 **Keep recovery copy** saves a recovery snapshot in your current browser.
 **Resume recovery copy** reopens it after a reload; it warns before

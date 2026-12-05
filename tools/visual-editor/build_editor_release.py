@@ -48,9 +48,11 @@ def main():
             "Unzip the whole archive, then open visual-editor.html in Chrome or Edge. "
             "Keep the theme files beside it; no server or GPStar connection is required.\n\n"
             "Use Artwork preset to switch looks. Each theme has its own draft in this browser tab. "
-            "Use Save project before closing the tab, then Open project to resume later. "
+            "Choose Save workshop bundle for one file that keeps your source art and simulator buttons together. "
+            "Choose Open project to resume editing. "
             "For a neutral starting point, download the separate ProtonLink-Theme-Template ZIP.\n\n"
-            "For simulator and native exports, use the visual exporter from the ProtonLink checkout. "
+            "Load that bundle with Load simulator buttons to rehearse offline. "
+            "For a custom watch firmware build, use the visual exporter from the ProtonLink checkout. "
             "This editor does not flash the watch or connect to equipment.\n"
         ))
         for asset in assets:

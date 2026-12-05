@@ -172,3 +172,21 @@ All passed.
 Next: search layers by visible label and binding; run the full one-file
 workflow from the actual offline editor ZIP instead of source alone;
 consider the remaining local Audio Options preset targets separately.
+
+## 9. Find layers and verify the actual download
+
+Candidates: searchable current-screen layers; a complete offline editor
+ZIP smoke path; coverage for the optional local Audio Options presets.
+Completed the first two. Layer search matches visible names, stable
+slot IDs, actions and bindings without hiding anything on the watch.
+Selection is retained and Escape clears the search.
+
+Checks: 131 Node tests; three native exporter tests; both actual native
+pointer variants; nine Chromium cases. The new package test builds and
+opens the real offline editor ZIP, picks Slimed Style, finds a fixed
+layer, assigns a reviewed action, saves and reopens the same workshop
+file, and observes zero HTTP requests. All passed.
+
+Next: add a visual preset gallery from the actual bundled art; exercise
+the standalone blank Creator Template ZIP; reset the layer search when
+navigating to a different screen.

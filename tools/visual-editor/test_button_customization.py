@@ -5,6 +5,10 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import io
 import re
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 import json
 from pathlib import Path
 from threading import Thread
@@ -363,6 +367,69 @@ class ButtonCustomizationTests(unittest.TestCase):
             expect(page.locator("#inspector input[type=number]:disabled")).to_have_count(0)
             tools.click()
             expect(page.locator("#inspector input[type=number]:disabled")).to_have_count(4)
+
+
+    def test_layer_filter_finds_action_and_binding_without_hiding_canvas(self):
+        with sync_playwright() as playwright:
+            page=playwright.chromium.launch().new_page(viewport={"width":1440,"height":950})
+            page.goto(EDITOR)
+            search=page.get_by_label("Search layers")
+            layers=page.locator("#layers button")
+            canvas_count=page.locator("#watch .el").count()
+            search.fill("pack.start")
+            expect(layers).to_have_count(1)
+            expect(layers).to_have_text("Start")
+            layers.click()
+            selected=page.locator("#watch .el.selected")
+            selection=selected.get_attribute("data-id")
+            search.fill("pack_status")
+            expect(layers).to_have_count(1)
+            expect(layers).to_contain_text("PACK ACTIVE")
+            expect(selected).to_have_attribute("data-id",selection)
+            search.fill("not present")
+            expect(layers).to_have_count(0)
+            expect(page.locator("#layerCount")).to_have_text("No layers match.")
+            expect(page.locator("#watch .el")).to_have_count(canvas_count)
+            search.press("Escape")
+            expect(search).to_have_value("")
+            self.assertGreater(layers.count(),1)
+
+    def test_packaged_offline_editor_rethemes_and_reopens_a_single_file(self):
+        with TemporaryDirectory() as folder, sync_playwright() as playwright:
+            temp=Path(folder)
+            output=temp/"ProtonLink-Visual-Editor.zip"
+            tool=Path(__file__).with_name("build_editor_release.py").resolve()
+            subprocess.run([sys.executable,str(tool),"--out",str(output)],check=True)
+            with ZipFile(output) as zip_file:
+                zip_file.extractall(temp/"editor")
+            html=(temp/"editor"/"visual-editor.html").as_uri()
+            page=playwright.chromium.launch().new_page(viewport={"width":1440,"height":950})
+            traffic=[]
+            page.route("http*://**",lambda route:(traffic.append(route.request.url),route.abort()))
+            page.goto(html)
+            preset=page.get_by_label("Artwork preset")
+            expect(preset.locator("option")).to_have_count(4)
+            preset.select_option("slimed-style")
+            expect(page.get_by_role("status")).to_contain_text("Artwork switched")
+            page.get_by_label("Search layers").fill("pack.start")
+            page.locator("#layers").get_by_role("button",name="Start",exact=True).click()
+            page.get_by_label("Search GPStar actions").fill("next track")
+            action=page.get_by_label("GPStar action (editor preview)")
+            action.select_option("next")
+            with page.expect_download() as saved:
+                page.get_by_role("button",name="Save workshop bundle").click()
+            path=Path(saved.value.path())
+            bundle=json.loads(path.read_text())
+            self.assertTrue(bundle["project"]["themeArt"]["pack"].startswith("data:image/"))
+            self.assertEqual(bundle["buttonProfile"]["buttons"],[{"slot":"pack.start","action":"next"}])
+            page.reload()
+            page.locator("#file").set_input_files(path)
+            expect(page.get_by_role("status")).to_have_text("Workshop bundle loaded.")
+            page.locator("#screens").get_by_role("button",name="Pack",exact=True).click()
+            page.get_by_label("Search layers").fill("pack.start")
+            page.locator("#layers").get_by_role("button",name="Start",exact=True).click()
+            expect(action).to_have_value("next")
+            self.assertEqual(traffic,[])
 
     def test_navigation_not_remappable_and_import_rejects_unknown_actions(self):
         with sync_playwright() as playwright:
