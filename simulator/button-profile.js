@@ -45,7 +45,7 @@ export function buttonAction(id,s) {
   }
   if(typeof id==='string'&&id.startsWith('sound_theme_')){
     const year=id.slice('sound_theme_'.length);
-    return themes.includes(year)?{label:'Select '+year+' pack sounds',intent:{type:'theme',value:year}}:null;
+    return themes.includes(year)?{label:'Set pack era to '+year,intent:{type:'theme',value:year}}:null;
   }
   if(Object.hasOwn(toggles,id)){
     const {label,type,field}=toggles[id];

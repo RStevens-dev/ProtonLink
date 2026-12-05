@@ -65,7 +65,7 @@ class ButtonCustomizationTests(unittest.TestCase):
             bounds = slot.evaluate(geometry)
             action = page.get_by_label("GPStar action (editor preview)")
             action.select_option("vent")
-            expect(page.locator("#inspector")).to_contain_text("1000 ms hold")
+            expect(page.locator("#inspector")).to_contain_text("Hold 1000 ms")
 
             png = io.BytesIO()
             Image.new("RGBA", (18, 37), (255, 0, 180, 127)).save(png, format="PNG")
@@ -163,7 +163,7 @@ class ButtonCustomizationTests(unittest.TestCase):
             expect(editor.locator("#inspector")).to_contain_text("Fixed 108 × 50 Music Mute slot")
             editor.locator("#layers").get_by_role("button",name="Play / pause",exact=True).click()
             editor.get_by_label("GPStar action (editor preview)").select_option("sound_theme_1989")
-            expect(editor.locator("#inspector")).to_contain_text("pack and wand must be idle")
+            expect(editor.locator("#inspector")).to_contain_text("Pack and wand both off and idle")
             editor.get_by_role("button",name="Customize Music Repeat slot").click()
             editor.get_by_label("GPStar action (editor preview)").select_option("sound_theme_2024")
             with editor.expect_download() as saved:
@@ -233,7 +233,7 @@ class ButtonCustomizationTests(unittest.TestCase):
             expect(sim.locator("#json")).to_contain_text('"musicCurrent": 502')
             expect(watch.locator('[data-act="mute"]')).to_have_count(0)
             sounds=watch.locator('[data-button-slot="music.play_pause"]')
-            expect(sounds).to_have_accessible_name("Select 1989 pack sounds")
+            expect(sounds).to_have_accessible_name("Set pack era to 1989")
             expect(sounds).to_have_attribute("title","Unsupported by this equipment profile")
             sim.get_by_role("button",name="Show developer tools").click()
             sim.get_by_role("button",name="Faults",exact=True).click()
@@ -243,7 +243,7 @@ class ButtonCustomizationTests(unittest.TestCase):
             sounds.click()
             expect(sim.locator("#json")).to_contain_text('"themeID": 3')
             expect(sounds).to_be_disabled()
-            expect(sounds).to_have_attribute("title","That sound theme is already selected")
+            expect(sounds).to_have_attribute("title","That pack era is already selected")
             pack = sim.locator('#physical button[data-physical="power"]')
             expect(pack).to_have_text("PACK · OFF")
             def begin_hold():
@@ -1070,6 +1070,89 @@ class EditorPagesTests(unittest.TestCase):
             "buffer": json.dumps(data).encode(),
         })
         expect(self.notice).to_contain_text(notice)
+
+    def test_command_gates_follow_the_assignment_in_source_and_packaged_entry_points(self):
+        for entry in (self.entry_point, EDITOR):
+            with self.subTest(entry=entry):
+                self.page.goto(entry)
+                self.screen("Music").click()
+                layers=self.page.locator("#layers")
+                layer=layers.get_by_role("button",name="Next track",exact=True)
+                layer.click()
+                selected=self.page.locator("#watch .el.selected")
+                slot=self.page.locator('#watch [data-id="'+selected.get_attribute("data-id")+'"]')
+                get_bounds="e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight]"
+                bounds=slot.evaluate(get_bounds)
+                command=self.page.get_by_label("GPStar action (editor preview)")
+                preview=self.page.locator("#preview")
+                states=self.page.get_by_label("Preview state")
+                gates=self.page.get_by_role("region",name="Automatic command gates")
+                def blocked(state, reason):
+                    states.select_option(state)
+                    expect(slot).to_have_attribute("aria-disabled","true")
+                    expect(slot).to_have_attribute("title",re.compile(reason,re.I))
+                    slot.press("Enter")
+                    expect(self.notice).to_contain_text(re.compile(reason,re.I))
+                    self.assertEqual(slot.evaluate(get_bounds),bounds)
+
+                for year in ("1984","1989","2021","2024"):
+                    layer.click()
+                    command.select_option("sound_theme_"+year)
+                    expect(gates).to_contain_text("Tap to activate.")
+                    expect(gates).to_contain_text("advertised era command")
+                    expect(gates).to_contain_text("Pack and wand both off and idle")
+                    self.assertEqual(gates.locator("input, select, button").count(),0)
+                    preview.click()
+                    expect(slot).to_have_accessible_name("Set pack era to "+year)
+                    for state,reason in (
+                        ("unsupported","does not advertise"),("pack_on","both the pack and wand off"),
+                        ("wand_on","both the pack and wand off"),("transition","idle equipment"),
+                        ("unknown","current era is unknown"),("current","already selected"),
+                    ):
+                        blocked(state,reason)
+                    states.select_option("pack_off")
+                    expect(slot).to_have_attribute("aria-disabled","false")
+                    slot.press("Enter")
+                    expect(self.notice).to_contain_text("SIMULATION: sound_theme_"+year)
+                    preview.click()
+
+                for action,state,reason,allowed in (
+                    ("start","pack_on","pack must be off","pack_off"),
+                    ("vent","pack_off","pack must be on to vent","pack_on"),
+                    ("stream_slime","stream_locked","does not report","pack_on"),
+                ):
+                    layer.click()
+                    command.select_option(action)
+                    expect(gates).to_contain_text("Hold 1000 ms")
+                    with self.page.expect_download() as saved:
+                        self.button("Save workshop bundle").click()
+                    bundle=json.loads(Path(saved.value.path()).read_text())
+                    self.assertEqual(bundle["buttonProfile"]["buttons"],[{"slot":"music.next","action":action}])
+                    preview.click()
+                    blocked(state,reason)
+                    if action=="stream_slime":
+                        blocked("stream_mode","compatible mode")
+                        blocked("pack_off","pack must be on to change streams")
+                        blocked("current","stream is already selected")
+                    else:
+                        blocked("transition","stable pack status")
+                    states.select_option(allowed)
+                    expect(slot).to_have_attribute("aria-disabled","false")
+                    slot.press("Enter")
+                    expect(self.notice).not_to_contain_text("SIMULATION: "+action)
+                    slot.focus()
+                    self.page.keyboard.down("Enter")
+                    try:
+                        expect(self.notice).to_contain_text("SIMULATION: "+action)
+                    finally:
+                        self.page.keyboard.up("Enter")
+                    self.assertEqual(slot.evaluate(get_bounds),bounds)
+                    preview.click()
+                self.button("Review buttons").click()
+                review=self.page.get_by_role("dialog",name="Button review")
+                expect(review).to_contain_text("Hold 1000 ms")
+                expect(review).to_contain_text("stream changes reported available")
+                review.get_by_role("button",name="Close review").click()
 
     def test_create_link_rename_remove_cancel_and_undo_redo(self):
         self.screen("Pack").click()

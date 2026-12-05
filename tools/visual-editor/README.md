@@ -153,9 +153,20 @@ many large pictures, the editor drops older artwork edits rather than
 letting memory grow without a limit. Save a workshop bundle for a copy
 you can reopen later.
 
-In the offline simulator, hover a disabled mapped button to see why it
-cannot run. Sound changes require idle pack and wand. Pack sounds are
-separate from the design of the watch screen.
+Assign a command and **Automatic command gates** lists what it needs. The
+hold, connection, and equipment rules follow the command, not the original
+button. In **Preview**, choose **Preview state** to test cases like Pack on,
+Wand on, and Command not advertised. **Ready** shows each action under its
+own eligible sample conditions. These are simulated samples; the watch
+checks real status and capabilities. In the offline simulator, hover a
+disabled mapped button for the reason.
+
+**Set pack era** supports 1984, 1989, 2021, and 2024 on equipment that
+advertises the corresponding command. The pack and wand must both be off
+and idle. Pack era does not change the watch artwork. Start needs the
+pack off; Stop and Vent need it on. Stream changes also need the pack on
+and a compatible state. Pack power, Vent and stream changes require a
+one-second hold, even when mapped to an ordinary tap button.
 
 ## Share editable source and proof in one ZIP
 

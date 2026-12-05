@@ -13,13 +13,14 @@ SIM = HERE.parents[1] / "simulator"
 def editor_html(neutral_project=None):
     """Generate editable HTML for the shared editor or a neutral, single-file kit."""
     source = (HERE / "index.html").read_text(encoding="utf-8")
-    helper = '<script src="../../simulator/workshop-archive.js"></script>'
-    if source.count(helper) != 1:
-        raise ValueError("Unexpected review archive script path")
-    helper_source = (SIM / "workshop-archive.js").read_text(encoding="utf-8")
-    if "</script" in helper_source.lower():
-        raise ValueError("Review archive helper cannot be safely embedded")
-    source = source.replace(helper, "<script>" + helper_source + "</script>")
+    for name in ("workshop-archive.js", "command-gates.js"):
+        helper = f'<script src="../../simulator/{name}"></script>'
+        if source.count(helper) != 1:
+            raise ValueError(f"Unexpected {name} script path")
+        helper_source = (SIM / name).read_text(encoding="utf-8")
+        if "</script" in helper_source.lower():
+            raise ValueError(f"{name} cannot be safely embedded")
+        source = source.replace(helper, "<script>" + helper_source + "</script>")
     script = '<script src="../../simulator/theme-catalog.js"></script>'
     if source.count(script) != 1:
         raise ValueError("Unexpected theme catalog path")

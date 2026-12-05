@@ -594,7 +594,7 @@ function mappedBlockReason(action) {
  const {type,value}=action.intent;
  if (!supportsControl(type,value))return 'Unsupported by this equipment profile';
  if (type==='theme'){
-   try {return commandPath(cached,action.intent)?'':'That sound theme is already selected';}
+   try {return commandPath(cached,action.intent)?'':'That pack era is already selected';}
    catch(error){return error.message;}
  }
  if (action.requiresTrack&&!validRange(s.first,s.last))return 'No equipment track range';

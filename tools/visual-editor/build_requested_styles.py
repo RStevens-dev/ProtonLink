@@ -279,7 +279,8 @@ def slime_art(base_href, screen):
 
 def renderer(browser):
     page = browser.new_page()
-    page.set_content((HERE / "index.html").read_text(encoding="utf-8"))
+    from build_editor_release import editor_html
+    page.set_content(editor_html())
     artwork, crops = page.evaluate("() => [starterArtwork, templateCrops]")
     page.close()
     atlas = Image.open(BytesIO(base64.b64decode(artwork.split(",",1)[1]))).convert("RGB")

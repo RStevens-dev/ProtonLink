@@ -1,16 +1,8 @@
 // Independent local simulation. No networking or equipment access.
+import './command-gates.js';
+export const {packNormal,packTransitionReady,packEraReady,canChangeStream,COMMAND_HOLD_MS}=globalThis.ProtonLinkCommandGates;
 export const initial = () => ({online:true,locked:true,pack:false,playing:false,paused:false,track:501,first:500,last:520,master:75,effects:80,music:70,muted:false,loop:false,shuffle:false,theme:"1984",stream:"Proton",smoke:false,vibration:true,direction:true,level:1,wand:true,wandPower:false,barrel:false,lid:true,ionArm:false,ramping:false,mode:"Upgraded",vgMode:true,cable:true,cyclotron:"Normal",temperature:"Normal",firing:false});
 export const streams=["Proton","Stasis","Slime","Meson","Spectral","Halloween","Christmas","Custom"];
-export function packNormal(s){
- return s.firing===false && s.lockout!==true && s.temperature==="Normal" && ["Normal","Active"].includes(s.cyclotron);
-}
-export function packTransitionReady(s){
- return packNormal(s) && (s.ramping===false || (s.ramping==null && s.mode==="Super Hero"));
-}
-export function canChangeStream(s){
- return s.pack===true && packNormal(s) && s.ramping===false && s.cable===true && s.vgMode===true &&
-   ["Upgraded","Super Hero"].includes(s.mode);
-}
 export const themes=["1984","1989","2021","2024"];
 const clamp=v=>Math.max(0,Math.min(100,v));
 export function dispatch(s,a) {
@@ -55,7 +47,7 @@ export function dispatch(s,a) {
  case "mute":return {...s,muted:!s.muted};
  case "loop":return {...s,loop:!s.loop};
  case "shuffle":return {...s,shuffle:!s.shuffle};
- case "theme":return normal&&!s.pack&&!s.wandPower&&!s.ramping&&themes.includes(a.value)?{...s,theme:a.value}:s;
+ case "theme":return packEraReady(s)&&themes.includes(a.value)?{...s,theme:a.value}:s;
  case "stream":return canChangeStream(s)&&streams.includes(a.value)?{...s,stream:a.value}:s;
  case "smoke":return normal&&(!a.value||a.confirmed)?{...s,smoke:!!a.value}:s;
  case "vibration":return normal?{...s,vibration:!s.vibration}:s;

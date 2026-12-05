@@ -472,7 +472,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, executable_path=args.chromium)
         page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
-        page.set_content((ROOT/"tools/visual-editor/index.html").read_text(encoding="utf-8"), wait_until="load")
+        page.set_content(editor_html(), wait_until="load")
         starter = page.evaluate("() => JSON.parse(JSON.stringify(project))")
         if review_source:
             page.route("http*://**", lambda route: route.abort())
