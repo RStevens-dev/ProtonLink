@@ -125,7 +125,10 @@ artwork. It works with Layers search and never hides the watch preview.
 **Download button PNG**, under the image controls, recovers the stored
 transparent PNG under a stable slot name such as
 `protonlink-music-next.png`. It downloads the stored image, not a screenshot
-or the cropped preview.
+or the cropped preview. Undo keeps the latest change reversible. If you replace
+many large pictures, the editor drops older artwork edits rather than
+letting memory grow without a limit. Save a workshop bundle for a copy
+you can reopen later.
 
 In the offline simulator, hover a disabled mapped button to see why it
 cannot run. Sound changes require idle pack and wand. Pack sounds are

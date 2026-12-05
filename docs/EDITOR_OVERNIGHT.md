@@ -431,3 +431,31 @@ Next: the profiling alternative reproduced a 19.2 MB JavaScript heap
 increase after 25 snapshots sharing a 728 KB image. Compare using reused
 immutable art strings, enforce a limit for truly distinct historical PNGs,
 or consider editor project serialization deduplication later.
+
+## 20. Keep Undo responsive with large artwork
+
+Three options from the profiling pass were sharing immutable artwork
+between snapshots, capping truly distinct old artworks, or redesigning
+portable serialization. This release keeps its portable format and
+implements the first two. Undo/Redo snapshots copy the editable structure
+without serializing the PNG for each property edit. Only distinct old
+PNGs count against the 8 MB Undo allowance, so older large image edits
+are trimmed first while the most recent change remains reversible.
+
+A controlled Chromium 133 probe took 25 snapshots of one 727,886-byte
+PNG. After forced garbage collection the previous heap increase was
+19,232,224 bytes and 85.7 ms; reusing the immutable strings reduced the
+same probe to 451,440 bytes and 10.3 ms. This is one reproducible workload,
+not a whole-editor speed estimate. A real 14-image upload case verifies
+the cap, the latest exact pixels surviving Undo/Redo, and bounded heap
+when editing a control repeatedly.
+
+Checks: 132 Node, eight exporter/proof, fifteen real Chromium, 25
+existing Playwright browser/installer, both stock and custom native
+pointer smoke. The editor-only snapshot change does not change the
+firmware command guards, branch CI configuration, or portable file format.
+
+Next QA candidates: demonstrate old/corrupt portable drafts recover
+without losing the on-screen work, verify a clean packaged handoff on
+the final review revision, or add an extra large-file recovery policy
+only if evidence shows the current guidance is insufficient.

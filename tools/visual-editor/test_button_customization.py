@@ -5,6 +5,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import base64
 import io
+import random
 import re
 import subprocess
 import sys
@@ -742,6 +743,53 @@ class ButtonCustomizationTests(unittest.TestCase):
             overflow=page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1")
             self.assertFalse(overflow,"The packaged mobile editor should not require horizontal page scrolling")
             self.assertEqual(traffic,[])
+
+    def test_repeated_large_art_replacements_keep_recent_undo_and_redo(self):
+        with sync_playwright() as playwright:
+            browser=playwright.chromium.launch()
+            page=browser.new_page(viewport={"width":1440,"height":950})
+            page.goto(EDITOR)
+            page.get_by_role("button",name="Music",exact=True).first.click()
+            layer=page.locator("#layers").get_by_role("button",name="Next track",exact=True)
+            layer.click()
+            selector="#watch .el.selected img"
+            image=page.locator(selector)
+            seen=[]
+            for i in range(14):
+                encoded=io.BytesIO()
+                noise=random.Random(221+i).randbytes(408*445*3)
+                Image.frombytes("RGB",(408,445),noise).save(encoded,format="PNG")
+                page.get_by_label("Button image",exact=True).set_input_files({
+                    "name":f"test-{i}.png","mimeType":"image/png","buffer":encoded.getvalue()})
+                if seen:
+                    expect(image).not_to_have_attribute("src",seen[-1])
+                else:
+                    expect(image).to_be_visible()
+                seen.append(image.get_attribute("src"))
+            self.assertEqual(len(set(seen)),14)
+            tracked=page.evaluate("""() => {
+              const current=collectPictures(project);
+              const old=new Set(history.flatMap(draft=>[...collectPictures(draft)]));
+              return {entries:history.length,bytes:[...old].filter(value=>!current.has(value))
+                .reduce((total,value)=>total+value.length,0)};
+            }""")
+            self.assertGreaterEqual(tracked["entries"],2)
+            self.assertLess(tracked["entries"],14)
+            self.assertLessEqual(tracked["bytes"],8_000_000)
+            page.locator("#undo").click()
+            layer.click()
+            expect(image).to_have_attribute("src",seen[-2])
+            page.locator("#redo").click()
+            layer.click()
+            expect(image).to_have_attribute("src",seen[-1])
+            # An unchanged image is shared across property edits, not serialized 25 times.
+            cdp=page.context.new_cdp_session(page)
+            cdp.send("HeapProfiler.collectGarbage")
+            before=cdp.send("Runtime.getHeapUsage")["usedSize"]
+            page.evaluate("() => { for(let i=0;i<25;i++)checkpoint(); }")
+            cdp.send("HeapProfiler.collectGarbage")
+            after=cdp.send("Runtime.getHeapUsage")["usedSize"]
+            self.assertLess(after-before,4_000_000)
 
     def test_navigation_not_remappable_and_import_rejects_unknown_actions(self):
         with sync_playwright() as playwright:
