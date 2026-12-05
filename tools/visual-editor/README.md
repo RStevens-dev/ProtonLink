@@ -21,6 +21,29 @@ after installing the [exporter dependencies](#build-and-review-from-a-checkout):
 python tools/visual-editor/build_editable_theme_packs.py --out build/theme-kits
 ```
 
+## Add or remove screens
+
+Use **Add screen** under **Screens**. Give the page a distinct name; the editor
+adds a header and navigation back to the built-in pages. Add your own layers
+or put a button on another page, then use its **Navigate to screen** setting
+to open your page in **Preview**. You don't need Advanced layout tools.
+
+Select a custom page to **Rename screen** or **Remove screen**. Renaming keeps
+existing links. Removing a page asks first if it contains layers or other
+pages link to it. Removal also clears those links and any actions on those
+same buttons so they don't unexpectedly become equipment controls.
+**Undo** restores the page, its layers and its links.
+
+Built-in pages cannot be deleted. You can **Hide optional screen** on
+**About** or **Presets** and bring it back under **Screens** with **Restore**.
+Routes to hidden pages stay in the project and are unavailable in Editor
+Preview until restored. Field Lock, Connection and other stock pages stay
+available.
+
+**Save project** or **Save workshop bundle** preserves your changes. Adding,
+renaming, removing or hiding screens changes only the Visual Editor and its
+preview, not the standalone simulator or the watch's installed layout.
+
 ## Switch built-in artwork
 
 Unzip **ProtonLink Visual Editor**, keep the JavaScript files next to

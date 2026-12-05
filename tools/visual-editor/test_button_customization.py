@@ -1015,6 +1015,198 @@ class ButtonCustomizationTests(unittest.TestCase):
                     del start[bad_field]
 
 
+class EditorPagesTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        folder = TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        root = Path(folder.name)
+        tool = Path(__file__).with_name("build_editor_release.py").resolve()
+        subprocess.run([sys.executable, str(tool), "--out", str(root / "editor.zip")], check=True)
+        with ZipFile(root / "editor.zip") as archive:
+            archive.extractall(root / "editor")
+        cls.entry_point = (root / "editor" / "visual-editor.html").as_uri()
+
+    def setUp(self):
+        playwright = sync_playwright().start()
+        self.addCleanup(playwright.stop)
+        chromium = os.environ.get("PROTONLINK_TEST_CHROMIUM")
+        self.browser = playwright.chromium.launch(**({"executable_path": chromium} if chromium else {}))
+        self.addCleanup(self.browser.close)
+        self.page = self.browser.new_page(viewport={"width": 1440, "height": 950})
+        self.errors, self.traffic = [], []
+        self.page.on("pageerror", lambda error: self.errors.append(str(error)))
+        self.page.route("http*://**", lambda route: (self.traffic.append(route.request.url), route.abort()))
+        self.page.goto(self.entry_point)
+        self.screens = self.page.locator("#screens")
+        self.notice = self.page.locator("#notice")
+
+    def tearDown(self):
+        self.assertEqual(self.errors, [])
+        self.assertEqual(self.traffic, [])
+
+    def button(self, label):
+        return self.page.get_by_role("button", name=label, exact=True)
+
+    def screen(self, label):
+        return self.screens.get_by_role("button", name=label, exact=True)
+
+    def change_name(self, label, name):
+        self.button(label).click()
+        dialog = self.page.get_by_role("dialog", name=label.removeprefix("+ "), exact=True)
+        name_edit = dialog.get_by_label("Screen name")
+        expect(name_edit).to_be_focused()
+        name_edit.fill(name)
+        name_edit.press("Enter")
+
+    def saved(self, label="Save project"):
+        with self.page.expect_download() as saved:
+            self.button(label).click()
+        return json.loads(Path(saved.value.path()).read_text())
+
+    def reopen(self, data, notice):
+        self.page.locator("#file").set_input_files({
+            "name": "saved.json", "mimeType": "application/json",
+            "buffer": json.dumps(data).encode(),
+        })
+        expect(self.notice).to_contain_text(notice)
+
+    def test_create_link_rename_remove_cancel_and_undo_redo(self):
+        self.screen("Pack").click()
+        self.change_name("+ Add screen", "pACk")
+        expect(self.page.locator("#screenFormError")).to_contain_text("reserved")
+        self.page.keyboard.press("Escape")
+        self.change_name("+ Add screen", "  My Workshop  ")
+        page = self.screen("My Workshop")
+        expect(page).to_be_focused()
+        stable_id = page.get_attribute("data-route")
+        self.assertRegex(stable_id, r"^page-[a-zA-Z0-9_-]+$")
+        self.button("Undo").click()
+        expect(page).to_have_count(0)
+        expect(self.screen("Pack")).to_have_attribute("aria-current", "true")
+        self.button("Redo").click()
+        expect(page).to_have_attribute("data-route", stable_id)
+        expect(page).to_have_attribute("aria-current", "true")
+        self.screen("Pack").click()
+        self.button("+ button").click()
+        choose_target = self.page.get_by_label("Navigate to screen", exact=True)
+        choose_target.select_option(label="My Workshop (editor only)")
+        self.button("▶ Preview").click()
+        self.page.locator("#watch").get_by_role("button", name="My Workshop", exact=True).press("Enter")
+        expect(page).to_have_attribute("aria-current", "true")
+        self.button("■ Edit").click()
+        self.change_name("Rename screen", "Parade setup")
+        expect(self.screen("Parade setup")).to_have_attribute("data-route", stable_id)
+        self.screen("Pack").click()
+        self.button("▶ Preview").click()
+        self.page.locator("#watch").get_by_role("button", name="Parade setup", exact=True).press("Enter")
+        expect(self.screen("Parade setup")).to_have_attribute("aria-current", "true")
+        self.button("■ Edit").click()
+        original = self.saved("Save workshop bundle")
+        self.reopen(original, "Workshop bundle loaded.")
+        expect(self.screen("Parade setup")).to_have_attribute("data-route", stable_id)
+        self.screen("Parade setup").click()
+        seen = []
+        def dismiss(dialog):
+            seen.append(dialog.message)
+            dialog.dismiss()
+        self.page.once("dialog", dismiss)
+        self.button("Remove screen").click()
+        self.assertIn("1 incoming link(s)", seen[0])
+        expect(self.screen("Parade setup")).to_be_visible()
+        self.page.once("dialog", lambda dialog: dialog.accept())
+        self.button("Remove screen").click()
+        expect(self.screen("Parade setup")).to_have_count(0)
+        expect(self.screen("About")).to_have_attribute("aria-current", "true")
+        self.assertFalse(any(layer.get("target") == stable_id
+            for screen in self.saved()["screens"] for layer in screen["els"]))
+        self.button("Undo").click()
+        expect(self.screen("Parade setup")).to_have_attribute("aria-current", "true")
+        restored = self.saved()
+        self.assertTrue(any(layer.get("target") == stable_id
+            for screen in restored["screens"] for layer in screen["els"]))
+        self.button("Redo").click()
+        expect(self.screen("Parade setup")).to_have_count(0)
+        expect(self.screen("About")).to_have_attribute("aria-current", "true")
+
+    def test_optional_hide_restore_keeps_stock_routes_and_persists(self):
+        for name in ("Field Lock", "Connection", "Pack"):
+            self.screen(name).click()
+            expect(self.button("Remove screen")).to_be_hidden()
+            expect(self.button("Hide optional screen")).to_be_hidden()
+        self.screen("About").click()
+        self.button("Hide optional screen").click()
+        expect(self.screen("About")).to_have_count(0)
+        self.screen("More").click()
+        self.button("▶ Preview").click()
+        link = self.page.locator("#watch").get_by_role("button", name="About", exact=True)
+        expect(link).to_have_attribute("aria-disabled", "true")
+        link.press("Enter")
+        expect(self.notice).to_contain_text("About is hidden")
+        expect(self.screen("More")).to_have_attribute("aria-current", "true")
+        self.button("■ Edit").click()
+        original = self.saved("Save workshop bundle")
+        stock = next(p for p in original["project"]["screens"] if p["name"] == "About")
+        self.assertTrue(stock["editorHidden"])
+        self.assertNotIn("pageId", stock)
+        self.assertTrue(any(e.get("target") == "About" for p in original["project"]["screens"] for e in p["els"]))
+        self.reopen(original, "Workshop bundle loaded.")
+        expect(self.screen("About")).to_have_count(0)
+        self.button("Restore About").click()
+        expect(self.screen("About")).to_have_attribute("aria-current", "true")
+        self.button("Undo").click()
+        expect(self.screen("About")).to_have_count(0)
+        self.button("Redo").click()
+        expect(self.screen("About")).to_have_attribute("aria-current", "true")
+        self.screen("More").click()
+        self.button("▶ Preview").click()
+        self.page.locator("#watch").get_by_role("button", name="About", exact=True).press("Enter")
+        expect(self.screen("About")).to_have_attribute("aria-current", "true")
+
+    def test_legacy_name_links_migrate_and_invalid_ids_leave_draft_intact(self):
+        project = self.saved()
+        page = {"name": "Legacy custom", "els": []}
+        project["screens"].append(page)
+        pack = next(s for s in project["screens"] if s["name"] == "Pack")
+        incoming = dict(next(e for e in pack["els"] if e["type"] == "button"),
+                        id="test_legacy_route", target=page["name"], text="Legacy route", action="next")
+        pack["els"].append(incoming)
+        self.reopen(project, "Project loaded.")
+        stable_id = self.screen("Legacy custom").get_attribute("data-route")
+        self.assertTrue(stable_id.startswith("page-"))
+        out = self.saved()
+        migrated = next(e for s in out["screens"] for e in s["els"] if e["id"] == incoming["id"])
+        self.assertEqual(migrated["target"], stable_id)
+        self.reopen(out, "Project loaded.")
+        expect(self.screen("Legacy custom")).to_have_attribute("data-route", stable_id)
+        out["screens"].append({"name": "Counterfeit", "els": [], "pageId": stable_id})
+        self.reopen(out, "Invalid or duplicate custom screen ID")
+        expect(self.screen("Counterfeit")).to_have_count(0)
+        expect(self.screen("Legacy custom")).to_have_attribute("data-route", stable_id)
+        out["screens"].pop()
+        next(s for s in out["screens"] if s["name"] == "Field Lock")["editorHidden"] = True
+        self.reopen(out, "Only an optional screen can be hidden")
+        expect(self.screen("Field Lock")).to_be_visible()
+        self.screen("Legacy custom").click()
+        self.page.once("dialog", lambda dialog: dialog.accept())
+        self.button("Remove screen").click()
+        cleared = next(e for s in self.saved()["screens"] for e in s["els"] if e["id"] == incoming["id"])
+        self.assertEqual((cleared["target"], cleared["action"]), ("", ""))
+
+    def test_mobile_add_remove_and_hide_presets(self):
+        self.page.set_viewport_size({"width": 390, "height": 850})
+        self.change_name("+ Add screen", "Night Shift")
+        expect(self.screen("Night Shift")).to_have_attribute("aria-current", "true")
+        self.assertFalse(self.page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"))
+        self.page.once("dialog", lambda dialog: dialog.accept())
+        self.button("Remove screen").click()
+        expect(self.screen("Night Shift")).to_have_count(0)
+        self.screen("Presets").click()
+        self.button("Hide optional screen").click()
+        self.button("Restore Presets").click()
+        expect(self.screen("Presets")).to_have_attribute("aria-current", "true")
+
+
 if __name__ == "__main__":
     unittest.main()
 

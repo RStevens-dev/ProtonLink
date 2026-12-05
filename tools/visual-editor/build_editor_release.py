@@ -57,6 +57,8 @@ def main():
             "Use Artwork preset to switch looks. Each theme has its own draft in this browser tab. "
             "Choose Save workshop bundle for one file that keeps your source art and simulator buttons together. "
             "Choose Open project to resume from JSON or a ProtonLink review ZIP. "
+            "Use Add screen, Rename screen, or Remove screen to prototype pages. "
+            "You can hide or restore About and Presets; page changes affect only the editor preview. "
             "For a neutral starting point, download the separate ProtonLink-Theme-Template ZIP.\n\n"
             "Load the JSON or review ZIP with Load simulator buttons to rehearse offline. "
             "From a checkout, tools/visual-editor/build_workshop_share.py bundles the Workshop and Pack proof in one ZIP. "
