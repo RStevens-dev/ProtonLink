@@ -59,6 +59,7 @@ def main():
             "Choose Open project to resume from JSON or a ProtonLink review ZIP. "
             "For a neutral starting point, download the separate ProtonLink-Theme-Template ZIP.\n\n"
             "Load the JSON or review ZIP with Load simulator buttons to rehearse offline. "
+            "From a checkout, tools/visual-editor/build_workshop_share.py bundles the Workshop and Pack proof in one ZIP. "
             "For a custom watch firmware build, use the visual exporter from the ProtonLink checkout. "
             "This editor does not flash the watch or connect to equipment.\n"
         ))

@@ -171,6 +171,12 @@ that control, even on a different watch screen. The report warns if an
 edit has no fixed slot or a new action still uses stock artwork. The action
 picker keeps keyboard focus and your search when you change the assignment.
 
+In the Editor Preview, Tab to a control and use Space or Enter. Keep
+the key held on actions that require a hold; releasing early, pressing
+Escape, or leaving the control cancels it. In the offline Simulator you
+can also hold a key to release Field Lock and operate remapped buttons.
+The keyboard path does not enable live equipment commands.
+
 Use **Preview → Preview state** to compare ready, Field Lock, link lost,
 request pending, or a long sample status. Assigned action captions appear
 over the art in preview so the stock lettering does not mislead. This

@@ -42,7 +42,7 @@ export function approvedMarkup(assets,page,ctx){
  switch(page){
  case "native-field":
   background="approved-field_lock";content=showConnection?text([126,33,100,24],"OFFLINE","approved-small")+connection([234,21,144,46]):text([126,33,250,24],watchStatus,"approved-small");
-  content+='<div id="approvedUnlock" class="approved-unlock" style="'+position(g.field_unlock[0])+'" aria-label="Hold to unlock"><span id="holdRing"></span></div>';
+  content+='<div id="approvedUnlock" class="approved-unlock" style="'+position(g.field_unlock[0])+'" aria-label="Hold to unlock"'+(ctx.liveMode?'':' role="button" tabindex="0" aria-description="Hold Space or Enter for two seconds"')+'><span id="holdRing"></span></div>';
   break;
  case "native-pack":{
   background="pack-background";

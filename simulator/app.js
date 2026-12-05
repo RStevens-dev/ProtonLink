@@ -131,7 +131,43 @@ function monitorSimulatedVent(){
 function render(){monitorSimulatedVent();observeField();renderPack();if(liveMode)paintLiveControls();if((quickHold&&!quickHold.done)||(liveMode&&hold)){renderLab();return;}if(volumeDrag){renderLab();return;}const authoritative=s;s={...cached,locked:authoritative.locked,online:authoritative.online&&cfg.gateway&&cfg.gatewayPower};watchRender();s=authoritative;renderLab();paintVolumes()}
 $("watch").addEventListener("click",e=>{const button=e.target.closest("button"),slot=button?.dataset.buttonSlot;if(slot){if(!button.disabled)runMapped(slot,false);return;}const a=button?.dataset.act;if(a==="connection"){lock();document.querySelector('[data-mobile="console"]')?.click();document.querySelector('[data-tab="connection"]').click();return}if(liveMode&&!liveControl)return;if(!a||s.locked)return;let [type,v,d]=a.split(":");if(type==="go"){cancelQuickHold();if(!approvedPages.includes(v))return;page=v;if(v==="library"){libraryFilter="all";librarySearch="";libraryOffset=Math.max(0,Math.floor((s.track-s.first)/7)*7)}render();return}if(type==="lock"){lock();return}if(type==="catalogsearch"){catalogDraft=librarySearch;page="catalog-search";render();return}if(type==="catalogtitle"){if(liveMode||!validRange(cached.first,cached.last)||!Number.isInteger(cached.track)||cached.track<cached.first||cached.track>cached.last)return;catalogTrack=cached.track;catalogDraft=trackTitle(trackStore.local,trackStore.synced,catalogTrack,cached.first);page="catalog-title";render();return}if(type==="catalogback"){page="library";render();return}if(type==="catalogcancel"){page=page==="catalog-search"?"library":"track-tools";render();return}if(type==="catalogapply"){const editor=$("approvedCatalogInput");if(editor)catalogDraft=editor.value;if(page==="catalog-search"){librarySearch=catalogDraft.trim().slice(0,80);libraryOffset=0;page="library";render();return}if(page==="catalog-title"&&!liveMode){if(!validRange(cached.first,cached.last)||catalogTrack<cached.first||catalogTrack>cached.last){catalogNotice="Track range changed; title not saved";}else{const title=catalogDraft.trim().slice(0,180);if(title)trackStore.local[catalogTrack]=title;else delete trackStore.local[catalogTrack];catalogNotice=saveTrackStore()?"Local title saved":"Storage unavailable; session only";refreshTrackManager();}page="track-tools";render();return}return}if(type==="catalogsync"){if(page!=="track-tools"||!linked(s,cfg)||!fresh(lastTelemetry)||pending||liveDiscoveryBusy)return;if(liveMode){catalogNotice="Reading device titles";readRealConfig().then(()=>{catalogNotice=$("liveMessage").textContent;render()})}else{syncTrackNames();catalogNotice=$("nameStatus").textContent;}render();return}if(type==="trackmanager"){if(!liveMode)openTrackManager();return}if(type==="fieldsetup"){document.querySelector('[data-mobile="console"]')?.click();document.querySelector('[data-tab="field"]').click();refreshField();return}if(type==="libraryfilter"){libraryFilter=libraryFilter==="all"?"favorites":"all";libraryOffset=0;render();return}if(type==="librarypage"){libraryOffset=Math.max(0,libraryOffset+7*Number(v));render();return}if(type==="starcurrent"){if(s.track>=s.first&&s.track<=s.last&&s.first>=500){fieldSettings.favorites=fieldSettings.favorites.includes(s.track)?fieldSettings.favorites.filter(id=>id!==s.track):[...fieldSettings.favorites,s.track];saveField();refreshField()}render();return}if(type==="sethome"){if(approvedOrder.includes(v)){approvedHome=v;try{localStorage.setItem("protonlink.beta.home",v)}catch{}}render();return}if(type==="swipenav"){fieldSettings.gestures=!fieldSettings.gestures;saveField();refreshField();render();return}if(type==="motion"){preferences.reduceMotion=!preferences.reduceMotion;savePrefs();render();return}if(type==="audiopreset"){applyAudio(presets[v]);return}if(type==="reduceaudio"){if(!linked(s,cfg)||s.locked||pending||volumeFlushing||Object.keys(volumeQueue).length)return;if(reducedAudio){const values=reducedAudio;reducedAudio=null;applyAudio(values)}else{reducedAudio=volumeSnapshot(cached);applyAudio(reduceAudio(reducedAudio))}render();return}let intent={type,value:v};if(type==="track"){intent.value=Number(v);if(page==="library"){const libraryPage=page;if(!s.online||!cfg.gateway||!cfg.gatewayPower||pending)return;sendIntent(intent).then(ok=>{if(ok&&!s.locked&&page===libraryPage){page="native-music";render()}});return}}if(type==="vol"){setVolume(v,(volumeQueue[v]?.target??cached[v])+Number(d));return}if(type==="power"&&!cached.pack&&readiness(cached,linked(s,cfg),fresh(lastTelemetry)).some(x=>!x[1])){note("Equipment not ready");return}if(liveMode&&["mute","loop","shuffle","smoke","vibration","direction","cable"].includes(type)){if(!["on","off"].includes(v)){if(compactPack()&&type==="mute"&&typeof cached.muted==="boolean"){askConfirm({type,value:!cached.muted});return}note("Unsupported equipment action");return}intent.value=v==="on";askConfirm(intent);return}if(["power","smoke","vent"].includes(type)){intent.value=type==="power"?!cached.pack:!cached.smoke;askConfirm(intent);return}sendIntent(intent)});
 $("watch").addEventListener("input",e=>{if(e.target.id==="approvedCatalogInput"&&!s.locked&&["catalog-search","catalog-title"].includes(page))catalogDraft=e.target.value;});
-$("watch").addEventListener("pointerdown",e=>{if(e.target.closest('[data-act="connection"],#approvedCatalogInput'))return;if(!s.locked){if(!fieldSettings.gestures||!approvedOrder.includes(page))return;if(!e.target.closest("button,input,select,[data-fader]")&&!confirmation)start={x:e.clientX,y:e.clientY,nav:true};return}if(!e.isPrimary||e.button!==0||hold||!linked(s,cfg))return;if(!approvedAssets)return;start={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);note("Keep holding…");const ring=$("holdRing");if(ring){ring.style.transition="width 2s linear";ring.getBoundingClientRect();ring.style.width="100%"}hold=setTimeout(()=>{hold=null;start=null;if(!linked(s,cfg)){lock();return}s=dispatch(s,{type:"unlock"});cached={...s};page=approvedHome;note("Controls unlocked");local("Field Lock released · no equipment command");render()},2000)});
+function beginFieldHold(){
+ note("Keep holding…");const ring=$("holdRing");
+ if(ring){ring.style.transition="width 2s linear";ring.getBoundingClientRect();ring.style.width="100%";}
+ hold=setTimeout(()=>{
+   const target=start?.fieldKey ? start.el : null;
+   hold=null;start=null;
+   if(!linked(s,cfg)||(target&&(liveMode||!target.isConnected||document.activeElement!==target))){lock();return;}
+   s=dispatch(s,{type:"unlock"});cached={...s};page=approvedHome;
+   note("Controls unlocked");local("Field Lock released · no equipment command");render();
+   if(target){const watch=$("watch");watch.tabIndex=-1;watch.focus({preventScroll:true});}
+ },2000);
+}
+function cancelKeyboardFieldHold(){
+ if(!hold||!start?.fieldKey)return;
+ clearTimeout(hold);hold=null;start=null;
+ const ring=$("holdRing");
+ if(ring){ring.style.transition="none";ring.style.width="0%";}
+ note("Hold for 2 seconds");
+}
+$("watch").addEventListener("keydown",e=>{
+ const el=e.target.closest("#approvedUnlock");
+ if(!el||liveMode)return;
+ if(e.key==="Escape"&&start?.fieldKey){e.preventDefault();cancelKeyboardFieldHold();return;}
+ if(![" ","Enter"].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey)return;
+ e.preventDefault();
+ if(e.repeat||!s.locked||!linked(s,cfg)||!approvedAssets||hold)return;
+ start={el,fieldKey:e.key};
+ beginFieldHold();
+});
+$("watch").addEventListener("keyup",e=>{
+ if(start?.fieldKey===e.key){e.preventDefault();cancelKeyboardFieldHold();}
+});
+$("watch").addEventListener("focusout",e=>{
+ if(start?.fieldKey&&e.target===start.el)cancelKeyboardFieldHold();
+});
+window.addEventListener("blur",cancelKeyboardFieldHold);
+$("watch").addEventListener("pointerdown",e=>{if(e.target.closest('[data-act="connection"],#approvedCatalogInput'))return;if(!s.locked){if(!fieldSettings.gestures||!approvedOrder.includes(page))return;if(!e.target.closest("button,input,select,[data-fader]")&&!confirmation)start={x:e.clientX,y:e.clientY,nav:true};return}if(!e.isPrimary||e.button!==0||hold||!linked(s,cfg))return;if(!approvedAssets)return;start={x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);beginFieldHold()});
 $("watch").addEventListener("pointermove",e=>{if(e.isPrimary&&hold&&start&&Math.hypot(e.clientX-start.x,e.clientY-start.y)>15){clearTimeout(hold);hold=null;note("Hold cancelled");watchRender()}});
 $("watch").addEventListener("pointerup",e=>{if(!e.isPrimary)return;if(!s.locked&&start?.nav){const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(fieldSettings.gestures&&Math.abs(dx)>45&&Math.abs(dy)<50){const order=approvedOrder;if(!order.includes(page))return;page=order[(Math.max(0,order.indexOf(page))+(dx<0?1:order.length-1))%order.length];render()}return}if(hold){clearTimeout(hold);hold=null;note("Hold for 2 seconds");watchRender()}start=null});
 $("watch").addEventListener("pointercancel",e=>{if(e.isPrimary&&s.locked)lock()});
@@ -590,6 +626,37 @@ function heldAllowed(a){if(a.startsWith("stream:")){const value=a.slice(7);retur
 function heldIntent(a){return a.startsWith("stream:")?{type:"stream",value:a.slice(7),confirmed:true}:quickIntent(a)}
 function quickLink(){return (!liveMode||liveControl)&&!s.locked&&s.online&&cfg.gateway&&cfg.gatewayPower&&!replaying}
 function quickCommandAllowed(a){return quickLink()&&!pending&&fresh(lastTelemetry)&&(a!=="on"||!liveMode||readiness(cached,linked(s,cfg),fresh(lastTelemetry)).every(x=>x[1]))&&quickAllowed({...cached,online:true,locked:false},a)&&quickAllowed(s,a)}
+// Keyboard holds are only available for remapped offline simulation controls.
+$("watch").addEventListener("keydown",e=>{
+ const el=e.target.closest('button[data-button-slot][data-mapped-hold]');
+ if(!el||liveMode||!approvedAssets)return;
+ if(e.key==='Escape'&&quickHold?.key){e.preventDefault();cancelQuickHold();return;}
+ if(![' ','Enter'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey)return;
+ e.preventDefault();
+ if(e.repeat||quickHold||el.disabled||confirmation||volumeDrag)return;
+ const slot=el.dataset.buttonSlot, action=mappedSlot(slot)?.action;
+ if(!action?.quick||!mappedAllowed(action))return;
+ const q={el,key:e.key,done:false};
+ quickHold=q;
+ el.classList.add("holding");
+ q.timer=setTimeout(()=>{
+   if(quickHold!==q)return;
+   if(liveMode||!el.isConnected||document.activeElement!==el){cancelQuickHold();return;}
+   q.done=true;
+   runMapped(slot,true);
+   if(quickHold===q)cancelQuickHold();
+ },COMMAND_HOLD_MS);
+},true);
+$("watch").addEventListener("keyup",e=>{
+ const el=e.target.closest('button[data-button-slot][data-mapped-hold]');
+ if(!el||liveMode||![' ','Enter'].includes(e.key))return;
+ e.preventDefault();
+ if(quickHold?.key===e.key)cancelQuickHold();
+},true);
+$("watch").addEventListener("focusout",e=>{
+ if(quickHold?.key&&quickHold.el===e.target)cancelQuickHold();
+});
+window.addEventListener("blur",()=>{if(quickHold?.key)cancelQuickHold();});
 $("watch").addEventListener("pointerdown",e=>{const el=e.target.closest("[data-quick],[data-button-slot][data-mapped-hold]");if(!el||s.locked||!approvedAssets||el.disabled||confirmation||volumeDrag||quickHold||!e.isPrimary||e.button!==0)return;const slot=el.dataset.buttonSlot;const action=slot?mappedSlot(slot)?.action?.quick:el.dataset.quick;if(!action||(!slot&&!["native-pack","native-stream"].includes(page))||!heldAllowed(action))return;e.preventDefault();e.stopImmediatePropagation();start=null;const q={a:action,el,pointer:e.pointerId,x:e.clientX,y:e.clientY,done:false};quickHold=q;el.setPointerCapture(e.pointerId);el.classList.add("holding");q.timer=setTimeout(()=>{if(quickHold!==q)return;q.done=true;if(slot)runMapped(slot,true);else if(heldAllowed(action))sendIntent(heldIntent(action))},COMMAND_HOLD_MS)},true);
 $("watch").addEventListener("pointermove",e=>{const q=quickHold;if(!q||q.pointer!==e.pointerId)return;e.stopImmediatePropagation();if(Math.hypot(e.clientX-q.x,e.clientY-q.y)>18){cancelQuickHold();render()}},true);
 $("watch").addEventListener("pointerup",e=>{const q=quickHold;if(!q||q.pointer!==e.pointerId)return;e.preventDefault();e.stopImmediatePropagation();cancelQuickHold();render()},true);

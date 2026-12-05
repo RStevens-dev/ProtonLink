@@ -520,3 +520,31 @@ and maximum-art desktop pointer smoke, with 95,499 extra art bytes.
 Next: build and emulate the exact overnight head from that same maximum-
 art ZIP; improve keyboard operation for guarded rehearsal buttons if
 needed; or test more cross-browser legacy file compatibility.
+
+## 23. Verify real ZIP-built firmware and keyboard-only rehearsal
+
+The exact cycle-22 app at `8479bb212bf5fbd1ce05d96a65017e051dee7c3c`
+was built with ESP-IDF v5.4.3 using its generated max-art review ZIP as
+the Native input, then run on esp-emu 1.4.0. The ESP32-S3 app was
+4,130,736 bytes with 63,568 bytes remaining in the unchanged partition.
+SHA-256 `bc60237ae615327d69cd5af98852e410090d54f06c41119315d01d1a812d4b20`.
+All five real emulated frames were captured, and Music was identical
+before and after holding its reassigned control while offline.
+
+The next usability choices were fixing Editor keyboard hold parity,
+making Field Lock and mapped holds accessible in the offline Simulator,
+or doing another catalog expansion. Implemented the first two. Editor's
+original volume shortcuts now use the currently mapped hold requirement
+instead of bypassing it. In the offline Simulator, keyboard unlocking
+keeps focus on the watch container rather than a command, so repeating
+the held key does not activate the first control. Release, Escape, or blur cancels a hold. Mapped actions recheck
+freshness and availability at completion; Field Lock still checks the
+virtual link. The live path
+does not gain new keyboard command triggers.
+
+Actual Chromium cases verify short press, Escape/blur, offline blocking,
+complete hold, focus, unchanged bounds, and zero bridge calls. The first
+Editor test matched mixer status elements as well as the speech notice;
+scoped the assertion to the notice and repeated. A final exact-head
+native build and offline screenshot run are performed for the handoff.
+Physical testing and release/merge remain outside this branch.

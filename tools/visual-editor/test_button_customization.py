@@ -873,6 +873,102 @@ class ButtonCustomizationTests(unittest.TestCase):
             self.assertEqual((record["action"],record["hold_ms"],record["fit"]),("mute_toggle",0,"cover"))
             self.assertTrue(record["custom_picture"])
 
+    def test_keyboard_editor_hold_never_shortcuts_a_reassigned_volume_key(self):
+        with sync_playwright() as playwright:
+            browser=playwright.chromium.launch()
+            page=browser.new_page(viewport={"width":1440,"height":950})
+            page.goto(EDITOR)
+            page.locator("#screens").get_by_role("button",name="Audio",exact=True).click()
+            page.get_by_label("Search layers").fill("audio.master.up")
+            page.locator("#layers button").click()
+            page.get_by_label("GPStar action (editor preview)").select_option("start")
+            page.locator("#preview").click()
+            mapped=page.locator("#watch").get_by_role("button",name="Start pack",exact=True)
+            expect(mapped).to_have_attribute("tabindex","0")
+            expect(mapped).to_have_attribute("aria-description","Hold Space or Enter for 1000 milliseconds.")
+            shape=mapped.evaluate("n => [n.offsetLeft,n.offsetTop,n.offsetWidth,n.offsetHeight]")
+            mapped.focus()
+            page.keyboard.down("Space")
+            expect(mapped.locator(".progress")).to_be_visible()
+            page.keyboard.up("Space")
+            page.wait_for_timeout(1050)
+            expect(page.locator("#notice")).not_to_contain_text("SIMULATION: start")
+
+            mapped.focus()
+            page.keyboard.down("Enter")
+            expect(mapped.locator(".progress")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(mapped.locator(".progress")).to_have_count(0)
+            page.wait_for_timeout(1050)
+            page.keyboard.up("Enter")
+            expect(page.locator("#notice")).not_to_contain_text("SIMULATION: start")
+
+            state=page.get_by_label("Preview state")
+            state.select_option("offline")
+            expect(mapped).to_have_attribute("aria-disabled","true")
+            mapped.focus()
+            page.keyboard.press("Space")
+            expect(page.locator("#notice")).to_contain_text("No fresh equipment status")
+            expect(mapped.locator(".progress")).to_have_count(0)
+
+            state.select_option("ready")
+            mapped.focus()
+            page.keyboard.down("Space")
+            expect(page.locator("#notice")).to_have_text("SIMULATION: start — no command sent")
+            page.keyboard.up("Space")
+            self.assertEqual(mapped.evaluate("n => [n.offsetLeft,n.offsetTop,n.offsetWidth,n.offsetHeight]"),shape)
+            expect(mapped).to_be_focused()
+
+    def test_offline_simulator_mapped_hold_works_from_keyboard_without_live_transport(self):
+        with sync_playwright() as playwright, serve_simulator() as url:
+            browser=playwright.chromium.launch()
+            page=browser.new_page(viewport={"width":1440,"height":950})
+            traffic=[]
+            page.route("**/bridge/**",lambda route:(traffic.append(route.request.url),route.abort()))
+            page.goto(url)
+            profile={"format":"protonlink-button-profile","version":1,
+                     "buttons":[{"slot":"music.next","action":"start"}]}
+            page.locator("#simButtonProfile").set_input_files({
+                "name":"test.json","mimeType":"application/json","buffer":json.dumps(profile).encode()})
+            expect(page.locator("#simButtonProfileStatus")).to_contain_text("loaded")
+            unlock=page.get_by_role("button",name="Hold to unlock",exact=True)
+            expect(unlock).to_have_attribute("tabindex","0")
+            unlock.focus()
+            page.keyboard.press("Space")
+            expect(unlock).to_be_visible()
+            page.keyboard.down("Enter")
+            mapped=page.locator('#watch [data-button-slot="music.next"]')
+            expect(mapped).to_be_visible()
+            expect(page.locator("#watch")).to_be_focused()
+            page.keyboard.up("Enter")
+            pack=page.locator('#physical button[data-physical="power"]')
+            expect(mapped).to_have_accessible_name("Hold to Start pack")
+            expect(pack).to_have_text("PACK · OFF")
+
+            def begin():
+                page.locator("#poll").evaluate("n=>n.click()")
+                mapped.focus()
+                page.keyboard.down("Space")
+                expect(mapped).to_have_class(re.compile(r"\bholding\b"))
+
+            begin()
+            page.keyboard.up("Space")
+            expect(mapped).not_to_have_class(re.compile(r"\bholding\b"))
+            page.wait_for_timeout(1050)
+            expect(pack).to_have_text("PACK · OFF")
+
+            begin()
+            page.locator("#focusWatch").focus()
+            expect(mapped).not_to_have_class(re.compile(r"\bholding\b"))
+            page.wait_for_timeout(1050)
+            page.keyboard.up("Space")
+            expect(pack).to_have_text("PACK · OFF")
+
+            begin()
+            expect(pack).to_have_text("PACK · ON")
+            page.keyboard.up("Space")
+            self.assertEqual(traffic,[])
+
     def test_navigation_not_remappable_and_import_rejects_unknown_actions(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()
