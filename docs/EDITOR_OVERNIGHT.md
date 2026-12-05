@@ -459,3 +459,33 @@ Next QA candidates: demonstrate old/corrupt portable drafts recover
 without losing the on-screen work, verify a clean packaged handoff on
 the final review revision, or add an extra large-file recovery policy
 only if evidence shows the current guidance is insufficient.
+
+## 21. Verify the standalone review handoff
+
+No new product behavior in this pass. The review options were an actual
+standalone-package handoff, a backward-compatibility rehearsal, and a real
+browser recovery failure check. All three passed:
+
+- Opened a newly built offline Visual Editor ZIP in Chromium, without network.
+  The four bundled looks and Pack rehearsal remain available. The Pack
+  proof sheet shows Ready, Field Lock, Link lost, Request pending, and
+  Long status for an example remapped button. These are editor states,
+  not photographs, a running watch, or live equipment results.
+- Generated an older editable project and direct profile in the real
+  pre-overnight packaged editor at `52970a13a932`. The current packaged
+  editor reopened the PNG and action with the older Fit default, then
+  reopened its own one-file Workshop with Fill/Crop. The offline simulator
+  loaded the old profile without a bridge. The current Native exporter
+  compiled its Music Next → Vent assignment in the same 77 × 70 target,
+  with the required one-second hold.
+- Reached Chromium's real local storage quota. The editor warned the
+  replacement was not saved, kept the previously saved recovery copy
+  byte-for-byte, and still exported the latest large artwork and new
+  assignment in a portable Workshop.
+
+The ZIP is an editor-only review build, not a firmware image or release.
+Its runtime includes the validated edits through cycle 20; nothing was
+published or merged. The branch-only GitHub Native CI evidence is still
+the exact `9dcb27211a22` result recorded above. Bench verification for
+connected GPStar versions, battery/PMIC, and physical display and touch
+remains separate.
