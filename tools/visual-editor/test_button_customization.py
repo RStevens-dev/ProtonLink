@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Exercise the offline editor in Chromium, with no GPStar transport."""
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
 from pathlib import Path
+from threading import Thread
 import unittest
 
 from PIL import Image
@@ -10,6 +14,26 @@ from playwright.sync_api import expect, sync_playwright
 
 
 EDITOR = Path(__file__).with_name("index.html").resolve().as_uri()
+
+
+
+@contextmanager
+def serve_simulator():
+    root = Path(__file__).resolve().parents[2]
+
+    class SilentServer(SimpleHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            pass
+
+    handler = partial(SilentServer, directory=str(root))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/simulator/"
+        finally:
+            server.shutdown()
+            thread.join()
 
 
 class ButtonCustomizationTests(unittest.TestCase):
@@ -67,6 +91,72 @@ class ButtonCustomizationTests(unittest.TestCase):
             slot.click(delay=1100)
             expect(page.get_by_role("status")).to_have_text("SIMULATION: vent — no command sent")
             self.assertEqual(http, [])
+
+
+    def test_exported_profile_controls_simulator_without_live_transport(self):
+        with sync_playwright() as playwright, serve_simulator() as url:
+            browser = playwright.chromium.launch()
+            editor = browser.new_page(viewport={"width": 1440, "height": 950})
+            editor.goto(EDITOR)
+            editor.get_by_role("button", name="Music", exact=True).first.click()
+            editor.locator("#layers").get_by_role("button", name="Next track", exact=True).click()
+            editor.get_by_label("GPStar action (editor preview)").select_option("start")
+            png = io.BytesIO()
+            Image.new("RGBA", (22, 17), (249, 34, 189, 210)).save(png, format="PNG")
+            editor.get_by_label("Button image", exact=True).set_input_files(
+                {"name": "start.png", "mimeType": "image/png", "buffer": png.getvalue()})
+
+            with editor.expect_download() as saved:
+                editor.get_by_role("button", name="Export simulator buttons").click()
+            path = Path(saved.value.path())
+            data = json.loads(path.read_text())
+            self.assertEqual(data["format"], "protonlink-button-profile")
+            self.assertEqual(data["buttons"][0]["slot"], "music.next")
+            self.assertNotIn("rect", data["buttons"][0])
+
+            sim = browser.new_page(viewport={"width": 1440, "height": 950})
+            bridge = []
+            sim.route("**/bridge/**", lambda r: (bridge.append(r.request.url), r.abort()))
+            sim.goto(url)
+            watch = sim.locator("#watch")
+            unlock = sim.locator("#approvedUnlock")
+            unlock.click(delay=2100)
+            original = watch.locator('[data-act="next"]')
+            expect(original).to_be_visible()
+            def position_within_watch(control):
+                box, frame = control.bounding_box(), watch.bounding_box()
+                return (box["x"] - frame["x"], box["y"] - frame["y"], box["width"], box["height"])
+            old_box = position_within_watch(original)
+            sim.locator("#simButtonProfile").set_input_files(path)
+            expect(sim.locator("#simButtonProfileStatus")).to_contain_text("loaded")
+            expect(unlock).to_be_visible()
+            expect(watch.locator('[data-button-slot="music.next"]')).to_have_count(0)
+
+            unlock.click(delay=2100)
+            mapped = watch.locator('[data-button-slot="music.next"]')
+            expect(mapped).to_be_visible()
+            expect(mapped.locator("img")).to_be_visible()
+            self.assertEqual(position_within_watch(mapped), old_box)
+            expect(mapped).to_have_accessible_name("Hold to Start pack")
+            pack = sim.locator('#physical button[data-physical="power"]')
+            expect(pack).to_have_text("PACK · OFF")
+            mapped.click(delay=110)
+            expect(pack).to_have_text("PACK · OFF")
+            mapped.click(delay=1100)
+            expect(pack).to_have_text("PACK · ON")
+            expect(mapped).to_be_disabled()
+            expect(watch.locator('[data-act="next"]')).to_have_count(0)
+
+            sim.locator('[data-tab="connection"]').click()
+            sim.locator("#connectReal").click()
+            expect(sim.locator("#liveMessage")).to_contain_text("Clear the offline button profile")
+            self.assertEqual(bridge, [])
+
+            sim.locator("#clearButtonProfile").click()
+            expect(unlock).to_be_visible()
+            unlock.click(delay=2100)
+            expect(original).to_be_visible()
+            self.assertEqual(position_within_watch(original), old_box)
 
     def test_navigation_not_remappable_and_import_rejects_unknown_actions(self):
         with sync_playwright() as playwright:

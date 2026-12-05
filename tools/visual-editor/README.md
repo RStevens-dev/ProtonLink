@@ -78,9 +78,22 @@ the replacement. **Save project** keeps the picture with your editable JSON.
 Use **GPStar action (editor preview)** to try a different Pack, Music, or
 Stream action on a prop button. Navigation and Field Lock still work as
 before. Switch to **Preview** and press or hold the button to see which
-action it would send. The preview never contacts your pack. The saved
-override is editor-only for now: a theme export does not rebind the
-standalone simulator or watch. The current artwork exporter captures
+action it would send. The preview never contacts your pack. To try your buttons on the simulator's virtual pack:
+
+1. In the editor choose **Export simulator buttons** to save
+   `protonlink-buttons.json`.
+2. In the [browser simulator](https://rstevens-dev.github.io/ProtonLink/),
+   choose **Load simulator buttons** above the watch and open that file.
+3. The watch returns to **Field Lock**. Hold to unlock, then try your
+   buttons. Pack, Music, Stream, and Audio volume slots keep their
+   original hit areas. The assigned action determines whether you tap
+   or hold.
+4. Select **Clear button profile** to restore the stock buttons, or
+   reload the simulator. Live connection is blocked while the profile
+   is active.
+
+A profile is only for the offline simulator; it is not firmware and
+does not remap a physical watch. The existing artwork export captures
 replacement button pictures for the Pack screen.
 
 ## Build and review from a checkout

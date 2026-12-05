@@ -9,13 +9,26 @@ const streams=["Proton","Stasis","Slime","Meson","Spectral","Halloween","Christm
 const streamColors=["#f18b53","#65cfff","#80dd70","#e9c558","#b49af3","#f8a14a","#ff6256","#ef9bd8"];
 const position=([x,y,w,h])=>"left:"+x+"px;top:"+y+"px;width:"+w+"px;height:"+h+"px";
 const text=(r,value,cls="",extra="")=>'<div class="approved-text '+cls+'" style="'+position(r)+';'+extra+'">'+esc(String(value??"--"))+'</div>';
-const button=(r,label,action,options={})=>{
+const originalButton=(r,label,action,options={})=>{
  const attrs=options.hold?'data-quick="'+esc(action)+'"':'data-act="'+esc(action)+'"';
  const art=options.image?' style="--approved-normal:url('+options.image+');--approved-pressed:url('+options.pressed+');'+position(r)+'"':' style="'+position(r)+'"';
  return '<button type="button" class="approved-hit '+(options.image?'approved-command ':'')+(options.visible?'approved-visible ':'')+(options.lockCaption?'approved-lock-caption ':'')+(options.menu?'approved-menu ':'')+(options.selected?'approved-selected':'')+'" '+attrs+art+' aria-label="'+esc(label)+'"'+(options.disabled?' disabled':'')+'>'+(options.visible?esc(label):'')+(options.hold?'<span class="approved-progress"></span>':'')+'</button>';
 };
 export function approvedMarkup(assets,page,ctx){
  const {s,can,holdAllowed,trackTitle,link,busy,readOnly,volumeQueue,reduced}=ctx;
+ const button=(r,label,action,options={})=>{
+  const match=ctx.mappedSlot?.(options.slot);
+  if (!match)return originalButton(r,label,action,options);
+  const mapped=match.action, hold=mapped?Boolean(mapped.quick):options.hold;
+  const disabled=mapped?!match.allowed:options.disabled;
+  const binding=mapped?'data-button-slot="'+esc(options.slot)+'"'+(hold?' data-mapped-hold':''):
+    (options.hold?'data-quick':'data-act')+'="'+esc(action)+'"';
+  const name=mapped?(hold?'Hold to ':'')+mapped.label:label;
+  const picture=match.picture?'<img alt="" draggable="false" src="'+esc(match.picture)+'">':'';
+  return '<button type="button" class="approved-hit approved-profile-button'+(options.selected&&!mapped?' approved-selected':'')+'" '+binding+' style="'+position(r)+'" aria-label="'+esc(name)+'"'+
+    (disabled?' disabled':'')+'>'+picture+(mapped||!picture?'<span class="approved-profile-caption">'+esc(name)+'</span>':'')+
+    (hold?'<span class="approved-progress"></span>':'')+'</button>';
+ };
  const g=assets.geometry,p=assets.pack,img=assets.images,online=!!s.online;
  const ready=link&&!s.locked&&!busy&&!readOnly;
  const enabled=(type,value)=>ready&&can(type,value);
@@ -38,7 +51,7 @@ export function approvedMarkup(assets,page,ctx){
     text([x,y+h+2,w,19],!online?"LINK LOST":busy?"SYNCING":ready?"LINKED":"READ ONLY","approved-small approved-center");
   ["start","stop","vent"].forEach((name,i)=>{
    const action=["on","off","vent"][i],ok=holdAllowed(action);
-   content+=button(p.controls[name],"Hold to "+name,action,{hold:true,disabled:!ok,image:img["pl_pack_"+name+"_"+(ok?"normal":"disabled")],pressed:img["pl_pack_"+name+"_pressed"]});
+   content+=button(p.controls[name],"Hold to "+name,action,{slot:"pack."+name,hold:true,disabled:!ok,image:img["pl_pack_"+name+"_"+(ok?"normal":"disabled")],pressed:img["pl_pack_"+name+"_pressed"]});
   });
   content+=nav(dockNames.map(n=>p.controls[n]));break;
  }
@@ -50,7 +63,7 @@ export function approvedMarkup(assets,page,ctx){
      '<div class="approved-channel-name">'+k.toUpperCase()+'</div><strong>'+(known?v:"--")+'</strong>'+
      '<div class="approved-meter" data-fader="'+k+'" data-horizontal="true" role="slider" tabindex="'+(enabled("vol")&&known?0:-1)+'" aria-label="'+k+' volume" aria-disabled="'+! (enabled("vol")&&known)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+(known?v:0)+'">'+Array.from({length:10},()=>'<i></i>').join("")+'<span></span></div></div>';
   });
-  g.audio_keys.forEach((r,i)=>content+=button(r,(i%2?"Raise ":"Lower ")+channels[Math.floor(i/2)],"vol:"+channels[Math.floor(i/2)]+":"+(i%2?5:-5),{disabled:!enabled("vol")}));
+  g.audio_keys.forEach((r,i)=>content+=button(r,(i%2?"Raise ":"Lower ")+channels[Math.floor(i/2)],"vol:"+channels[Math.floor(i/2)]+":"+(i%2?5:-5),{slot:"audio."+channels[Math.floor(i/2)]+"."+(i%2?"up":"down"),disabled:!enabled("vol")}));
   content+='<div class="approved-volume-note" id="volumeStatus" style="'+position([20,399,370,18])+'"></div>'+nav(g.audio_dock,true);break;
  case "native-music":
   background="approved-music";content=text([126,33,250,24],watchStatus,"approved-small")+
@@ -62,7 +75,7 @@ export function approvedMarkup(assets,page,ctx){
    const action=ctx.liveMode?type+":"+(value?"off":"on"):type;
    content+=button(g.music_toggles[i],["MUTE","REPEAT","SHUFFLE"][i]+(value==null?" --":value?" ON":" OFF"),action,{visible:true,disabled:!enabled(type)||value==null});
   });
-  ["prev",s.playing?"pause":"play","stop","next"].forEach((type,i)=>content+=button(g.music_transport[i],["PREVIOUS",s.playing?(s.paused?"RESUME":"PAUSE"):"PLAY","STOP","NEXT"][i],type,{visible:true,disabled:!enabled(type)||(i===2&&!s.playing)||!s.first}));
+  ["prev",s.playing?"pause":"play","stop","next"].forEach((type,i)=>content+=button(g.music_transport[i],["PREVIOUS",s.playing?(s.paused?"RESUME":"PAUSE"):"PLAY","STOP","NEXT"][i],type,{slot:"music."+["previous","play_pause","music_stop","next"][i],visible:true,disabled:!enabled(type)||(i===2&&!s.playing)||!s.first}));
   content+=button(g.music_library[0],"Track list","go:library")+nav(g.music_dock);break;
  case "library":{
   const menu=(r,label,act,disabled=false,selected=false)=>button(r,label,act,{visible:true,menu:true,disabled,selected});
@@ -126,7 +139,7 @@ export function approvedMarkup(assets,page,ctx){
  case "native-stream":
   background="approved-stream";content=text([126,33,250,24],watchStatus,"approved-small");
   {const [x,y,w,h]=g.stream_header[0];const i=streams.indexOf(s.stream);content+=text([x+4,y+1,w-8,h-6],online?(s.stream||"UNKNOWN").toUpperCase():"LINK LOST","approved-crt", "color:"+(streamColors[i]||"#91a6ac"));}
-  streams.forEach((value,i)=>content+=button(g.stream_buttons[i],"Hold to select "+value,"stream:"+value,{hold:true,disabled:!holdAllowed("stream:"+value),selected:online&&s.stream===value}));
+  streams.forEach((value,i)=>content+=button(g.stream_buttons[i],"Hold to select "+value,"stream:"+value,{slot:"stream."+value.toLowerCase(),hold:true,disabled:!holdAllowed("stream:"+value),selected:online&&s.stream===value}));
   content+=nav(g.stream_dock);break;
  case "native-audio-options":
   background="approved-audio_options";content=text([126,33,250,24],watchStatus,"approved-small");

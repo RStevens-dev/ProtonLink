@@ -125,6 +125,13 @@
 #watch button.approved-command.holding{background:var(--approved-pressed) center/100% 100% no-repeat}
 #watch button.approved-selected{outline:2px solid #8bd89f;outline-offset:-3px}
 #watch button.approved-visible{display:flex;align-items:center;justify-content:center}
+#simButtonProfileStatus{min-height:1.3em}
+#watch button.approved-profile-button{overflow:hidden;background:#080b08;color:#e3ffe3}
+#watch button.approved-profile-button:disabled{background:#171c17;color:#a1a9a1}
+#watch button.approved-profile-button:disabled img{filter:brightness(.48) grayscale(1)}
+#watch button.approved-profile-button img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#watch .approved-profile-caption{position:relative;display:block;background:#080b08df;color:inherit;font-size:10px;line-height:1.1;padding:2px 3px;pointer-events:none}
+#watch .approved-profile-button:has(img) .approved-profile-caption{position:absolute;bottom:10px;left:0;right:0}
 #watch .approved-progress{position:absolute;bottom:5px;left:10px;height:4px;width:0;background:#edc261;pointer-events:none}
 #watch .holding .approved-progress{width:calc(100% - 20px);transition:width 1s linear}
 #watch .approved-unlock{touch-action:none;cursor:pointer}
