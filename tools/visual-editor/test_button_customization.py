@@ -74,6 +74,7 @@ class ButtonCustomizationTests(unittest.TestCase):
                 "img => [img.naturalWidth, img.naturalHeight]"), [18, 37])
 
             page.get_by_label("Button image fit").select_option("cover")
+            expect(page.get_by_label("Button image fit")).to_be_focused()
             expect(slot.locator("img")).to_have_css("object-fit", "cover")
             self.assertEqual(slot.bounding_box(), bounds)
             page.get_by_role("button", name="Restore this button to original").click()
@@ -146,6 +147,8 @@ class ButtonCustomizationTests(unittest.TestCase):
             menu=editor.get_by_label("GPStar action (editor preview)")
             expect(menu.locator("option")).to_have_count(2)
             menu.select_option("next")
+            expect(menu).to_be_focused()
+            expect(editor.get_by_label("Search GPStar actions")).to_have_value("next track")
             expect(editor.locator("#inspector")).to_contain_text("Fixed 108 × 50 Music Mute slot")
             with editor.expect_download() as saved:
                 editor.get_by_role("button", name="Save workshop bundle").click()
@@ -164,6 +167,11 @@ class ButtonCustomizationTests(unittest.TestCase):
             editor.get_by_role("button", name="Music", exact=True).first.click()
             editor.get_by_role("button", name="Customize Music Stop slot").click()
             expect(editor.get_by_label("GPStar action (editor preview)")).to_have_value("shuffle_toggle")
+            editor.get_by_role("button", name="Audio", exact=True).first.click()
+            editor.get_by_role("button", name="Review buttons").click()
+            editor.get_by_role("dialog", name="Button review").get_by_role("button",name="music.music_stop",exact=False).click()
+            expect(editor.locator("#watch .el.selected")).to_have_attribute("data-id","fixed-music-stop")
+            expect(editor.get_by_label("GPStar action (editor preview)")).to_be_focused()
             profile["music.music_stop"]["action"]="vent"
             editor.locator("#file").set_input_files({
                 "name": "bad-workshop.json", "mimeType": "application/json",
@@ -271,6 +279,13 @@ class ButtonCustomizationTests(unittest.TestCase):
             expect(dialog).to_contain_text("pack.start · Vent pack · Hold 1000 ms · Stock artwork")
             expect(dialog).to_contain_text("Check that the action label is easy to read")
             page.get_by_role("button", name="Close review").click()
+            page.get_by_role("button",name="Music",exact=True).first.click()
+            page.get_by_role("button", name="Review buttons").click()
+            dialog.get_by_role("button",name="pack.start",exact=False).click()
+            expect(dialog).not_to_be_visible()
+            expect(page.locator("#screenTitle")).to_have_text("Pack")
+            expect(selected).to_have_attribute("data-id",slot.get_attribute("data-id"))
+            expect(page.get_by_label("GPStar action (editor preview)")).to_be_focused()
             page.locator("#preview").click()
             state = page.get_by_label("Preview state")
             expect(slot.locator('.review-action-caption')).to_have_text('Hold · Vent pack')

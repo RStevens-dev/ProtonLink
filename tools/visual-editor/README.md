@@ -123,8 +123,10 @@ an explicit profile as described below. A button profile is not firmware.
 ## Review before export
 
 Choose **Review buttons** for each changed slot's assigned action, tap or
-hold requirement, and stock or custom art. The report warns if an edit
-has no fixed slot or a new action still uses stock artwork.
+hold requirement, and stock or custom art. Select a row to jump right to
+that control, even on a different watch screen. The report warns if an
+edit has no fixed slot or a new action still uses stock artwork. The action
+picker keeps keyboard focus and your search when you change the assignment.
 
 Use **Preview → Preview state** to compare ready, Field Lock, link lost,
 request pending, or a long sample status. Assigned action captions appear

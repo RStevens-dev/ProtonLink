@@ -505,27 +505,27 @@ function makeMusicSlot(slot){
 const WORKSHOP_BYTES=16_000_000, BUTTON_PROFILE_BYTES=8_000_000;
 const inlineLayerPicture=/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/]+={0,2}$/i;
 function buttonRecords(p){
-  const buttons=[],used=new Set();
+  const buttons=[],locations=new Map();
   let skipped=0;
-  function add(slot,e) {
+  function add(slot,e,screenName) {
     const action=mappedEquipmentAction(e);
     const picture=knownButtonPicture(e.buttonPicture)?e.buttonPicture:null;
     if (!action&&!picture) return;
     if (!slot) {skipped++;return;}
-    if (used.has(slot)) throw Error('Duplicate button slot '+slot+'.');
-    used.add(slot);
+    if (locations.has(slot)) throw Error('Duplicate button slot '+slot+'.');
+    locations.set(slot,{screen:screenName,id:e.id});
     buttons.push({slot,...(action?{action}:{}),...(picture?{picture}:{}),
       ...(picture&&e.buttonPictureFit==='cover'?{fit:'cover'}:{})});
   }
-  for(const page of p.screens)for(const e of page.els)add(propSlot(page,e),e);
+  for(const page of p.screens)for(const e of page.els)add(propSlot(page,e),e,page.name);
   for(const slot of Object.keys(FIXED_MUSIC)){
     const fixed=p.fixedButtons?.[slot];
-    if(fixed)add(slot,fixed);
+    if(fixed)add(slot,fixed,'Music');
   }
   buttons.sort((a,b)=>a.slot.localeCompare(b.slot));
   const profile={format:'protonlink-button-profile',version:1,buttons};
   if(new Blob([JSON.stringify(profile)]).size>BUTTON_PROFILE_BYTES)throw Error('Button profile exceeds 8 MB. Use smaller images.');
-  return {profile,skipped};
+  return {profile,skipped,locations};
 }
 function exportButtonProfile() {
   try{
@@ -639,6 +639,18 @@ function paintButtonPicture(n,e) {
   frame.append(image);
   n.append(frame);
 }
+function renderButtonInspector(e,focusId){
+  const keep=element()===e&&!preview;
+  const query=keep?$('button-action-search')?.value:'';
+  render();
+  if(!keep)return;
+  const search=$('button-action-search');
+  if(search&&query){
+    search.value=query;
+    search.dispatchEvent(new Event('input'));
+  }
+  $(focusId)?.focus({preventScroll:true});
+}
 function buttonCustomization(root,e) {
   if (e.type !== 'button') return;
   const heading = document.createElement('h3');
@@ -651,6 +663,7 @@ function buttonCustomization(root,e) {
   };
   root.append(heading);
   const art = document.createElement('button');
+  art.id='button-picture-picker';
   art.textContent = knownButtonPicture(e.buttonPicture) ? 'Replace button image' : 'Upload button image';
   const picker = document.createElement('input');
   picker.type = 'file';
@@ -678,7 +691,7 @@ function buttonCustomization(root,e) {
       if (draft !== project || !(draft.screens.some(page => page.els.includes(e)) || fixedMusicEls(draft).includes(e))) return;
       checkpoint();
       e.buttonPicture = picture;
-      render();
+      renderButtonInspector(e,'button-picture-picker');
       say('Button art updated. The hit area did not change.');
     } catch { say('Could not decode that button image.'); }
     finally { image?.close(); }
@@ -687,7 +700,7 @@ function buttonCustomization(root,e) {
   if (knownButtonPicture(e.buttonPicture)) {
     const remove = document.createElement('button');
     remove.textContent = 'Restore original button artwork';
-    remove.onclick = () => { checkpoint(); delete e.buttonPicture; delete e.buttonPictureFit; render(); };
+    remove.onclick = () => { checkpoint(); delete e.buttonPicture; delete e.buttonPictureFit; renderButtonInspector(e,'button-picture-picker'); };
     root.append(remove);
   }
 
@@ -701,7 +714,7 @@ function buttonCustomization(root,e) {
       checkpoint();
       if(fit.value==='cover')e.buttonPictureFit='cover';
       else delete e.buttonPictureFit;
-      render();
+      renderButtonInspector(e,'button-picture-fit');
     };
     root.append(fitLabel,fit);
   }
@@ -713,7 +726,7 @@ function buttonCustomization(root,e) {
       delete e.buttonPicture;
       delete e.buttonPictureFit;
       delete e.buttonCommand;
-      render();
+      renderButtonInspector(e,'button-command');
       say('Original artwork and action restored. Undo can recover your edit.');
     };
     root.append(reset);
@@ -763,7 +776,7 @@ function buttonCustomization(root,e) {
     checkpoint();
     if (choice) e.buttonCommand = choice;
     else delete e.buttonCommand;
-    render();
+    renderButtonInspector(e,'button-command');
   };
   root.append(searchLabel,search,label,select);
   const mapped = mappedEquipmentAction(e);
@@ -875,6 +888,16 @@ function updatePreviewState(node,e){
   }
 }
 
+function showReviewedButton(target,dialog){
+  if(!target)return;
+  dialog.close();
+  screen=target.screen;
+  selected=target.id;
+  preview=false;
+  $('layerSearch').value='';
+  render();
+  $('button-command')?.focus({preventScroll:true});
+}
 function reviewButtons(){
   const target=$('reviewResults'), dialog=$('reviewDialog');
   target.replaceChildren();
@@ -885,7 +908,7 @@ function reviewButtons(){
     return text;
   };
   try {
-    const {profile,skipped}=buttonRecords(project);
+    const {profile,skipped,locations}=buttonRecords(project);
     line('p',profile.buttons.length+' fixed button'+(profile.buttons.length===1?'':'s')+' customized.');
     if(!profile.buttons.length)line('p','Nothing to export to the simulator yet. Choose a fixed equipment button to start.');
     if(skipped)line('p',skipped+' editor-only change'+(skipped===1?'':'s')+' will not transfer to the simulator or watch.');
@@ -893,8 +916,12 @@ function reviewButtons(){
     for(const row of profile.buttons){
       const item=document.createElement('li');
       const hold=minimumHold(row.action);
-      item.textContent=row.slot+' · '+(row.action?labelForAction(row.action)+' · '+(hold?'Hold '+hold+' ms':'Tap'):'Original action and trigger')+
+      const jump=document.createElement('button');
+      jump.type='button';
+      jump.textContent=row.slot+' · '+(row.action?labelForAction(row.action)+' · '+(hold?'Hold '+hold+' ms':'Tap'):'Original action and trigger')+
         ' · '+(row.picture?(row.fit==='cover'?'Custom artwork · fill and crop':'Custom artwork · fit'):'Stock artwork');
+      jump.onclick=()=>showReviewedButton(locations.get(row.slot),dialog);
+      item.append(jump);
       list.append(item);
     }
     if(profile.buttons.some(row=>row.action&&!row.picture))

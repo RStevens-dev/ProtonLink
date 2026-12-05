@@ -256,3 +256,31 @@ physical device was contacted.
 Next: keep keyboard focus during common Inspector edits; make Button Review
 jump to a listed control; and consider an optional view of only changed
 button layers as the alternative third improvement.
+
+## 13. Keep your place while reviewing and editing
+
+From the previous version, the three small problems were losing keyboard
+focus and the search text after assigning an action, having to find a
+listed control manually after reviewing it, and not being able to isolate
+changed layers. The first two are fixed: selecting an action keeps focus
+and the filter; selecting a row in Button Review opens that exact control,
+on its own screen, with keyboard focus on the action picker. Review uses
+the same validated slot index that builds the portable profile.
+
+Checks: 131 Node, five exporter, ten real Chromium cases (Pack across
+screens, fixed Music Stop, retained focus and query), and both compiled
+desktop watch smoke paths. An initial test-edit script matched a test line
+twice; corrected the test patch and reran the complete suite.
+
+Also linked the exact maximum-art firmware at `da138600db4c` with official
+ESP-IDF v5.4.3. The unsigned ESP32-S3 app was 4,130,208 of 4,194,304 bytes
+(64,096 bytes free, unchanged partition). Binary SHA-256:
+`cc503bca13bf66d226aa9442c7b1199618c85e00928e4b7a7f64cc1f4199692b`.
+Using Espressif esp-emu 1.4.0 with mocked FT6146 touch, unlocked the
+local Field Lock and captured the 410×502 Music screen showing all custom
+Music art and the offline Link Lost state. Physical hardware, connection
+credentials, and PMIC/battery were not part of this run.
+
+Next: isolate changed layers, let creators recover a normalized button PNG
+with a stable name, and consider a batch inventory export as the third
+alternative.
