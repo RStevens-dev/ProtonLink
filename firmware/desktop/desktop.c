@@ -508,6 +508,17 @@ static int run_profile_smoke(void)
     if(!press_button("PREVIOUS",100) || !protonlink_snapshot(&s) || s.music!=music_before-5 || s.track!=501) {
         fprintf(stderr,"Reassigned volume step used the wrong channel or original track action\n"); return 1;
     }
+    const int effects_before=s.effects;
+    const uint32_t music_options=s.option_values;
+    lv_obj_t *effects_label=find_visible_label(lv_screen_active(),"EFFECTS DOWN");
+    lv_area_t key_rect;
+    if(!effects_label) return 1;
+    lv_obj_get_coords(lv_obj_get_parent(effects_label),&key_rect);
+    touch((key_rect.x1+key_rect.x2)/2,(key_rect.y1+key_rect.y2)/2,true,100);
+    touch((key_rect.x1+key_rect.x2)/2,(key_rect.y1+key_rect.y2)/2,false,350);
+    if(!protonlink_snapshot(&s) || s.effects!=effects_before-5 || s.option_values!=music_options) {
+        fprintf(stderr,"Reassigned Music option dispatched its original setting or wrong channel\n"); return 1;
+    }
     if(!press_button("MORE",100) || !press_button("STREAM",100) ||
        !find_visible_label(lv_screen_active(),"STOP PACK") ||
        !press_button("Slime Tether",100) || !protonlink_snapshot(&s) || !s.pack_on ||

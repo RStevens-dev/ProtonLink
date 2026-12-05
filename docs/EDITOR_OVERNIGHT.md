@@ -154,3 +154,21 @@ All passed.
 
 Next: add search to the growing reviewed action picker, expose the
 three fixed Music option buttons as target slots, and add layer search.
+
+## 8. Find reviewed actions and use every fixed Music option slot
+
+Candidates: action search, repurpose the actual Mute/Repeat/Shuffle
+buttons in Music, and layer search. Completed the first two. Action search
+matches a reviewed action's name, ID or group. The fixed Music options
+appear in the editor at their real native rectangles. Unmodified controls
+retain normal behavior, and replacing them does not send their old option.
+
+Checks: 131 Node, three native exporter checks, seven Chromium tests
+(including a searched action in the fixed Mute position and actual browser
+track advance without default Mute), and both actual stock/custom native
+pointer suites (including reassigned Shuffle changes effects volume only).
+All passed.
+
+Next: search layers by visible label and binding; run the full one-file
+workflow from the actual offline editor ZIP instead of source alone;
+consider the remaining local Audio Options preset targets separately.

@@ -265,6 +265,7 @@ def write_native_profiles(profile, geometry, pack_controls, dest):
     placements.update(zip((f"stream.{name}" for name in STREAM_ACTIONS), geometry["stream_buttons"]))
     placements.update(zip(("music.previous", "music.play_pause", "music.music_stop", "music.next"),
                           geometry["music_transport"]))
+    placements.update(zip(("music.mute", "music.repeat", "music.shuffle"),geometry["music_toggles"]))
     placements.update(zip((f"audio.{channel}.{step}" for channel in ("master", "effects", "music")
                            for step in ("down", "up")), geometry["audio_keys"]))
     entries, bindings, pictures, data, files = [], [], [], {}, []

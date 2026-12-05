@@ -99,8 +99,10 @@ the native exporter's `--button-profile` read the same bundle's button
 assignments and pictures; they do not execute the editable source.
 Existing project JSON and standalone button profiles still work.
 
-On the Music page use **Customize Music Stop slot** in **Layers** to
-edit the dedicated Stop button without changing the stock transport layout.
+On the Music page, **Layers** includes dedicated Stop, Mute, Repeat,
+and Shuffle slot buttons. They use the exact coordinates of the
+existing watch layout. Use **Search GPStar actions** in the inspector to
+find a reviewed command by name, group, or action ID.
 
 **Keep recovery copy** saves a recovery snapshot in your current browser.
 **Resume recovery copy** reopens it after a reload; it warns before

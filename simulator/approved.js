@@ -73,7 +73,7 @@ export function approvedMarkup(assets,page,ctx){
   ["mute","loop","shuffle"].forEach((type,i)=>{
    const value=s[{mute:"muted",loop:"loop",shuffle:"shuffle"}[type]];
    const action=ctx.liveMode?type+":"+(value?"off":"on"):type;
-   content+=button(g.music_toggles[i],["MUTE","REPEAT","SHUFFLE"][i]+(value==null?" --":value?" ON":" OFF"),action,{visible:true,disabled:!enabled(type)||value==null});
+   content+=button(g.music_toggles[i],["MUTE","REPEAT","SHUFFLE"][i]+(value==null?" --":value?" ON":" OFF"),action,{slot:'music.'+(type==='loop'?'repeat':type),visible:true,disabled:!enabled(type)||value==null});
   });
   ["prev",s.playing?"pause":"play","stop","next"].forEach((type,i)=>content+=button(g.music_transport[i],["PREVIOUS",s.playing?(s.paused?"RESUME":"PAUSE"):"PLAY","STOP","NEXT"][i],type,{slot:"music."+["previous","play_pause","music_stop","next"][i],visible:true,disabled:!enabled(type)||(i===2&&!s.playing)||!s.first}));
   content+=button(g.music_library[0],"Track list","go:library")+nav(g.music_dock);break;

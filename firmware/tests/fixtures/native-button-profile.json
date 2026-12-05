@@ -6,6 +6,7 @@
     {"slot":"music.next","action":"start"},
     {"slot":"music.music_stop","action":"next"},
     {"slot":"music.previous","action":"volume_music_down"},
+    {"slot":"music.shuffle","action":"volume_effects_down"},
     {"slot":"stream.slime","action":"stop"},
     {"slot":"audio.master.up","action":"next"},
     {"slot":"audio.master.down","action":"shuffle_toggle"}

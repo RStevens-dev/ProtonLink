@@ -715,9 +715,11 @@ static void option_event(lv_event_t *e)
 static void music_option_button(pl_option_t option)
 {
     protonlink_status_t empty={0};
-    lv_obj_t *button=art_button(approved_music,pl_approved_music_toggles[option-PL_OPT_MUTE],
-                                pl_option_label(option,&empty),0xa8edac,option_event,(void *)(intptr_t)option);
+    pl_pack_rect_t rect=pl_approved_music_toggles[option-PL_OPT_MUTE];
+    lv_obj_t *button=art_button(approved_music,rect,pl_option_label(option,&empty),0xa8edac,NULL,NULL);
     option_buttons[option]=button;
+    if(!profile_attach(PL_SLOT_MUSIC_MUTE+(option-PL_OPT_MUTE),button,approved_music,rect,NULL))
+        lv_obj_add_event_cb(button,option_event,LV_EVENT_CLICKED,(void *)(intptr_t)option);
 }
 
 static void approved_audio_step(lv_event_t *e)

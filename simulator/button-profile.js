@@ -4,7 +4,7 @@ export const BUTTON_PROFILE_MAX_BYTES = 8_000_000;
 export const WORKSHOP_MAX_BYTES = 16_000_000;
 const slots = new Set([
   'pack.start','pack.stop','pack.vent',
-  'music.previous','music.play_pause','music.music_stop','music.next',
+  'music.previous','music.play_pause','music.music_stop','music.next','music.mute','music.repeat','music.shuffle',
   ...streams.map(name=>'stream.'+name.toLowerCase()),
   ...['master','effects','music'].flatMap(channel=>['down','up'].map(dir=>'audio.'+channel+'.'+dir)),
 ]);

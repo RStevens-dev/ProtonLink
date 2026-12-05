@@ -15,7 +15,7 @@ VOLUMES = tuple(f"volume_{channel}_{step}" for channel in ("master", "effects", 
 ACTIONS = {action: "PL_BIND_" + action.upper()
            for action in (*PACK_SLOTS, *MUSIC, *OPTIONS, *VOLUMES, *("stream_" + name for name in STREAMS))}
 KNOWN_SLOTS = ({f"pack.{name}" for name in PACK_SLOTS}
-               | {f"music.{name}" for name in MUSIC}
+               | {f"music.{name}" for name in (*MUSIC, "mute", "repeat", "shuffle")}
                | {f"stream.{name}" for name in STREAMS}
                | {f"audio.{channel}.{step}" for channel in ("master", "music", "effects")
                   for step in ("down", "up")})

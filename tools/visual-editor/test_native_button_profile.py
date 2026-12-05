@@ -54,6 +54,7 @@ class NativeButtonProfileTests(unittest.TestCase):
                 {"slot": "music.next", "action": "start"},
                 {"slot": "music.music_stop", "action": "repeat_toggle"},
                 {"slot": "music.previous", "action": "volume_music_down"},
+                {"slot": "music.shuffle", "action": "volume_effects_down"},
                 {"slot": "audio.master.up", "action": "previous", "picture": picture()},
                 {"slot": "stream.slime", "action": "stop", "picture": picture()},
             )
@@ -87,6 +88,7 @@ class NativeButtonProfileTests(unittest.TestCase):
                 self.assertEqual(image.getpixel((image.width//2, image.height//2)), (247, 19, 160))
             native = json.loads((out / "native-profile-manifest.json").read_text())["slots"]
             self.assertEqual(native["music.next"]["rect"], [298,254,77,70])
+            self.assertEqual(native["music.shuffle"]["rect"], [261,81,108,50])
             self.assertEqual(native["music.next"]["hold_ms"], 1000)
             self.assertEqual(native["audio.master.up"]["hold_ms"], 0)
             self.assertTrue(native["stream.slime"]["custom_picture"])
@@ -94,6 +96,7 @@ class NativeButtonProfileTests(unittest.TestCase):
             self.assertIn("[PL_SLOT_MUSIC_NEXT] = PL_BIND_START", other)
             self.assertIn("[PL_SLOT_MUSIC_MUSIC_STOP] = PL_BIND_REPEAT_TOGGLE", other)
             self.assertIn("[PL_SLOT_MUSIC_PREVIOUS] = PL_BIND_VOLUME_MUSIC_DOWN", other)
+            self.assertIn("[PL_SLOT_MUSIC_SHUFFLE] = PL_BIND_VOLUME_EFFECTS_DOWN", other)
             self.assertIn("[PL_SLOT_AUDIO_MASTER_UP] = &pl_custom_audio_master_up", other)
             self.assertIn("[PL_SLOT_STREAM_SLIME] = PL_BIND_STOP", other)
             with Image.open(out / "profile-audio-master-up.png") as image:

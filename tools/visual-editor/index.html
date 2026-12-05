@@ -435,7 +435,7 @@ function paintStream(node,e) {
     node.textContent=selectedStreamID==='spectral'?'RAINBOW':selectedStream.toUpperCase();
   }
 }
-let project=starterTemplate(),screen='Pack',selected=null,preview=false,grid=false,safe=true,snap=5,history=[],future=[],drag=null,ref='';const current=()=>project.screens.find(s=>s.name===screen)||project.screens[0];const element=()=>selected===FIXED_MUSIC_STOP_ID&&screen==='Music'?getFixedMusicStop(project):current().els.find(e=>e.id===selected);function checkpoint(){history.push(clone(project));if(history.length>80)history.shift();future=[]}function say(t){$('notice').textContent=t}function switchScreen(n){if(project.screens.some(s=>s.name===n)){screen=n;selected=null;render()}}
+let project=starterTemplate(),screen='Pack',selected=null,preview=false,grid=false,safe=true,snap=5,history=[],future=[],drag=null,ref='';const current=()=>project.screens.find(s=>s.name===screen)||project.screens[0];const element=()=>screen==='Music'&&isFixedMusic(selected)?fixedMusicEls(project).find(e=>e.id===selected):current().els.find(e=>e.id===selected);function checkpoint(){history.push(clone(project));if(history.length>80)history.shift();future=[]}function say(t){$('notice').textContent=t}function switchScreen(n){if(project.screens.some(s=>s.name===n)){screen=n;selected=null;render()}}
 function setStyle(n,e){Object.assign(n.style,{left:e.x+'px',top:e.y+'px',width:e.w+'px',height:e.h+'px',backgroundColor:e.bg,color:e.fg,border:'1px solid '+e.border,borderRadius:e.radius+'px',fontSize:e.font+'px',opacity:e.visible?1:.25});if(e.type==='label')n.style.backgroundColor='transparent';if(e.type==='image'&&e.src){n.style.backgroundImage=`url("${e.src}")`;n.style.backgroundSize='contain';n.style.backgroundRepeat='no-repeat';n.style.backgroundPosition='center'}}
 const actions = [
   ['Pack', 'start', 'Start pack'], ['Pack', 'stop', 'Stop pack'], ['Pack', 'vent', 'Vent pack'],
@@ -482,15 +482,22 @@ function propSlot(page,e) {
   return '';
 }
 
-const FIXED_MUSIC_STOP="music.music_stop", FIXED_MUSIC_STOP_ID="fixed-music-stop";
+
+const FIXED_MUSIC = {
+  'music.music_stop':['fixed-music-stop','Music Stop',229,254,65,70,'music_stop'],
+  'music.mute':['fixed-music-mute','Music Mute',39,81,108,50,'mute_toggle'],
+  'music.repeat':['fixed-music-repeat','Music Repeat',150,81,108,50,'repeat_toggle'],
+  'music.shuffle':['fixed-music-shuffle','Music Shuffle',261,81,108,50,'shuffle_toggle'],
+};
+const isFixedMusic=id=>Object.values(FIXED_MUSIC).some(([shape])=>shape===id);
+const fixedMusicEls=p=>Object.keys(FIXED_MUSIC).flatMap(slot=>p.fixedButtons?.[slot]?[p.fixedButtons[slot]]:[]);
+function makeMusicSlot(slot){
+  const [id,label,x,y,w,h,action]=FIXED_MUSIC[slot];
+  return item('button',label,x,y,w,h,{id,action,locked:true,radius:8,hold:0});
+}
+
 const WORKSHOP_BYTES=16_000_000, BUTTON_PROFILE_BYTES=8_000_000;
 const inlineLayerPicture=/^data:image\/(?:png|jpeg|webp|gif);base64,[a-z0-9+/]+={0,2}$/i;
-function makeMusicStop(){
-  return item('button','Music Stop',229,254,65,70,{id:FIXED_MUSIC_STOP_ID,action:'music_stop',locked:true,radius:8,hold:0});
-}
-function getFixedMusicStop(p){
-  return p.fixedButtons?.[FIXED_MUSIC_STOP];
-}
 function buttonRecords(p){
   const buttons=[],used=new Set();
   let skipped=0;
@@ -504,8 +511,10 @@ function buttonRecords(p){
     buttons.push({slot,...(action?{action}:{}),...(picture?{picture}:{})});
   }
   for(const page of p.screens)for(const e of page.els)add(propSlot(page,e),e);
-  const stop=getFixedMusicStop(p);
-  if(stop)add(FIXED_MUSIC_STOP,stop);
+  for(const slot of Object.keys(FIXED_MUSIC)){
+    const fixed=p.fixedButtons?.[slot];
+    if(fixed)add(slot,fixed);
+  }
   buttons.sort((a,b)=>a.slot.localeCompare(b.slot));
   const profile={format:'protonlink-button-profile',version:1,buttons};
   if(new Blob([JSON.stringify(profile)]).size>BUTTON_PROFILE_BYTES)throw Error('Button profile exceeds 8 MB. Use smaller images.');
@@ -574,20 +583,22 @@ function unpackEditorFile(data){
 function normalizeFixedButtons(p){
   if(p.fixedButtons===undefined)return;
   if(!p.fixedButtons||typeof p.fixedButtons!=='object'||Array.isArray(p.fixedButtons)||
-      Object.keys(p.fixedButtons).some(k=>k!==FIXED_MUSIC_STOP))throw Error('Invalid fixed button slot');
-  if(!Object.hasOwn(p.fixedButtons,FIXED_MUSIC_STOP))return;
-  const candidate=p.fixedButtons[FIXED_MUSIC_STOP];
-  if(!candidate||typeof candidate!=='object'||Array.isArray(candidate))throw Error('Invalid fixed button slot');
-  const e=makeMusicStop();
-  if(candidate.buttonPicture!==undefined){
-    if(!knownButtonPicture(candidate.buttonPicture))throw Error('Invalid button image');
-    e.buttonPicture=candidate.buttonPicture;
+      Object.keys(p.fixedButtons).some(k=>!Object.hasOwn(FIXED_MUSIC,k)))throw Error('Invalid fixed button slot');
+  const normalized={};
+  for(const [slot,candidate] of Object.entries(p.fixedButtons)){
+    if(!candidate||typeof candidate!=='object'||Array.isArray(candidate))throw Error('Invalid fixed button slot');
+    const e=makeMusicSlot(slot);
+    if(candidate.buttonPicture!==undefined){
+      if(!knownButtonPicture(candidate.buttonPicture))throw Error('Invalid button image');
+      e.buttonPicture=candidate.buttonPicture;
+    }
+    if(candidate.buttonCommand!==undefined){
+      e.buttonCommand=candidate.buttonCommand;
+      if(!mappedEquipmentAction(e))throw Error('Unknown or disallowed GPStar button action');
+    }
+    normalized[slot]=e;
   }
-  if(candidate.buttonCommand!==undefined){
-    e.buttonCommand=candidate.buttonCommand;
-    if(!mappedEquipmentAction(e))throw Error('Unknown or disallowed GPStar button action');
-  }
-  p.fixedButtons={[FIXED_MUSIC_STOP]:e};
+  p.fixedButtons=normalized;
 }
 function profileMatch(actual,expected){
   if(!actual||actual.format!==expected.format||actual.version!==1||!Array.isArray(actual.buttons)||
@@ -649,7 +660,7 @@ function buttonCustomization(root,e) {
       canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
       const picture = canvas.toDataURL('image/png');
       if (!knownButtonPicture(picture)) { say('That image could not be stored. Try a smaller image.'); return; }
-      if (draft !== project || !(draft.screens.some(page => page.els.includes(e)) || e===getFixedMusicStop(draft))) return;
+      if (draft !== project || !(draft.screens.some(page => page.els.includes(e)) || fixedMusicEls(draft).includes(e))) return;
       checkpoint();
       e.buttonPicture = picture;
       render();
@@ -672,18 +683,36 @@ function buttonCustomization(root,e) {
   const select = document.createElement('select');
   label.htmlFor = select.id = 'button-command';
   label.textContent = 'GPStar action (editor preview)';
-  select.append(new Option('Keep original action',''));
-  const groups = new Map();
-  for (const [name,id,title] of equipmentActions) {
-    if (!groups.has(name)) {
-      const group = document.createElement('optgroup');
-      group.label = name;
-      groups.set(name,group);
-      select.append(group);
+
+  function refreshActions(){
+    const q=search.value.trim().toLowerCase();
+    select.replaceChildren(new Option('Keep original action',''));
+    const groups=new Map();
+    for(const [name,id,title] of equipmentActions){
+      if(q&&![(name+' '+title).toLowerCase(),id.toLowerCase()].some(text=>text.includes(q)))continue;
+      if(!groups.has(name)){
+        const group=document.createElement('optgroup');
+        group.label=name;groups.set(name,group);select.append(group);
+      }
+      groups.get(name).append(new Option(title,id));
     }
-    groups.get(name).append(new Option(title,id));
+    const current=mappedEquipmentAction(e);
+    if(current&&![...select.options].some(opt=>opt.value===current))
+      select.append(new Option(labelForAction(current)+' (current)',current));
+    if(!groups.size){
+      const empty=new Option('No matching reviewed actions','');
+      empty.disabled=true;select.append(empty);
+    }
+    select.value=current;
   }
-  select.value = mappedEquipmentAction(e);
+  const search=document.createElement('input'), searchLabel=document.createElement('label');
+  search.type='search';
+  search.id=searchLabel.htmlFor='button-action-search';
+  searchLabel.textContent='Search GPStar actions';
+  search.placeholder='Name, category, or action ID';
+  search.addEventListener('input',refreshActions);
+  refreshActions();
+
   select.onchange = () => {
     const choice = select.value;
     if (choice && !equipmentActions.some(([,id]) => id === choice)) return;
@@ -692,7 +721,7 @@ function buttonCustomization(root,e) {
     else delete e.buttonCommand;
     render();
   };
-  root.append(label,select);
+  root.append(searchLabel,search,label,select);
   const mapped = mappedEquipmentAction(e);
   if (mapped && minimumHold(mapped)) note('This simulated action requires a '+minimumHold(mapped)+' ms hold.');
   note('Saved with the editable project. Use Save workshop bundle to keep source and simulator buttons together. Unreviewed routes are not assignable.');
@@ -1186,8 +1215,9 @@ if(e.artwork==='Stream'&&e.action?.startsWith('stream_')){
   return;
 }
 if(e.target){switchScreen(e.target);return}if(e.action==='unlock'){switchScreen('Music');return}if(e.action==='connect'){say('SIMULATION: equipment linked');switchScreen('Field Lock');return}say('SIMULATION: '+(e.action||e.text)+' — no command sent')}
-function renderCanvas(){cancelHold?.();const watch=$('watch');watch.querySelectorAll('.el').forEach(n=>n.remove());watch.className=(grid?'grid ':'')+(preview?'preview ':'')+(current().els.some(e=>e.type==='image'&&e.artwork&&e.visible)?'with-artwork':'');$('safe').style.display=safe&&!preview?'block':'none';const fixed=screen==='Music'&&getFixedMusicStop(project);
-const layerList=fixed&&(selected===FIXED_MUSIC_STOP_ID||preview&&(mappedEquipmentAction(fixed)||knownButtonPicture(fixed.buttonPicture)))?[...current().els,fixed]:current().els;
+function renderCanvas(){cancelHold?.();const watch=$('watch');watch.querySelectorAll('.el').forEach(n=>n.remove());watch.className=(grid?'grid ':'')+(preview?'preview ':'')+(current().els.some(e=>e.type==='image'&&e.artwork&&e.visible)?'with-artwork':'');$('safe').style.display=safe&&!preview?'block':'none';const fixed=screen==='Music'?fixedMusicEls(project).filter(e=>selected===e.id||
+  (preview&&(mappedEquipmentAction(e)||knownButtonPicture(e.buttonPicture)))):[];
+const layerList=[...current().els,...fixed];
 for(const e of layerList){if(preview&&!e.visible)continue;const n=document.createElement('div');n.className='el '+e.type+(!preview&&e.id===selected?' selected':'');n.dataset.id=e.id;if(e.action||e.target||e.sliderLink||mappedEquipmentAction(e))n.dataset.control='';
 if(e.audioStyle)n.classList.add('audio-'+e.audioStyle);
 if(e.sliderLink){
@@ -1207,16 +1237,21 @@ if(e.sliderLink){
 if(e.type==='slider'&&(preview||!e.artwork))renderSlider(n,e);
 paintStream(n,e);paintButtonPicture(n,e);updatePreviewState(n,e);if(e.lamp){const l=document.createElement('span');l.className='lamp';n.append(l)}if(!preview&&e.id===selected&&!geometryProtected(e)){const h=document.createElement('span');h.className='handle';n.append(h)}n.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();if(preview){if(e.type!=='slider')previewControl(n,e,ev);return}const resize=ev.target.classList.contains('handle');selected=e.id;if(geometryProtected(e)){render();say('Fixed or locked layer. Its position stays unchanged.');return}checkpoint();drag={id:e.id,x:ev.clientX,y:ev.clientY,scale:watch.getBoundingClientRect().width/W,original:clone(e),resize,pointer:ev.pointerId};render();watch.setPointerCapture(ev.pointerId)});watch.insertBefore(n,$('safe'))}}
 function render(){if(!project.screens.some(s=>s.name===screen))screen=project.screens[0].name;$('screenTitle').textContent=screen;$('screens').replaceChildren(...project.screens.map(s=>{let b=document.createElement('button');b.textContent=s.name;b.className=s.name===screen?'active':'';b.onclick=()=>switchScreen(s.name);return b}));$('layers').replaceChildren(...[...current().els].reverse().map(e=>{let b=document.createElement('button');b.textContent=(e.locked?'🔒 ':'')+(e.text.replace(/\n/g,' ').slice(0,25)||gpstarTiles.find(([id])=>id===e.streamTile)?.[1]||e.type);b.className=e.id===selected?'active':'';b.onclick=()=>{preview=false;selected=e.id;render()};return b}));if(screen==='Music'){
- const stop=document.createElement('button');
- stop.textContent='Customize Music Stop slot';
- stop.className=selected===FIXED_MUSIC_STOP_ID?'active':'';
- stop.onclick=()=>{if(!getFixedMusicStop(project)){checkpoint();project.fixedButtons={[FIXED_MUSIC_STOP]:makeMusicStop()};}
-  preview=false;selected=FIXED_MUSIC_STOP_ID;render();};
- $('layers').prepend(stop);
+ for(const [slot,[id,label]] of Object.entries(FIXED_MUSIC).reverse()){
+  const control=document.createElement('button');
+  control.textContent='Customize '+label+' slot';
+  control.className=selected===id?'active':'';
+  control.onclick=()=>{if(!project.fixedButtons?.[slot]){
+    checkpoint();project.fixedButtons={...project.fixedButtons,[slot]:makeMusicSlot(slot)};
+   }
+   preview=false;selected=id;render();
+  };
+  $('layers').prepend(control);
+ }
 }
 renderCanvas();inspector();feedback.label.hidden=!preview||!current().els.some(e=>e.type==='slider');$('reviewStateLabel').hidden=!preview;$('preview').textContent=preview?'■ Edit':'▶ Preview';$('preview').classList.toggle('active',preview);$('undo').disabled=!history.length;$('redo').disabled=!future.length}
 function inspector(){let root=$('inspector'),e=element();root.replaceChildren();if(!e||preview){root.textContent=preview?'Preview mode — use the controls to navigate.':'Select an element on the watch or in Layers.';return}
-if(e.id===FIXED_MUSIC_STOP_ID){buttonCustomization(root,e);const note=document.createElement('small');note.className='binding-note';note.textContent='Fixed 65 × 70 Music Stop slot. The stock screen geometry is unchanged.';root.append(note);return;}
+if(isFixedMusic(e.id)){buttonCustomization(root,e);const note=document.createElement('small');note.className='binding-note';note.textContent='Fixed '+e.w+' × '+e.h+' '+e.text+' slot. The stock screen geometry is unchanged.';root.append(note);return;}
 function field(k,title,type='text',opts=[]){let l=document.createElement('label');l.textContent=title;root.append(l);let i=document.createElement(type==='select'?'select':'input');if(type==='select'){for(let v of opts){let o=document.createElement('option');o.value=v;o.textContent=v||'(none)';i.append(o)}}else i.type=type;i.value=e[k];if(type==='checkbox'){i.checked=e[k];i.style.width='auto'}const geometryField=['type','x','y','w','h','visible'].includes(k);
 if(geometryField&&geometryProtected(e))i.disabled=true;
 i.onchange=()=>{if(geometryField&&geometryProtected(e))return;checkpoint();let v=type==='checkbox'?i.checked:type==='number'?Number(i.value):i.value;if(type==='number'){if(!Number.isFinite(v))return;v=Math.round(v);if(k==='w')v=Math.max(12,Math.min(W-e.x,v));if(k==='h')v=Math.max(12,Math.min(H-e.y,v));if(k==='x')v=Math.max(0,Math.min(W-e.w,v));if(k==='y')v=Math.max(0,Math.min(H-e.h,v));if(k==='font')v=Math.max(8,Math.min(96,v));if(k==='radius')v=Math.max(0,Math.min(250,v));}e[k]=v;render()};root.append(i)}buttonCustomization(root,e);if(!geometryProtected(e)){if(e.type==='slider')sliderInspector(root,e);else {volumeButtonInspector(root,e);if(!e.sliderLink)bindingInspector(root,e);}}const heading=document.createElement('h3');heading.textContent=geometryProtected(e)?'Appearance · fixed geometry':'Appearance and layout';root.append(heading);field('text','Text');field('type','Type','select',elementTypes);field('x','X (px)','number');field('y','Y (px)','number');field('w','Width (px)','number');field('h','Height (px)','number');field('font','Font size','number');field('bg','Background','color');field('fg','Text color','color');field('border','Border','color');field('radius','Corner radius','number');if(e.type==='slider'){
@@ -1232,7 +1267,7 @@ $('addScreen').onclick=()=>{let n=prompt('New screen name');if(!n||project.scree
 let fitCanvas=true, advancedLayout=false;
 function geometryProtected(e){
   if(!e)return false;
-  if(e.locked||e.id===FIXED_MUSIC_STOP_ID)return true;
+  if(e.locked||isFixedMusic(e.id))return true;
   if(advancedLayout)return false;
   const page=current();
   return Boolean(propSlot(page,e)||(
