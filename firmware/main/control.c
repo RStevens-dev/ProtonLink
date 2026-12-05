@@ -18,6 +18,8 @@ const char *pl_command_path(pl_action_t a, const protonlink_status_t *s)
     case PL_MUSIC_UP: return s->music < 100 ? "/volume/music/up" : NULL;
     case PL_MUSIC_DOWN: return s->music > 0 ? "/volume/music/down" : NULL;
     case PL_PLAY_STOP: return s->music_known ? "/music/startstop" : NULL;
+    case PL_MUSIC_START: return s->music_known && !s->playing ? "/music/startstop" : NULL;
+    case PL_MUSIC_STOP: return s->music_known && s->playing ? "/music/startstop" : NULL;
     case PL_PAUSE_RESUME: return s->music_known && s->playing ? "/music/pauseresume" : NULL;
     case PL_PREVIOUS: return s->music_known && s->track >= 500 ? "/music/prev" : NULL;
     case PL_NEXT: return s->music_known && s->track >= 500 ? "/music/next" : NULL;
@@ -53,6 +55,8 @@ bool pl_command_confirmed(pl_action_t action, const protonlink_status_t *before,
     case PL_STOP: return !after->pack_on;
     case PL_VENT: return !strcmp(after->temperature, "Venting");
     case PL_PLAY_STOP: return after->music_known && after->playing != before->playing;
+    case PL_MUSIC_START: return after->music_known && after->playing;
+    case PL_MUSIC_STOP: return after->music_known && !after->playing;
     case PL_PAUSE_RESUME: return after->music_known && after->paused != before->paused;
     case PL_PREVIOUS:
     case PL_NEXT: return after->track >= 500 && after->track != before->track;

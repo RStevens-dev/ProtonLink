@@ -3,6 +3,7 @@
 #include "generated/pl_approved_assets.h"
 #include "fonts/watch_fonts.h"
 #include "control.h"
+#include "button_profile.h"
 #include "connection.h"
 #ifdef PROTONLINK_DESKTOP
 #include "../desktop/live.h"
@@ -1323,10 +1324,28 @@ static lv_obj_t *v2_target(int i)
 {
     return i<8?option_buttons[PL_OPT_PROTON+i]:v2_pack_buttons[i-8];
 }
+static unsigned v2_hold_time(int i)
+{
+    return i<8 ? PL_PACK_COMMAND_HOLD_MS : pl_pack_button_hold(i-8,pl_pack_bindings[i-8]);
+}
+static bool v2_pack_dispatch(int i,unsigned elapsed)
+{
+    protonlink_status_t s={0};
+    if(active_page!=v2_pack || field_locked || !pl_is_unlocked() || pl_busy() ||
+       !protonlink_snapshot(&s)) return false;
+    return pl_pack_button_dispatch(i,pl_pack_bindings[i],&s,true,false,elapsed);
+}
 static void v2_hold_event(lv_event_t *e)
 {
     int i=(int)(intptr_t)lv_event_get_user_data(e);
     lv_event_code_t code=lv_event_get_code(e);
+    unsigned duration=v2_hold_time(i);
+    if(!duration) {
+        if(code==LV_EVENT_CLICKED && i>=8 && !lv_obj_has_state(v2_target(i),LV_STATE_DISABLED)) {
+            notice=v2_pack_dispatch(i-8,0)?"REQUEST QUEUED":"REQUEST BLOCKED"; notice_at=lv_tick_get();
+        }
+        return;
+    }
     if(code==LV_EVENT_PRESSED) {
         if(field_locked || !pl_is_unlocked() || pl_busy() || lv_obj_has_state(v2_target(i),LV_STATE_DISABLED)) return;
         v2_hold=i; v2_hold_start=lv_tick_get(); point_now(&v2_origin);
@@ -1343,12 +1362,13 @@ static void v2_tick(void)
     if(field_locked || !pl_is_unlocked() || pl_busy() || !protonlink_snapshot(&s) ||
        lv_obj_has_state(v2_target(i),LV_STATE_DISABLED) ||
        (i<8?active_page!=stream_page:active_page!=v2_pack)) { v2_cancel(); return; }
-    unsigned elapsed=lv_tick_elaps(v2_hold_start);
-    lv_bar_set_value(i<8?v2_stream_bars[i]:v2_pack_bars[i-8],elapsed>=1000?100:(int)(elapsed/10),LV_ANIM_OFF);
-    if(elapsed<1000) return;
+    unsigned elapsed=lv_tick_elaps(v2_hold_start),duration=v2_hold_time(i);
+    lv_bar_set_value(i<8?v2_stream_bars[i]:v2_pack_bars[i-8],
+                     !duration||elapsed>=duration?100:(int)(elapsed*100/duration),LV_ANIM_OFF);
+    if(elapsed<duration) return;
     v2_cancel();
     bool ok=i<8?(pl_option_path(PL_OPT_PROTON+i,&s) && pl_request_option(PL_OPT_PROTON+i)):
-        (pl_command_path(i-8,&s) && pl_request(i-8));
+        v2_pack_dispatch(i-8,elapsed);
     notice=ok?"REQUEST QUEUED":"REQUEST BLOCKED"; notice_at=lv_tick_get();
 }
 static void v2_play_event(lv_event_t *e)
@@ -1505,6 +1525,8 @@ static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
         else if(alarm || s->ramping) details="PACK NOT READY";
         else if(s->firing) details="FIRING / CONTROLS WAIT";
         else if(!pl_command_path(s->pack_on?PL_STOP:PL_START,s)) details="PACK NOT READY";
+        else if(pl_pack_bindings[0]!=PL_BIND_DEFAULT || pl_pack_bindings[1]!=PL_BIND_DEFAULT ||
+                pl_pack_bindings[2]!=PL_BIND_DEFAULT) details="BUTTON PROFILE";
         else details=s->pack_on?"PACK ON / START BLOCKED":"START ONLY / PACK OFF";
     }
     pack_live_text(v2_headers[0],details);
@@ -1522,7 +1544,7 @@ static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
     }
     pack_watch_refresh(link);
     for(int i=0;i<3;i++) {
-        bool disabled=!armed || busy || !pl_command_path(i,s);
+        bool disabled=!pl_pack_button_available(i,pl_pack_bindings[i],s,armed&&!field_locked,busy);
         lv_obj_set_state(v2_pack_buttons[i],LV_STATE_DISABLED,disabled);
         pack_image_state_set(i,disabled?2:lv_obj_has_state(v2_pack_buttons[i],LV_STATE_PRESSED)?1:0);
     }
@@ -1691,6 +1713,18 @@ static void v2_create(lv_obj_t *root)
         pack_image_state_set(i,2);
         v2_pack_bars[i]=pl_ui_progress_at(b,rect.w-20,-6,0xedc261);
         lv_obj_set_height(v2_pack_bars[i],5);
+        const char *caption=pl_pack_button_caption(pl_pack_bindings[i]);
+        if(caption) {
+            lv_obj_t *label=pl_ui_label_at(b,caption,6,0,MENU_TEXT);
+            lv_obj_set_width(label,rect.w-12);
+            lv_obj_set_style_text_font(label,&pl_mono_12,0);
+            lv_obj_set_style_text_align(label,LV_TEXT_ALIGN_CENTER,0);
+            lv_obj_set_style_bg_color(label,lv_color_black(),0);
+            lv_obj_set_style_bg_opa(label,LV_OPA_80,0);
+            lv_obj_remove_flag(label,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+            lv_label_set_long_mode(label,LV_LABEL_LONG_DOT);
+            lv_obj_align(label,LV_ALIGN_BOTTOM_MID,0,-13);
+        }
         lv_obj_add_event_cb(b,v2_hold_event,LV_EVENT_ALL,(void *)(intptr_t)(8+i));
         lv_obj_add_event_cb(b,pack_visual_event,LV_EVENT_ALL,(void *)(intptr_t)i);
     }

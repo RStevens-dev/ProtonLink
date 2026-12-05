@@ -1,0 +1,85 @@
+#include "button_profile.h"
+#include "options.h"
+
+static pl_pack_binding_t effective(unsigned slot, pl_pack_binding_t binding)
+{
+    static const pl_pack_binding_t defaults[] = { PL_BIND_START, PL_BIND_STOP, PL_BIND_VENT };
+    if (slot >= PL_PACK_BUTTON_COUNT || binding < PL_BIND_DEFAULT || binding >= PL_BIND_COUNT)
+        return PL_BIND_COUNT;
+    return binding == PL_BIND_DEFAULT ? defaults[slot] : binding;
+}
+
+static pl_option_t stream_option(pl_pack_binding_t binding)
+{
+    static const pl_option_t streams[] = {
+        PL_OPT_PROTON, PL_OPT_STASIS, PL_OPT_SLIME, PL_OPT_MESON, PL_OPT_SPECTRAL,
+        PL_OPT_HALLOWEEN, PL_OPT_CHRISTMAS, PL_OPT_CUSTOM
+    };
+    return binding >= PL_BIND_STREAM_PROTON && binding <= PL_BIND_STREAM_CUSTOM ?
+        streams[binding-PL_BIND_STREAM_PROTON] : PL_OPT_COUNT;
+}
+
+static bool command(pl_pack_binding_t binding, const protonlink_status_t *s, pl_action_t *out)
+{
+    switch (binding) {
+    case PL_BIND_START: *out=PL_START; break;
+    case PL_BIND_STOP: *out=PL_STOP; break;
+    case PL_BIND_VENT: *out=PL_VENT; break;
+    case PL_BIND_PREVIOUS: *out=PL_PREVIOUS; break;
+    case PL_BIND_NEXT: *out=PL_NEXT; break;
+    case PL_BIND_PLAY_PAUSE: *out=s->playing ? PL_PAUSE_RESUME : PL_MUSIC_START; break;
+    case PL_BIND_MUSIC_STOP: *out=PL_MUSIC_STOP; break;
+    default: return false;
+    }
+    return true;
+}
+
+unsigned pl_pack_button_hold(unsigned slot, pl_pack_binding_t binding)
+{
+    binding=effective(slot,binding);
+    switch (binding) {
+    case PL_BIND_PREVIOUS:
+    case PL_BIND_NEXT:
+    case PL_BIND_PLAY_PAUSE:
+    case PL_BIND_MUSIC_STOP: return 0;
+    default: return PL_PACK_COMMAND_HOLD_MS; /* invalid entries never dispatch */
+    }
+}
+
+const char *pl_pack_button_caption(pl_pack_binding_t binding)
+{
+    static const char *const captions[PL_BIND_COUNT] = {
+        [PL_BIND_START]="START PACK", [PL_BIND_STOP]="STOP PACK", [PL_BIND_VENT]="VENT PACK",
+        [PL_BIND_PREVIOUS]="PREVIOUS TRACK", [PL_BIND_NEXT]="NEXT TRACK",
+        [PL_BIND_PLAY_PAUSE]="PLAY / PAUSE", [PL_BIND_MUSIC_STOP]="STOP MUSIC",
+        [PL_BIND_STREAM_PROTON]="PROTON STREAM", [PL_BIND_STREAM_STASIS]="STASIS STREAM",
+        [PL_BIND_STREAM_SLIME]="SLIME STREAM", [PL_BIND_STREAM_MESON]="MESON STREAM",
+        [PL_BIND_STREAM_SPECTRAL]="SPECTRAL STREAM", [PL_BIND_STREAM_HALLOWEEN]="HALLOWEEN",
+        [PL_BIND_STREAM_CHRISTMAS]="CHRISTMAS", [PL_BIND_STREAM_CUSTOM]="CUSTOM STREAM",
+    };
+    return binding > PL_BIND_DEFAULT && binding < PL_BIND_COUNT ? captions[binding] : NULL;
+}
+
+bool pl_pack_button_available(unsigned slot, pl_pack_binding_t binding,
+                             const protonlink_status_t *s, bool armed, bool busy)
+{
+    if (!armed || busy || !s || !s->online) return false;
+    binding=effective(slot,binding);
+    pl_option_t option=stream_option(binding);
+    if (option != PL_OPT_COUNT) return pl_option_path(option,s) != NULL;
+    pl_action_t action;
+    return command(binding,s,&action) && pl_command_path(action,s) != NULL;
+}
+
+bool pl_pack_button_dispatch(unsigned slot, pl_pack_binding_t binding,
+                            const protonlink_status_t *s, bool armed, bool busy,
+                            unsigned elapsed_ms)
+{
+    if (elapsed_ms < pl_pack_button_hold(slot,binding) ||
+        !pl_pack_button_available(slot,binding,s,armed,busy)) return false;
+    binding=effective(slot,binding);
+    pl_option_t option=stream_option(binding);
+    if (option != PL_OPT_COUNT) return pl_request_option(option);
+    pl_action_t action;
+    return command(binding,s,&action) && pl_request(action);
+}

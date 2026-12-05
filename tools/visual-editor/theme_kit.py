@@ -105,6 +105,13 @@ def write_review_kit(destination, exported, pack, inputs):
             "action": action, "hold_ms": controls[action]["hold_ms"],
             "rect": controls[action]["rect"], "states": names,
         }
+        if "profile_action" in controls[action]:
+            manifest["controls"][f"pack.{action}-button"].update({
+                "profile_action": controls[action]["profile_action"],
+                "profile_hold_ms": controls[action]["profile_hold_ms"],
+            })
+    if "source/button-profile.json" in inputs:
+        manifest["native_button_profile"] = "source/button-profile.json"
     manifest["bindings"] = {
         f"pack.{slug(binding['id'])}": {"binding": binding["id"], "rect": binding["rect"]}
         for binding in pack["bindings"]

@@ -28,6 +28,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python -m unittest discover -s tools/visual-editor -p 'test_theme_kit.py'
       - run: python -m unittest discover -s tools/visual-editor -p 'test_button_customization.py'
+      - run: python -m unittest discover -s tools/visual-editor -p 'test_native_button_profile.py'
       - run: python tools/visual-editor/export_pack.py --review-zip dist/protonlink-visuals-${{ github.sha }}.zip
       - uses: actions/upload-artifact@v6
         with:
@@ -58,6 +59,8 @@ jobs:
         run: |
           cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main firmware/main/control.c firmware/tests/control_test.c -o /tmp/protonlink-control-test
           /tmp/protonlink-control-test
+          cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main -I"$IDF_PATH/components/json/cJSON" firmware/main/control.c firmware/main/options.c firmware/main/button_profile.c firmware/tests/button_profile_test.c "$IDF_PATH/components/json/cJSON/cJSON.c" -lm -o /tmp/protonlink-button-profile-test
+          /tmp/protonlink-button-profile-test
           cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main firmware/tests/power_test.c -o /tmp/protonlink-power-test
           /tmp/protonlink-power-test
           cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main firmware/tests/link_display_test.c -o /tmp/protonlink-link-display-test

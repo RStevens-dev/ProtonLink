@@ -54,6 +54,8 @@ bool pl_request(pl_action_t a){
         case PL_STOP:state.pack_on=false;break;
         case PL_VENT:vent_start=lv_tick_get();venting=true;strcpy(state.temperature,"Venting");break;
         case PL_PLAY_STOP:state.playing=!state.playing;state.paused=false;break;
+        case PL_MUSIC_START:state.playing=true;state.paused=false;break;
+        case PL_MUSIC_STOP:state.playing=false;state.paused=false;break;
         case PL_PAUSE_RESUME:state.paused=!state.paused;break;
         case PL_PREVIOUS:if(state.track>500)state.track--;break;
         case PL_NEXT:if(state.track<550)state.track++;break;

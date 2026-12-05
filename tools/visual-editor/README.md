@@ -92,9 +92,32 @@ action it would send. The preview never contacts your pack. To try your buttons 
    reload the simulator. Live connection is blocked while the profile
    is active.
 
-A profile is only for the offline simulator; it is not firmware and
-does not remap a physical watch. The existing artwork export captures
-replacement button pictures for the Pack screen.
+The simulator import never changes a physical watch. For the watch, compile
+an explicit profile as described below. A button profile is not firmware.
+
+## Build a native Pack profile
+
+The same JSON can customize the three Pack control slots in a personal
+watch build or native Mac simulator build. Music, Stream, and Audio button
+slots are skipped in native builds for now. Pack slots can still use any
+action listed in the editor's GPStar picker.
+
+After installing the exporter dependencies, run this from your checkout:
+
+```sh
+python tools/visual-editor/export_pack.py \
+  --button-profile path/to/protonlink-buttons.json \
+  --out firmware/main/generated
+```
+
+Build with the normal [watch instructions](../../firmware/README.md#build--flash).
+Do not regenerate artwork a second time without the profile. Generate
+again without `--button-profile` and rebuild to restore stock actions.
+The profile keeps the Pack layout and Field Lock. The assigned action
+determines whether you tap or hold and still requires fresh status
+and a supported rig state. A caption identifies the assigned action
+even if you keep stock art. Use the browser simulator's profile import
+rather than `--browser-out` with this option.
 
 ## Build and review from a checkout
 

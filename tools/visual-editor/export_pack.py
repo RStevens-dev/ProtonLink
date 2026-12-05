@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw, ImageOps
 from playwright.sync_api import sync_playwright
 
 from theme_kit import slug, validate_theme, write_review_kit
+from native_button_profile import ACTIONS as NATIVE_ACTIONS, MAX_FILE, parse_native_profile
 
 ROOT = Path(__file__).resolve().parents[2]
 W, H = 410, 502
@@ -266,7 +267,18 @@ def main():
     ap.add_argument("--audio-options", type=Path,
                     help="Override the project's 410 x 502 Audio Options artwork")
     ap.add_argument("--review-zip", type=Path, help="Write an editable visual handoff ZIP")
+    ap.add_argument("--button-profile", type=Path,
+                    help="Compile a v1 button profile for the native Pack controls only")
     args = ap.parse_args()
+    profile, profile_raw = {}, None
+    if args.button_profile:
+        if args.browser_out:
+            ap.error("Use the simulator's profile import instead of --browser-out with a button profile")
+        with args.button_profile.open("rb") as handle:
+            profile_raw = handle.read(MAX_FILE + 1)
+        profile, skipped = parse_native_profile(profile_raw)
+        if skipped:
+            print(f"Skipped {skipped} non-Pack customization(s); the native profile supports Pack only.")
     canonical = ROOT/"tools/visual-editor/design.json"
     if args.project is None and canonical.is_file():
         args.project = canonical
@@ -307,6 +319,14 @@ def main():
         for e in commands + nav:
             if min(e["w"], e["h"]) < 48:
                 raise ValueError("Touch target is smaller than 48 pixels")
+        for action, entry in profile.items():
+            element = unique(items, "action", action)
+            if "picture" in entry:
+                element["buttonPicture"] = entry["picture"]
+            if "action" in entry:
+                element["buttonCommand"] = entry["action"]
+        if profile:
+            page.evaluate("p => {project=p; screen='Pack'; selected=null; render();}", design)
         page.evaluate("""() => {
             screen='Pack'; selected=null; preview=true; grid=false; safe=false; render();
             document.getElementById('workspace').style.background='#000';
@@ -335,6 +355,7 @@ def main():
         base = capture()
         base.save(args.out/"pack-background.png")
         out = ["/* Generated from the editor DOM; do not edit. */\n#pragma once\n#include \"lvgl.h\"\n",
+               "#include \"button_profile.h\"\n",
                "typedef struct { uint16_t x,y,w,h; } pl_pack_rect_t;\n",
                descriptor("pl_pack_background", base)]
         manifest = {"version": 1, "width": W, "height": H, "screen": "Pack",
@@ -351,6 +372,10 @@ def main():
                     manifest["bindings"].append(info)
                 else:
                     info["hold_ms"]=e.get("hold",0)
+                    if group=="command" and name in profile and "action" in profile[name]:
+                        mapped = profile[name]["action"]
+                        info["profile_action"] = mapped
+                        info["profile_hold_ms"] = 1000 if mapped in ACTIONS or mapped.startswith("stream_") else 0
                     manifest["controls"].append(info)
         for i,e in enumerate(commands):
             node=page.locator('[data-id="'+e["id"]+'"]')
@@ -365,6 +390,10 @@ def main():
                 out.append(descriptor(name,im))
                 im.save(args.out/(name+".png"))
             node.evaluate("""n=>{n.style.filter='none';const lamp=n.querySelector('.lamp');if(lamp){lamp.style.background='';lamp.style.boxShadow='';}}""")
+        bindings = ["PL_BIND_DEFAULT" if "action" not in profile.get(slot,{})
+                    else NATIVE_ACTIONS[profile[slot]["action"]] for slot in ACTIONS]
+        out.append("static const pl_pack_binding_t pl_pack_bindings[PL_PACK_BUTTON_COUNT] = {"+
+                   ", ".join(bindings)+"};\n")
         out.append("static const lv_image_dsc_t *const pl_pack_command_images[3][3] = {\n")
         for a in ACTIONS:
             out.append("    {"+",".join("&pl_pack_"+a+"_"+s for s in ("normal","pressed","disabled"))+"},\n")
@@ -383,7 +412,13 @@ def main():
         geometry = approved_assets(page, design, capture, args.out, audio_options_path,
                                    review=bool(args.review_zip))
         if args.review_zip:
+            profile_source = {}
+            if profile_raw is not None:
+                path = args.out / "button-profile.json"
+                path.write_bytes(profile_raw)
+                profile_source["source/button-profile.json"] = path
             write_review_kit(args.review_zip, args.out, manifest, {
+                **profile_source,
                 "source/design.json": args.out / "design.json",
                 "source/visual-editor.html": Path(__file__).with_name("index.html"),
                 "source/artwork/audio-options.png": audio_options_path,

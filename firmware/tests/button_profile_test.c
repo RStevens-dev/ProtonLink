@@ -1,0 +1,61 @@
+#include "button_profile.h"
+#include "options.h"
+#include <assert.h>
+#include <string.h>
+
+static unsigned commands, options;
+static pl_action_t action_seen;
+static pl_option_t option_seen;
+bool pl_request(pl_action_t action) { ++commands; action_seen=action; return true; }
+bool pl_request_option(pl_option_t option) { ++options; option_seen=option; return true; }
+
+int main(void)
+{
+    protonlink_status_t s={
+        .online=true,.transition_known=true,.pack_generation_known=true,.vg_mode=true,
+        .stream_change_known=true,.stream_change_reported=true,.music_known=true,.track=501,
+        .advertised_options=1u<<PL_OPT_SLIME,.temperature="Normal",.cyclotron="Normal",
+        .mode="Super Hero",.stream="Proton Stream",.cable="Connected"
+    };
+    for(unsigned i=0;i<PL_PACK_BUTTON_COUNT;i++) assert(pl_pack_button_hold(i,PL_BIND_DEFAULT)==1000);
+    assert(!pl_pack_button_caption(PL_BIND_DEFAULT));
+    assert(!strcmp(pl_pack_button_caption(PL_BIND_NEXT),"NEXT TRACK"));
+    assert(!pl_pack_button_available(5,PL_BIND_START,&s,true,false));
+    assert(!pl_pack_button_available(0,PL_BIND_COUNT,&s,true,false));
+    assert(!pl_pack_button_dispatch(0,PL_BIND_DEFAULT,&s,false,false,1000));
+    assert(!pl_pack_button_dispatch(0,PL_BIND_DEFAULT,&s,true,true,1000));
+    assert(!pl_pack_button_dispatch(0,PL_BIND_DEFAULT,NULL,true,false,1000));
+    assert(!pl_pack_button_dispatch(0,PL_BIND_DEFAULT,&s,true,false,999));
+    assert(commands==0 && options==0);
+    assert(pl_pack_button_dispatch(0,PL_BIND_DEFAULT,&s,true,false,1000));
+    assert(commands==1 && action_seen==PL_START);
+    assert(pl_pack_button_hold(0,PL_BIND_NEXT)==0);
+    assert(pl_pack_button_dispatch(0,PL_BIND_NEXT,&s,true,false,0));
+    assert(commands==2 && action_seen==PL_NEXT);
+    assert(pl_pack_button_dispatch(1,PL_BIND_PLAY_PAUSE,&s,true,false,0));
+    assert(commands==3 && action_seen==PL_MUSIC_START);
+    assert(pl_command_path(PL_MUSIC_START,&s) && !pl_command_path(PL_MUSIC_STOP,&s));
+    s.playing=true;
+    assert(!pl_command_path(PL_MUSIC_START,&s) && pl_command_path(PL_MUSIC_STOP,&s));
+    assert(pl_pack_button_dispatch(1,PL_BIND_PLAY_PAUSE,&s,true,false,0));
+    assert(commands==4 && action_seen==PL_PAUSE_RESUME);
+    assert(pl_pack_button_dispatch(1,PL_BIND_MUSIC_STOP,&s,true,false,0));
+    assert(commands==5 && action_seen==PL_MUSIC_STOP);
+    s.music_known=false;
+    assert(!pl_pack_button_dispatch(1,PL_BIND_MUSIC_STOP,&s,true,false,0));
+    s.pack_on=true;
+    s.firing=true;
+    assert(!pl_pack_button_dispatch(0,PL_BIND_VENT,&s,true,false,1000));
+    assert(!pl_pack_button_dispatch(0,PL_BIND_STREAM_SLIME,&s,true,false,1000));
+    s.firing=false;
+    assert(!pl_pack_button_dispatch(0,PL_BIND_STREAM_MESON,&s,true,false,1000));
+    assert(!pl_pack_button_dispatch(0,PL_BIND_STREAM_SLIME,&s,true,false,999));
+    assert(options==0 && commands==5);
+    assert(pl_pack_button_dispatch(0,PL_BIND_STREAM_SLIME,&s,true,false,1000));
+    assert(options==1 && option_seen==PL_OPT_SLIME);
+    assert(pl_pack_button_dispatch(2,PL_BIND_DEFAULT,&s,true,false,1000));
+    assert(commands==6 && action_seen==PL_VENT);
+    s.online=false;
+    assert(!pl_pack_button_dispatch(2,PL_BIND_NEXT,&s,true,false,5000));
+    return 0;
+}
