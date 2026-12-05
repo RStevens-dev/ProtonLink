@@ -542,24 +542,37 @@ for(const event of ["click","pointerdown","pointerup","pointermove","keydown","c
 function startPreferred(){s=dispatch(s,{type:"lock"});cached={...s};page="native-field"}
 function cancelQuickHold(){if(quickHold){clearTimeout(quickHold.timer);quickHold.el.classList.remove("holding");quickHold=null}}
 
-function mappedAllowed(action) {
- if (liveMode||!action||!quickLink()||pending||!fresh(lastTelemetry))return false;
- if (action.quick)return heldAllowed(action.quick);
+function mappedBlockReason(action) {
+ if (!action||liveMode)return 'Unavailable in live mode';
+ if (s.locked)return 'Field Lock is on';
+ if (pending)return 'A command is pending';
+ if (!quickLink()||!fresh(lastTelemetry))return 'No fresh equipment status';
+ if (action.quick)return heldAllowed(action.quick)?'':'Unavailable in the current pack or stream state';
  if (action.volume){
    const {channel,delta}=action.volume;
    const value=volumeQueue[channel]?.target??cached[channel];
-   return Number.isFinite(value)&&value>=0&&value<=100&&(delta>0?value<100:value>0)&&supportsControl('vol');
+   return Number.isFinite(value)&&value>=0&&value<=100&&(delta>0?value<100:value>0)&&supportsControl('vol')
+     ?'':'Volume unavailable or already at its limit';
  }
- const {type}=action.intent;
- return (!action.requiresTrack||validRange(s.first,s.last))&&supportsControl(type)&&
-   (!action.observedField||typeof s[action.observedField]==='boolean')&&(type!=='stop'||s.playing);
+ const {type,value}=action.intent;
+ if (!supportsControl(type,value))return 'Unsupported by this equipment profile';
+ if (type==='theme'){
+   try {return commandPath(cached,action.intent)?'':'That sound theme is already selected';}
+   catch(error){return error.message;}
+ }
+ if (action.requiresTrack&&!validRange(s.first,s.last))return 'No equipment track range';
+ if (action.observedField&&typeof s[action.observedField]!=='boolean')return 'No current value from equipment';
+ if (type==='stop'&&!s.playing)return 'Music is already stopped';
+ return '';
 }
+const mappedAllowed=action=>!mappedBlockReason(action);
 function mappedSlot(slot) {
  if (!slot||liveMode)return null;
  const data=buttonProfile?.get(slot);
  if (!data)return null;
  const action=buttonAction(data.action,s);
- return {...data,action,allowed:!action||mappedAllowed(action)};
+ const blockedReason=action?mappedBlockReason(action):'';
+ return {...data,action,blockedReason,allowed:!blockedReason};
 }
 function runMapped(slot,requireHold) {
  const action=mappedSlot(slot)?.action;

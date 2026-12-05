@@ -127,6 +127,10 @@ transparent PNG under a stable slot name such as
 `protonlink-music-next.png`. It downloads the stored image, not a screenshot
 or the cropped preview.
 
+In the offline simulator, hover a disabled mapped button to see why it
+cannot run. Sound changes require idle pack and wand. Pack sounds are
+separate from the design of the watch screen.
+
 ## Review before export
 
 Choose **Review buttons** for each changed slot's assigned action, tap or
@@ -154,7 +158,8 @@ ZIP includes `proofs/pack-control-states.png` captured from these examples.
 
 The same JSON can customize the fixed Pack, Music transport, Stream and
 Audio volume button slots in a personal watch or native desktop build.
-Use any action in the reviewed GPStar picker, including mute, repeat,
+Use any action in the reviewed GPStar picker, including 1984, 1989, 2021
+and 2024 pack sound themes, mute, repeat,
 and shuffle when your pack advertises them, or one bounded step up/down
 on a known master, effects, or music volume. Audio sliders, navigation,
 and Field Lock stay unchanged.

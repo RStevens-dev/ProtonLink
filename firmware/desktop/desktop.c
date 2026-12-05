@@ -497,12 +497,26 @@ static int run_profile_smoke(void)
     if(abs((text.y1+text.y2)-(plate.y1+plate.y2))>4 || !press_button("MUSIC",100)) {
         fprintf(stderr,"Native Pack reassignment caption is not centered on stock art\n"); return 1;
     }
+    lv_obj_t *sounds=find_visible_label(lv_screen_active(),"1989 SOUNDS");
+    lv_obj_t *other_sounds=find_visible_label(lv_screen_active(),"2024 SOUNDS");
+    if(!sounds || !other_sounds || !pl_is_unlocked()) return 1;
+    lv_area_t sound_key;
+    lv_obj_get_coords(lv_obj_get_parent(sounds),&sound_key);
+    touch((sound_key.x1+sound_key.x2)/2,(sound_key.y1+sound_key.y2)/2,true,100);
+    touch((sound_key.x1+sound_key.x2)/2,(sound_key.y1+sound_key.y2)/2,false,350);
+    if(!protonlink_snapshot(&s) || strcmp(s.theme,"1989") || s.playing ||
+       !lv_obj_has_state(lv_obj_get_parent(sounds),LV_STATE_DISABLED)) {
+        fprintf(stderr,"Reassigned sound era did not change the mock pack or preserve transport\n"); return 1;
+    }
     if(!pl_is_unlocked() || !find_visible_label(lv_screen_active(),"START PACK") ||
        !find_visible_label(lv_screen_active(),"NEXT TRACK") ||
        !press_button("STOP",100) || !protonlink_snapshot(&s) || s.track!=501 ||
        !press_button("NEXT",100) || !protonlink_snapshot(&s) || s.pack_on ||
        !press_button("NEXT",1250) || !protonlink_snapshot(&s) || !s.pack_on) {
         fprintf(stderr,"Custom Music slot tap/hold failed\n"); return 1;
+    }
+    if(!lv_obj_has_state(lv_obj_get_parent(other_sounds),LV_STATE_DISABLED)) {
+        fprintf(stderr,"Powered pack did not disable its sound era action\n"); return 1;
     }
     const int music_before=s.music;
     if(!press_button("PREVIOUS",100) || !protonlink_snapshot(&s) || s.music!=music_before-5 || s.track!=501) {

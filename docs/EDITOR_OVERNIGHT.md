@@ -330,3 +330,27 @@ below the unchanged 4 MiB partition. No real pack or watch was used.
 Next: map GPStar's four reviewed equipment sound eras without confusing
 them with watch artwork, expose safe disabled-control reasons in the
 offline simulator, and consider the reusable capture harness next.
+
+## 16. Add reviewed pack sound eras and explain unavailable controls
+
+Compared the restored native labels with the reviewed action picker.
+There were three useful gaps: existing GPStar movie-era sounds were not
+assignable, an unavailable simulated mapping gave no reason, and the
+native proof procedure still lived in scratch. Added four typed actions
+for 1984, 1989, 2021, and 2024 pack sounds. They are deliberately separate
+from watch artwork. They use existing idle-pack-and-wand, telemetry, and
+capability checks, and the simulator explains why a mapped key is disabled
+without enabling live transport.
+
+Checks include native C route/idle/known-capability cases and real pointer
+tests (specific year changes while preserving the original Music transport
+state, alternate year disabled once powered). Initial browser checks
+correctly rejected the default unsupported Gen 1 scenario; the final case
+keeps that assertion, opens the real Developer Tools controls, switches to
+the supported mock profile, then verifies selected and powered blockers. The final matrix
+passed 131 Node, five exporter, ten editor/simulator Chromium, and 25
+existing browser/installer tests plus both native desktop smoke paths.
+
+Next: turn the proven ESP capture into a reusable local one-command proof,
+publish a deterministic synthetic profile for the full extra-art budget,
+and consider a separate stock-versus-custom screenshot comparison report.

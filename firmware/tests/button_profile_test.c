@@ -83,6 +83,18 @@ int main(void)
     assert(pl_profile_action_dispatch(PL_BIND_VOLUME_EFFECTS_DOWN,&s,true,false,0));
     assert(action_seen==PL_EFFECTS_DOWN);
     assert(!pl_profile_action_available(PL_BIND_SHUFFLE_TOGGLE,&s,true,false));
+    s.advertised_options|=1u<<PL_OPT_1989;
+    assert(!pl_profile_action_dispatch(PL_BIND_SOUND_THEME_1989,&s,true,false,0));
+    s.pack_on=false;
+    strcpy(s.wand_power,"Powered");
+    strcpy(s.theme,"1984");
+    assert(!pl_profile_action_dispatch(PL_BIND_SOUND_THEME_1989,&s,true,false,0));
+    strcpy(s.wand_power,"Idle");
+    assert(!pl_profile_action_dispatch(PL_BIND_SOUND_THEME_2024,&s,true,false,0));
+    assert(pl_profile_action_dispatch(PL_BIND_SOUND_THEME_1989,&s,true,false,0));
+    assert(option_seen==PL_OPT_1989);
+    strcpy(s.theme,"1989");
+    assert(!pl_profile_action_dispatch(PL_BIND_SOUND_THEME_1989,&s,true,false,0));
     s.online=false;
     assert(!pl_pack_button_dispatch(2,PL_BIND_NEXT,&s,true,false,5000));
     return 0;

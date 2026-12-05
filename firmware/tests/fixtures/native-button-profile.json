@@ -4,6 +4,8 @@
   "buttons": [
     {"slot":"pack.start","action":"mute_toggle"},
     {"slot":"music.next","action":"start"},
+    {"slot":"music.play_pause","action":"sound_theme_1989"},
+    {"slot":"music.repeat","action":"sound_theme_2024"},
     {"slot":"music.music_stop","action":"next"},
     {"slot":"music.previous","action":"volume_music_down"},
     {"slot":"music.shuffle","action":"volume_effects_down"},

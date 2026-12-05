@@ -468,6 +468,7 @@ const equipmentActions = [
     (group === 'Music' && ['previous','next','play_pause','music_stop'].includes(id))),
   ['Music','mute_toggle','Toggle mute'], ['Music','repeat_toggle','Toggle repeat'],
   ['Music','shuffle_toggle','Toggle shuffle'],
+  ...['1984','1989','2021','2024'].map(year=>['Pack sounds','sound_theme_'+year,'Select '+year+' pack sounds']),
   ...['master','effects','music'].flatMap(channel=>['down','up'].map(step=>[
     'Audio','volume_'+channel+'_'+step,(step==='up'?'Raise ':'Lower ')+channel+' volume'
   ])),
@@ -793,6 +794,7 @@ function buttonCustomization(root,e) {
   root.append(searchLabel,search,label,select);
   const mapped = mappedEquipmentAction(e);
   if (mapped && minimumHold(mapped)) note('This simulated action requires a '+minimumHold(mapped)+' ms hold.');
+  if (mapped.startsWith('sound_theme_')) note('The pack and wand must be idle. This changes equipment sounds, not the watch artwork.');
   note('Saved with the editable project. Use Save workshop bundle to keep source and simulator buttons together. Unreviewed routes are not assignable.');
 }
 

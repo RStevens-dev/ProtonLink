@@ -24,9 +24,10 @@ export function approvedMarkup(assets,page,ctx){
   const binding=mapped?'data-button-slot="'+esc(options.slot)+'"'+(hold?' data-mapped-hold':''):
     (options.hold?'data-quick':'data-act')+'="'+esc(action)+'"';
   const name=mapped?(hold?'Hold to ':'')+mapped.label:label;
+  const reason=match.blockedReason?' title="'+esc(match.blockedReason)+'" aria-description="'+esc(match.blockedReason)+'"':'';
   const picture=match.picture?'<img alt="" '+(match.fit==='cover'?'class="approved-profile-cover" ':'')+'draggable="false" src="'+esc(match.picture)+'">':'';
   return '<button type="button" class="approved-hit approved-profile-button'+(options.selected&&!mapped?' approved-selected':'')+'" '+binding+' style="'+position(r)+'" aria-label="'+esc(name)+'"'+
-    (disabled?' disabled':'')+'>'+picture+(mapped||!picture?'<span class="approved-profile-caption">'+esc(name)+'</span>':'')+
+    (disabled?' disabled':'')+reason+'>'+picture+(mapped||!picture?'<span class="approved-profile-caption">'+esc(name)+'</span>':'')+
     (hold?'<span class="approved-progress"></span>':'')+'</button>';
  };
  const g=assets.geometry,p=assets.pack,img=assets.images,online=!!s.online;

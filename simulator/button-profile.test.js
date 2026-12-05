@@ -13,6 +13,9 @@ test('portable buttons contain stable slots and reviewed typed actions only',()=
     {label:'Toggle mute',intent:{type:'mute'},observedField:'muted'});
   assert.deepEqual(buttonAction('repeat_toggle',{}).intent,{type:'loop'});
   assert.deepEqual(buttonAction('shuffle_toggle',{}).intent,{type:'shuffle'});
+  for(const year of ['1984','1989','2021','2024'])
+    assert.deepEqual(buttonAction('sound_theme_'+year,{}).intent,{type:'theme',value:year});
+  assert.equal(buttonAction('sound_theme_2001',{}),null);
   assert.deepEqual(buttonAction('volume_music_down',{}),
     {label:'Lower music volume',volume:{channel:'music',delta:-5}});
   assert.equal(buttonAction('volume_invalid_up',{}),null);

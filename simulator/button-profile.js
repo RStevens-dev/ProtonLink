@@ -1,4 +1,4 @@
-import {streams} from './model.js';
+import {streams,themes} from './model.js';
 
 export const BUTTON_PROFILE_MAX_BYTES = 8_000_000;
 export const WORKSHOP_MAX_BYTES = 16_000_000;
@@ -42,6 +42,10 @@ export function buttonAction(id,s) {
     const [,channel,step]=volume;
     return {label:(step==='up'?'Raise ':'Lower ')+channel+' volume',
             volume:{channel,delta:step==='up'?5:-5}};
+  }
+  if(typeof id==='string'&&id.startsWith('sound_theme_')){
+    const year=id.slice('sound_theme_'.length);
+    return themes.includes(year)?{label:'Select '+year+' pack sounds',intent:{type:'theme',value:year}}:null;
   }
   if(Object.hasOwn(toggles,id)){
     const {label,type,field}=toggles[id];
