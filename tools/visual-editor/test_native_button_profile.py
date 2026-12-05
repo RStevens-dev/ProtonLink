@@ -35,6 +35,8 @@ class NativeButtonProfileTests(unittest.TestCase):
             [{"slot": "pack.start", "action": "start"}, {"slot": "pack.start", "action": "vent"}],
             [{"slot": "pack.start", "picture": "https://example.invalid/button.png"}],
             [{"slot": "pack.start", "picture": picture((411, 1))}],
+            [{"slot": "pack.start", "action": "next", "fit": "cover"}],
+            [{"slot": "pack.start", "picture": picture(), "fit": "stretch"}],
         ):
             with self.subTest(buttons=buttons):
                 with self.assertRaises(ValueError):
@@ -56,7 +58,7 @@ class NativeButtonProfileTests(unittest.TestCase):
                 {"slot": "music.music_stop", "action": "repeat_toggle"},
                 {"slot": "music.previous", "action": "volume_music_down"},
                 {"slot": "music.shuffle", "action": "volume_effects_down"},
-                {"slot": "audio.master.up", "action": "previous", "picture": picture()},
+                {"slot": "audio.master.up", "action": "previous", "picture": picture((17,99)), "fit":"cover"},
                 {"slot": "stream.slime", "action": "stop", "picture": picture()},
             )
             # Button compilation reads the nested typed profile, not the editable source.
@@ -103,6 +105,8 @@ class NativeButtonProfileTests(unittest.TestCase):
             with Image.open(out / "profile-audio-master-up.png") as image:
                 self.assertEqual(image.size, tuple(native["audio.master.up"]["rect"][2:]))
                 self.assertEqual(image.getpixel((image.width//2,image.height//2)), (247,19,160))
+                self.assertEqual(image.getpixel((0,0)), (247,19,160))
+                self.assertEqual(native["audio.master.up"]["fit"], "cover")
             with ZipFile(kit) as archive:
                 self.assertEqual(archive.read("source/button-profile.json"), source.read_bytes())
                 data = json.loads(archive.read("manifest.json"))

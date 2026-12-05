@@ -72,9 +72,13 @@ and isn't included here.
 
 Select a button in **Layers** and choose **Upload button image**. Use a PNG,
 JPEG, WebP, or GIF under 2 MB. The editor fits the image inside the existing
-button, keeps its transparency, and leaves the touch area unchanged. Animated
-images become still images. Use **Restore original button artwork** to remove
-the replacement. **Save project** keeps the picture with your editable JSON.
+button, keeps its transparency, and leaves the touch area unchanged.
+Use **Button image fit** to show the entire picture or fill the shape
+with a centered crop. Animated images become still images.
+**Restore original button artwork** removes just the picture.
+**Restore this button to original** resets both the picture and action;
+**Undo** can recover the change. **Save project** keeps your picture and
+fit choice with your editable JSON.
 
 Use **GPStar action (editor preview)** to try a different Pack, Music, or
 Stream action on a prop button. Navigation and Field Lock still work as

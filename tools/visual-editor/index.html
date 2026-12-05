@@ -514,7 +514,8 @@ function buttonRecords(p){
     if (!slot) {skipped++;return;}
     if (used.has(slot)) throw Error('Duplicate button slot '+slot+'.');
     used.add(slot);
-    buttons.push({slot,...(action?{action}:{}),...(picture?{picture}:{})});
+    buttons.push({slot,...(action?{action}:{}),...(picture?{picture}:{}),
+      ...(picture&&e.buttonPictureFit==='cover'?{fit:'cover'}:{})});
   }
   for(const page of p.screens)for(const e of page.els)add(propSlot(page,e),e);
   for(const slot of Object.keys(FIXED_MUSIC)){
@@ -598,6 +599,11 @@ function normalizeFixedButtons(p){
       if(!knownButtonPicture(candidate.buttonPicture))throw Error('Invalid button image');
       e.buttonPicture=candidate.buttonPicture;
     }
+    if(candidate.buttonPictureFit!==undefined){
+      if(!knownButtonPicture(e.buttonPicture)||!['contain','cover'].includes(candidate.buttonPictureFit))
+        throw Error('Invalid button image fit');
+      if(candidate.buttonPictureFit==='cover')e.buttonPictureFit='cover';
+    }
     if(candidate.buttonCommand!==undefined){
       e.buttonCommand=candidate.buttonCommand;
       if(!mappedEquipmentAction(e))throw Error('Unknown or disallowed GPStar button action');
@@ -611,9 +617,11 @@ function profileMatch(actual,expected){
       Object.keys(actual).sort().join(',')!=='buttons,format,version'||actual.buttons.length!==expected.buttons.length)
     return false;
   return actual.buttons.every((entry,i)=>{
-    if(!entry||typeof entry!=='object'||Object.keys(entry).some(k=>!['slot','action','picture'].includes(k)))return false;
+    if(!entry||typeof entry!=='object'||Object.keys(entry).some(k=>!['slot','action','picture','fit'].includes(k)))return false;
+    if(entry.fit!==undefined&&(!entry.picture||!['contain','cover'].includes(entry.fit)))return false;
     const check=expected.buttons[i];
-    return entry.slot===check.slot&&entry.action===check.action&&entry.picture===check.picture;
+    return entry.slot===check.slot&&entry.action===check.action&&entry.picture===check.picture&&
+      (entry.fit??'contain')===(check.fit??'contain');
   });
 }
 
@@ -623,6 +631,7 @@ function paintButtonPicture(n,e) {
   const image = document.createElement('img');
   image.alt = '';
   image.src = e.buttonPicture;
+  image.style.objectFit=e.buttonPictureFit==='cover'?'cover':'contain';
   image.draggable = false;
   const frame = document.createElement('span');
   frame.className = 'custom-button-picture-frame';
@@ -678,9 +687,38 @@ function buttonCustomization(root,e) {
   if (knownButtonPicture(e.buttonPicture)) {
     const remove = document.createElement('button');
     remove.textContent = 'Restore original button artwork';
-    remove.onclick = () => { checkpoint(); delete e.buttonPicture; render(); };
+    remove.onclick = () => { checkpoint(); delete e.buttonPicture; delete e.buttonPictureFit; render(); };
     root.append(remove);
   }
+
+  if (knownButtonPicture(e.buttonPicture)) {
+    const fitLabel=document.createElement('label'),fit=document.createElement('select');
+    fitLabel.htmlFor=fit.id='button-picture-fit';
+    fitLabel.textContent='Button image fit';
+    fit.append(new Option('Fit entire image','contain'),new Option('Fill shape and crop','cover'));
+    fit.value=e.buttonPictureFit==='cover'?'cover':'contain';
+    fit.onchange=()=>{
+      checkpoint();
+      if(fit.value==='cover')e.buttonPictureFit='cover';
+      else delete e.buttonPictureFit;
+      render();
+    };
+    root.append(fitLabel,fit);
+  }
+  if(canMapEquipmentAction(e)&&(knownButtonPicture(e.buttonPicture)||mappedEquipmentAction(e))){
+    const reset=document.createElement('button');
+    reset.textContent='Restore this button to original';
+    reset.onclick=()=>{
+      checkpoint();
+      delete e.buttonPicture;
+      delete e.buttonPictureFit;
+      delete e.buttonCommand;
+      render();
+      say('Original artwork and action restored. Undo can recover your edit.');
+    };
+    root.append(reset);
+  }
+
   if (!canMapEquipmentAction(e)) {
     note('This is a system button. Its navigation or Field Lock action stays fixed.');
     return;
@@ -856,7 +894,7 @@ function reviewButtons(){
       const item=document.createElement('li');
       const hold=minimumHold(row.action);
       item.textContent=row.slot+' · '+(row.action?labelForAction(row.action)+' · '+(hold?'Hold '+hold+' ms':'Tap'):'Original action and trigger')+
-        ' · '+(row.picture?'Custom artwork':'Stock artwork');
+        ' · '+(row.picture?(row.fit==='cover'?'Custom artwork · fill and crop':'Custom artwork · fit'):'Stock artwork');
       list.append(item);
     }
     if(profile.buttons.some(row=>row.action&&!row.picture))
@@ -1477,7 +1515,7 @@ if(editorCatalog){
   editorPicker.disabled=false;
   editorPicker.addEventListener('change',()=>void chooseEditorTheme(editorPicker.value));
 }
-function download(name,data,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}$('save').onclick=()=>{download('protonlink-design.json',JSON.stringify(project,null,2),'application/json');say('Project exported to JSON.')};$('exportButtonProfile').onclick=exportButtonProfile;$('exportWorkshop').onclick=exportWorkshopBundle;$('assetProject').onclick=()=>{download('protonlink-design.json',JSON.stringify(project,null,2),'application/json');say('Asset source exported. The repository Chromium exporter turns this JSON into native RGB565 artwork and a manifest.')};$('load').onclick=()=>$('file').click();function readEditorDraft(raw,name){if(new Blob([raw]).size>WORKSHOP_BYTES)throw Error('Project or workshop bundle exceeds 16 MB');const {draft:p,profile}=unpackEditorFile(JSON.parse(raw));if(p.version!==1||p.width!==410||p.height!==502||!Array.isArray(p.screens)||!p.screens.length||p.screens.some(s=>typeof s.name!=='string'||!Array.isArray(s.els)||s.els.some(e=>!elementTypes.includes(e.type)||e.type==='slider'&&!validSlider(sliderSettings(e))||typeof e.id!=='string'||!/^[a-zA-Z0-9_-]+$/.test(e.id)||!['x','y','w','h','font','radius','hold'].every(k=>Number.isFinite(e[k]))||!['bg','fg','border'].every(k=>/^#[0-9a-f]{6}$/i.test(e[k]))||typeof e.text!=='string'||e.src&&(typeof e.src!=='string'||!inlineLayerPicture.test(e.src)))))throw Error('Invalid project format');normalizeFixedButtons(p);let adjusted=0;for(const s of p.screens)for(const e of s.els){if(e.buttonPicture!==undefined&&(e.type!=='button'||!knownButtonPicture(e.buttonPicture)))throw Error('Invalid button image');if(e.buttonCommand!==undefined&&!mappedEquipmentAction(e))throw Error('Unknown or disallowed GPStar button action');const minimum=minimumHold(e.action);if(minimum&&e.hold<minimum){e.hold=minimum;adjusted++}}if(profile&&!profileMatch(profile,buttonRecords(p).profile))throw Error('Workshop source and button profile do not match');openCustomDraft(p,name);say(profile?'Workshop bundle loaded.':adjusted?'Project loaded. Restored the minimum hold on '+adjusted+' guarded control(s).':'Project loaded.')}
+function download(name,data,type){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}$('save').onclick=()=>{download('protonlink-design.json',JSON.stringify(project,null,2),'application/json');say('Project exported to JSON.')};$('exportButtonProfile').onclick=exportButtonProfile;$('exportWorkshop').onclick=exportWorkshopBundle;$('assetProject').onclick=()=>{download('protonlink-design.json',JSON.stringify(project,null,2),'application/json');say('Asset source exported. The repository Chromium exporter turns this JSON into native RGB565 artwork and a manifest.')};$('load').onclick=()=>$('file').click();function readEditorDraft(raw,name){if(new Blob([raw]).size>WORKSHOP_BYTES)throw Error('Project or workshop bundle exceeds 16 MB');const {draft:p,profile}=unpackEditorFile(JSON.parse(raw));if(p.version!==1||p.width!==410||p.height!==502||!Array.isArray(p.screens)||!p.screens.length||p.screens.some(s=>typeof s.name!=='string'||!Array.isArray(s.els)||s.els.some(e=>!elementTypes.includes(e.type)||e.type==='slider'&&!validSlider(sliderSettings(e))||typeof e.id!=='string'||!/^[a-zA-Z0-9_-]+$/.test(e.id)||!['x','y','w','h','font','radius','hold'].every(k=>Number.isFinite(e[k]))||!['bg','fg','border'].every(k=>/^#[0-9a-f]{6}$/i.test(e[k]))||typeof e.text!=='string'||e.src&&(typeof e.src!=='string'||!inlineLayerPicture.test(e.src)))))throw Error('Invalid project format');normalizeFixedButtons(p);let adjusted=0;for(const s of p.screens)for(const e of s.els){if(e.buttonPicture!==undefined&&(e.type!=='button'||!knownButtonPicture(e.buttonPicture)))throw Error('Invalid button image');if(e.buttonPictureFit!==undefined&&(!knownButtonPicture(e.buttonPicture)||!['contain','cover'].includes(e.buttonPictureFit)))throw Error('Invalid button image fit');if(e.buttonCommand!==undefined&&!mappedEquipmentAction(e))throw Error('Unknown or disallowed GPStar button action');const minimum=minimumHold(e.action);if(minimum&&e.hold<minimum){e.hold=minimum;adjusted++}}if(profile&&!profileMatch(profile,buttonRecords(p).profile))throw Error('Workshop source and button profile do not match');openCustomDraft(p,name);say(profile?'Workshop bundle loaded.':adjusted?'Project loaded. Restored the minimum hold on '+adjusted+' guarded control(s).':'Project loaded.')}
 $('file').onchange=async()=>{
   const input=$('file').files[0];
   try{

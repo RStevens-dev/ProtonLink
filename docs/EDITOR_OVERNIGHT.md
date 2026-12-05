@@ -234,3 +234,25 @@ These are not yet linked ESP32 binary sizes.
 Next: add fit/crop for uploaded artwork, make a whole-button reset
 reversible, and if official tools are available link an exact maximum-art
 ESP32-S3 image and boot it only in emulation.
+
+## 12. Fit button art and undo a whole-button reset
+
+Reviewed the constrained artwork workflow: portrait artwork still had only
+letterbox fit, clearing an image and clearing its assignment took separate
+steps, and the full flash-margin claim needed an ESP32 link. Added centered
+Fit and Fill/Crop without changing the hit area, and one Undo-able action to
+restore a control's artwork and action while retaining its original slot.
+Both Editor and offline Simulator preserve the fit in one Workshop bundle;
+the native exporter applies the equivalent fixed-size crop. Older profiles
+keep Fit. A fit value needs an embedded image and rejects unknown modes.
+
+Checks: 131 Node cases, five native exporter cases (including a real portrait
+image whose Native center crop reaches both edges), ten real Chromium cases
+(project round trip, identical hit bounds, reset then Undo, and Simulator crop),
+and compiled default/custom native desktop pointer smoke. The pinned ESP-IDF
+SDK is preparing an exact maximum-art link in a detached workspace; no
+physical device was contacted.
+
+Next: keep keyboard focus during common Inspector edits; make Button Review
+jump to a listed control; and consider an optional view of only changed
+button layers as the alternative third improvement.

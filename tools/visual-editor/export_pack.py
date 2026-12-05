@@ -333,7 +333,7 @@ def write_native_profiles(profile, geometry, pack_controls, dest):
         data[slot] = summary
         if slot.startswith("pack."):
             if "picture" in entry:
-                summary["custom_picture"] = True
+                summary.update(custom_picture=True,fit=entry.get("fit","contain"))
             continue
         label = slot.replace(".", "_")
         enum = "PL_SLOT_" + label.upper()
@@ -344,12 +344,16 @@ def write_native_profiles(profile, geometry, pack_controls, dest):
             im = Image.new("RGBA", (width, height), "#080b08")
             raw = base64.b64decode(entry["picture"].split(",", 1)[1], validate=True)
             with Image.open(io.BytesIO(raw)) as supplied:
-                art = ImageOps.contain(supplied.convert("RGBA"), (width, height), Image.Resampling.LANCZOS)
+                original=supplied.convert("RGBA")
+                if entry.get("fit")=="cover":
+                    art=ImageOps.fit(original,(width,height),Image.Resampling.LANCZOS)
+                else:
+                    art=ImageOps.contain(original,(width,height),Image.Resampling.LANCZOS)
             im.alpha_composite(art, ((width-art.width)//2, (height-art.height)//2))
             im = im.convert("RGB")
             pending_images[slot] = (im,label)
             pictures.append(f"    [{enum}] = &pl_custom_{label},\n")
-            summary["custom_picture"] = True
+            summary.update(custom_picture=True,fit=entry.get("fit","contain"))
     formats,total = choose_profile_formats({key: value[0] for key, value in pending_images.items()})
     for slot,(im,label) in pending_images.items():
         storage=formats[slot]
@@ -473,6 +477,7 @@ def main():
             element = unique(items, "action", action)
             if "picture" in entry:
                 element["buttonPicture"] = entry["picture"]
+                element["buttonPictureFit"] = entry.get("fit","contain")
             if "action" in entry:
                 element["buttonCommand"] = entry["action"]
         if pack_profile:

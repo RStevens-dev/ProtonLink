@@ -73,6 +73,18 @@ class ButtonCustomizationTests(unittest.TestCase):
             self.assertEqual(slot.locator("img").evaluate(
                 "img => [img.naturalWidth, img.naturalHeight]"), [18, 37])
 
+            page.get_by_label("Button image fit").select_option("cover")
+            expect(slot.locator("img")).to_have_css("object-fit", "cover")
+            self.assertEqual(slot.bounding_box(), bounds)
+            page.get_by_role("button", name="Restore this button to original").click()
+            expect(action).to_have_value("")
+            expect(page.get_by_role("status")).to_contain_text("Original artwork and action restored")
+            expect(page.get_by_label("Button image fit")).to_have_count(0)
+            page.locator("#undo").click()
+            button.click()
+            expect(action).to_have_value("vent")
+            expect(slot.locator("img")).to_have_css("object-fit", "cover")
+
             with page.expect_download() as saved:
                 page.get_by_role("button", name="Save project", exact=True).click()
             saved_path = Path(saved.value.path())
@@ -80,6 +92,7 @@ class ButtonCustomizationTests(unittest.TestCase):
             original = next(e for s in data["screens"] for e in s["els"] if e["id"] == element_id)
             self.assertEqual(original["action"], "next")
             self.assertEqual(original["buttonCommand"], "vent")
+            self.assertEqual(original["buttonPictureFit"], "cover")
             self.assertTrue(original["buttonPicture"].startswith("data:image/png;base64,"))
 
             page.reload()
@@ -88,7 +101,7 @@ class ButtonCustomizationTests(unittest.TestCase):
             page.get_by_role("button", name="Music", exact=True).first.click()
             button.click()
             expect(action).to_have_value("vent")
-            expect(slot.locator("img")).to_be_visible()
+            expect(slot.locator("img")).to_have_css("object-fit", "cover")
             self.assertEqual(slot.bounding_box(), bounds)
 
             page.get_by_role("button", name="Preview", exact=False).first.click()
@@ -112,12 +125,14 @@ class ButtonCustomizationTests(unittest.TestCase):
             editor.get_by_label("Button image", exact=True).set_input_files(
                 {"name": "start.png", "mimeType": "image/png", "buffer": png.getvalue()})
 
+            editor.get_by_label("Button image fit").select_option("cover")
             with editor.expect_download() as saved:
                 editor.get_by_role("button", name="Export simulator buttons").click()
             path = Path(saved.value.path())
             direct = json.loads(path.read_text())
             self.assertEqual(direct["format"], "protonlink-button-profile")
             self.assertEqual(direct["buttons"][0]["slot"], "music.next")
+            self.assertEqual(direct["buttons"][0]["fit"], "cover")
             self.assertNotIn("rect", direct["buttons"][0])
 
             editor.get_by_role("button", name="Customize Music Stop slot").click()
@@ -176,7 +191,7 @@ class ButtonCustomizationTests(unittest.TestCase):
             unlock.click(delay=2100)
             mapped = watch.locator('[data-button-slot="music.next"]')
             expect(mapped).to_be_visible()
-            expect(mapped.locator("img")).to_be_visible()
+            expect(mapped.locator("img")).to_have_css("object-fit", "cover")
             self.assertEqual(position_within_watch(mapped), old_box)
             expect(mapped).to_have_accessible_name("Hold to Start pack")
             shuffle=watch.locator('[data-button-slot="music.music_stop"]')

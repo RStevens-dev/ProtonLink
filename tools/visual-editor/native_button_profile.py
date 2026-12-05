@@ -65,7 +65,7 @@ def parse_native_profile(raw):
         raise ValueError("Unsupported or empty button profile")
     slots = {}
     for entry in doc["buttons"]:
-        if (not isinstance(entry, dict) or set(entry) - {"slot", "action", "picture"}
+        if (not isinstance(entry, dict) or set(entry) - {"slot", "action", "picture", "fit"}
                 or not isinstance(entry.get("slot"), str) or entry["slot"] not in KNOWN_SLOTS
                 or entry["slot"] in slots):
             raise ValueError("Unknown or repeated button slot")
@@ -74,6 +74,8 @@ def parse_native_profile(raw):
             raise ValueError("Unsupported GPStar action")
         if "picture" in entry and not picture_valid(entry["picture"]):
             raise ValueError("Invalid button picture")
+        if "fit" in entry and ("picture" not in entry or entry["fit"] not in ("contain","cover")):
+            raise ValueError("Invalid button picture fit")
         if "picture" not in entry and "action" not in entry:
             raise ValueError("Button has no custom action or picture")
         slots[slot] = entry

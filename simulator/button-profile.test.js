@@ -27,6 +27,8 @@ test('reject routes, repeated slots, geometry, reserved actions and outside imag
     [{slot:'field-lock.unlock',action:'start'}],
     [{slot:'music.next',rect:[0,0,400,400],action:'start'}],
     [{slot:'music.next',picture:'https://example.invalid/a.png'}],
+    [{slot:'music.next',action:'next',fit:'cover'}],
+    [{slot:'music.next',action:'next',fit:'stretch'}],
     [{slot:'music.next',picture:'data:image/png;base64,iVBORw0KGgoAAAA'}],
     [{slot:'music.next',action:'next'},{slot:'music.next',action:'start'}],
     [{slot:'music.next'}],

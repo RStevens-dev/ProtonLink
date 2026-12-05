@@ -70,13 +70,14 @@ export function parseButtonProfile(raw) {
       !profile.buttons.length||profile.buttons.length>slots.size) throw Error('Unsupported or empty button profile.');
   const buttons=new Map();
   for (const entry of profile.buttons) {
-    if (!record(entry)||!validKeys(entry,['slot','action','picture'])||!slots.has(entry.slot)||buttons.has(entry.slot))
+    if (!record(entry)||!validKeys(entry,['slot','action','picture','fit'])||!slots.has(entry.slot)||buttons.has(entry.slot))
       throw Error('Unknown or repeated button slot.');
     if (entry.action!==undefined&&!buttonAction(entry.action,{})) throw Error('Unsupported GPStar action.');
     if (entry.picture!==undefined&&!validPng(entry.picture))
       throw Error('Invalid button picture.');
+    if (entry.fit!==undefined&&(entry.picture===undefined||!['contain','cover'].includes(entry.fit))) throw Error('Invalid button picture fit.');
     if (entry.action===undefined&&entry.picture===undefined) throw Error('Button has no custom action or picture.');
-    buttons.set(entry.slot,{action:entry.action,picture:entry.picture});
+    buttons.set(entry.slot,{action:entry.action,picture:entry.picture,...(entry.fit?{fit:entry.fit}:{})});
   }
   return buttons;
 }
