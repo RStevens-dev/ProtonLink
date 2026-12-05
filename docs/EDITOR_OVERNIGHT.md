@@ -410,3 +410,24 @@ It produced the normal editor and stock-watch build artifacts; the
 dev-only bench package job was skipped as intended. The temporary branch
 trigger was then restored to the original main/dev-only configuration.
 No release, main, or dev updates were made.
+
+## 19. Check action parity, real phone-sized input, and fixed geometry
+
+The strongest follow-up QA was to verify every fixed slot across the
+three surfaces, exercise the packaged editor with both touch and keyboard
+on a small screen, or profile repeated edits. Implemented the first two
+in this test-only cycle. The contract asserts agreement for all 28 action
+IDs and all 24 fixed rectangles and their assigned tap/hold behavior,
+using the actual generated Native manifest and real Chromium Simulator.
+The packaged file-based editor at 390 px retains its 410 × 502 logical
+watch, can navigate with touch and select/reselect an action and art, and
+does not require horizontal page scrolling or network access.
+
+Checks: 132 Node, eight exporter/proof, and fourteen real Chromium cases.
+Neither control logic nor artwork changed. The earlier remote Native CI
+verified `9dcb27211a22`; both added QA cases passed locally.
+
+Next: the profiling alternative reproduced a 19.2 MB JavaScript heap
+increase after 25 snapshots sharing a 728 KB image. Compare using reused
+immutable art strings, enforce a limit for truly distinct historical PNGs,
+or consider editor project serialization deduplication later.

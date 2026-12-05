@@ -17,6 +17,7 @@ from threading import Thread
 import unittest
 
 from PIL import Image
+from native_button_profile import ACTIONS, KNOWN_SLOTS
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -641,6 +642,106 @@ class ButtonCustomizationTests(unittest.TestCase):
             page.evaluate("window.finishDecode()")
             expect(page.get_by_role("status")).to_have_text("Project loaded.")
             expect(action).to_have_value("stop")
+
+    def test_every_browser_slot_matches_the_generated_native_profile(self):
+        with TemporaryDirectory() as folder, sync_playwright() as playwright, serve_simulator() as url:
+            out=Path(folder)
+            bindings=("start","volume_music_up","stream_custom","sound_theme_1989","mute_toggle")
+            profile={"format":"protonlink-button-profile","version":1,"buttons":[
+                {"slot":slot,"action":bindings[index%len(bindings)]}
+                for index,slot in enumerate(sorted(KNOWN_SLOTS))]}
+            source=out/"all-fixed-slots.json"
+            source.write_text(json.dumps(profile))
+            exporter=Path(__file__).with_name("export_pack.py").resolve()
+            args=[sys.executable,str(exporter),"--button-profile",str(source),"--out",str(out/"native")]
+            if os.environ.get("PROTONLINK_TEST_CHROMIUM"):
+                args+=["--chromium",os.environ["PROTONLINK_TEST_CHROMIUM"]]
+            result=subprocess.run(args,capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            manifest=json.loads((out/"native/native-profile-manifest.json").read_text())["slots"]
+            self.assertEqual(set(manifest),KNOWN_SLOTS)
+            browser=playwright.chromium.launch()
+            editor=browser.new_page()
+            editor.goto(EDITOR)
+            choices=editor.evaluate("equipmentActions.map(([,id])=>id)")
+            self.assertEqual(set(choices),set(ACTIONS))
+            self.assertEqual(len(choices),len(ACTIONS))
+            page=browser.new_page(viewport={"width":1440,"height":950})
+            bridge=[]
+            page.route("**/bridge/**",lambda route:(bridge.append(route.request.url),route.abort()))
+            page.goto(url)
+            unsupported=page.evaluate("""async choices=>{
+              const {buttonAction}=await import(new URL('button-profile.js',document.baseURI));
+              return choices.filter(id=>!buttonAction(id,{}));
+            }""",choices)
+            self.assertEqual(unsupported,[])
+            page.locator("#simButtonProfile").set_input_files(source)
+            expect(page.locator("#simButtonProfileStatus")).to_contain_text("loaded")
+            page.locator("#approvedUnlock").click(delay=2150)
+            watch=page.locator("#watch")
+            actual={}
+            def check(group):
+                expected={slot:[data["rect"],data["hold_ms"]>0] for slot,data in manifest.items()
+                          if slot.startswith(group+".")}
+                buttons=watch.locator("[data-button-slot]")
+                expect(buttons).to_have_count(len(expected))
+                positions=buttons.evaluate_all("""buttons => Object.fromEntries(buttons.map(n=>
+                  [n.dataset.buttonSlot,[['left','top','width','height'].map(k=>parseInt(n.style[k],10)),
+                  n.hasAttribute('data-mapped-hold')]]))""")
+                self.assertEqual(positions,expected)
+                actual.update(positions)
+            check("music")
+            watch.get_by_role("button",name="Pack",exact=True).click()
+            check("pack")
+            watch.get_by_role("button",name="Audio",exact=True).click()
+            check("audio")
+            watch.get_by_role("button",name="More",exact=True).click()
+            watch.get_by_role("button",name="Stream",exact=True).click()
+            check("stream")
+            self.assertEqual(set(actual),KNOWN_SLOTS)
+            self.assertEqual(bridge,[])
+
+    def test_packaged_editor_touch_and_keyboard_at_phone_width(self):
+        with TemporaryDirectory() as folder, sync_playwright() as playwright:
+            workspace=Path(folder)
+            output=workspace/"editor.zip"
+            tool=Path(__file__).with_name("build_editor_release.py").resolve()
+            subprocess.run([sys.executable,str(tool),"--out",str(output)],check=True)
+            with ZipFile(output) as archive:
+                archive.extractall(workspace/"editor")
+            html=(workspace/"editor"/"visual-editor.html").as_uri()
+            browser=playwright.chromium.launch()
+            page=browser.new_page(viewport={"width":390,"height":844},
+                                  has_touch=True,is_mobile=True,device_scale_factor=2)
+            traffic=[]
+            page.route("http*://**",lambda route:(traffic.append(route.request.url),route.abort()))
+            page.goto(html)
+            screens=page.locator("#screens")
+            screens.get_by_role("button",name="Music",exact=True).tap()
+            watch=page.locator("#watch")
+            self.assertLessEqual(watch.bounding_box()["width"],390)
+            self.assertEqual(watch.evaluate("n => [n.offsetWidth,n.offsetHeight]"),[410,502])
+            layer=page.locator("#layers").get_by_role("button",name="Next track",exact=True)
+            layer.tap()
+            command=page.get_by_label("GPStar action (editor preview)")
+            command.focus()
+            command.press("End")
+            expect(command).to_have_value("volume_music_up")
+            expect(command).to_be_focused()
+            picture=io.BytesIO()
+            Image.new("RGBA",(12,37),(220,40,80,180)).save(picture,format="PNG")
+            page.get_by_label("Button image",exact=True).set_input_files({
+                "name":"portrait.png","mimeType":"image/png","buffer":picture.getvalue()})
+            selected=watch.locator(".el.selected")
+            expect(selected.locator("img")).to_be_visible()
+            screens.get_by_role("button",name="Pack",exact=True).tap()
+            screens.get_by_role("button",name="Music",exact=True).tap()
+            layer.tap()
+            expect(command).to_have_value("volume_music_up")
+            expect(selected.locator("img")).to_have_css("object-fit","contain")
+            overflow=page.evaluate("document.documentElement.scrollWidth > window.innerWidth + 1")
+            self.assertFalse(overflow,"The packaged mobile editor should not require horizontal page scrolling")
+            self.assertEqual(traffic,[])
 
     def test_navigation_not_remappable_and_import_rejects_unknown_actions(self):
         with sync_playwright() as playwright:
