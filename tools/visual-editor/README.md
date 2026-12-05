@@ -91,6 +91,26 @@ asset exporter rejects incompatible changes to approved screens rather
 than deploying them. The legacy LVGL header is visual scaffolding only:
 it does not include custom touch regions, action callbacks or gates.
 
+## Show a field on one generation
+
+Select a display label, panel, or telemetry readout. In **Display field
+visibility**, choose **All rigs**, **GPStar Gen I only**, or **GPStar Gen II
+only**. All rigs is the default, including on older projects. Edit mode
+always shows every layer.
+
+Enter **Preview** and choose **Preview rig** to compare generations. An
+unknown rig shows only **All rigs** fields. Hidden fields don't move any
+other layer. On a background with information baked into the artwork, the
+preview covers that readout's area so hidden information does not show
+through.
+
+These tags affect what the Editor shows, not which commands equipment
+supports. Buttons, navigation, sliders, and Field Lock can't be tagged.
+**Save project** and **Save workshop bundle** keep the tags. They aren't
+applied by the standalone simulator or watch. The native asset exporter
+rejects generation tags on approved watch screens and the legacy LVGL
+export cannot carry them. **Review layout export** lists tagged fields.
+
 ## Switch built-in artwork
 
 Unzip **ProtonLink Visual Editor**, keep the JavaScript files next to

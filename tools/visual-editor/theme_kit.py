@@ -36,7 +36,7 @@ def contract(elements):
     return result
 
 
-def validate_theme(design, reference):
+def validate_theme(design, reference, *, allow_editor_rig_tags=False):
     if (design.get("width"), design.get("height"), design.get("version")) != (410, 502, 1):
         raise ValueError("Expected editor v1 project at 410 x 502")
     screens = {s["name"]: s["els"] for s in design["screens"]}
@@ -51,6 +51,8 @@ def validate_theme(design, reference):
             raise ValueError(f"{name}: invalid or duplicate layer ID")
         for e in elements:
             x, y, w, h = (e[k] for k in ("x", "y", "w", "h"))
+            if not allow_editor_rig_tags and e.get("rigVisibility", "all") != "all":
+                raise ValueError(f"{name}: generation display tags are Editor-only; use All rigs before exporting watch assets.")
             origin = e.get("layoutOrigin")
             original_art = origin.get("art") if isinstance(origin, dict) else None
             if e.get("customLayer") or "touchBounds" in e or (origin is not None and (not isinstance(original_art, dict) or

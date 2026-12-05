@@ -51,6 +51,17 @@ class ThemeValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Reset original geometry"):
             validate_theme(self.theme, self.source)
 
+    def test_export_rejects_dynamic_generation_visibility_on_approved_display(self):
+        readout=next(e for e in self.pack if e.get("binding")=="pack_status")
+        readout["rigVisibility"]="all"
+        validate_theme(self.theme,self.source)
+        for value in ("gpstar-i","gpstar-ii"):
+            with self.subTest(value=value):
+                readout["rigVisibility"]=value
+                with self.assertRaisesRegex(ValueError,"generation display tags are Editor-only"):
+                    validate_theme(self.theme,self.source)
+                validate_theme(self.theme,self.source,allow_editor_rig_tags=True)
+
     def test_supporting_controls_stay_bound(self):
         field = next(s["els"] for s in self.theme["screens"] if s["name"] == "Field Lock")
         next(e for e in field if e.get("action") == "unlock")["hold"] = 10

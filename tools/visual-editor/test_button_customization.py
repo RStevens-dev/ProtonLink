@@ -1166,6 +1166,97 @@ class EditorPagesTests(unittest.TestCase):
         id_=self.page.locator("#watch .el.selected").last.get_attribute("data-id")
         return self.page.locator(f'#watch .el[data-id="{id_}"]')
 
+    def test_rig_tags_filter_only_display_fields_in_source_and_packaged_editor(self):
+        for entry in (EDITOR,self.entry_point):
+            with self.subTest(entry=entry):
+                self.page.goto(entry)
+                preview=self.page.locator("#preview")
+                rig=self.page.get_by_label("Preview rig")
+                visibility=self.page.get_by_label("Display field visibility")
+                layers=self.page.locator("#layers")
+                self.screen("Pack").click()
+                layers.get_by_role("button",name="Start",exact=True).click()
+                expect(visibility).to_have_count(0)
+                self.page.get_by_label("GPStar action (editor preview)").select_option("vent")
+                self.screen("Field Lock").click()
+                layers.get_by_role("button",name="Hold to unlock").click()
+                expect(visibility).to_have_count(0)
+
+                self.screen("Sensors").click()
+                layers.get_by_role("button",name=re.compile("Pack battery",re.I)).click()
+                sensor=self.selected_art()
+                expect(visibility).to_have_value("all")
+                visibility.select_option("gpstar-ii")
+                preview.click()
+                rig.select_option("unknown")
+                expect(sensor).to_have_count(0)
+                expect(self.page.locator("#watch .rig-field-mask")).to_have_count(1)
+                rig.select_option("gpstar-ii")
+                expect(sensor).to_be_visible()
+                expect(self.page.locator("#watch .rig-field-mask")).to_have_count(0)
+                preview.click()
+
+                self.change_name("+ Add screen","Tags rehearsal")
+                controls={}
+                for label,value,y in (("All status","all",145),("Gen I readout","gpstar-i",230),("Gen II readout","gpstar-ii",315)):
+                    self.button("+ label").click()
+                    node=self.selected_art()
+                    self.set_property("Text",label)
+                    self.set_property("Y (px)",y)
+                    visibility.select_option(value)
+                    controls[value]=(node,self.watched_geometry(node))
+                self.button("Undo").click()
+                layers.get_by_role("button",name="Gen II readout").click()
+                expect(visibility).to_have_value("all")
+                self.button("Redo").click()
+                layers.get_by_role("button",name="Gen II readout").click()
+                expect(visibility).to_have_value("gpstar-ii")
+
+                preview.click()
+                for mode in ("unknown","gpstar-i","gpstar-ii"):
+                    rig.select_option(mode)
+                    for value,(node,dimensions) in controls.items():
+                        if value=="all" or value==mode:
+                            expect(node).to_be_visible()
+                            self.assertEqual(self.watched_geometry(node),dimensions)
+                        else:
+                            expect(node).to_have_count(0)
+                    expect(self.page.locator("#watch").get_by_role("button",name="Pack",exact=True)).to_be_visible()
+                preview.click()
+                source=self.saved()
+                saved=self.saved("Save workshop bundle")
+                expect(self.notice).to_contain_text("Generation tags are preserved")
+                self.assertEqual(saved["buttonProfile"]["buttons"],[{"slot":"pack.start","action":"vent"}])
+                self.assertEqual(saved["project"], source)
+                custom=next(s for s in source["screens"] if s["name"]=="Tags rehearsal")
+                self.assertEqual({e["text"]:e.get("rigVisibility") for e in custom["els"] if e["text"] in
+                    ("All status","Gen I readout","Gen II readout")},
+                    {"All status":None,"Gen I readout":"gpstar-i","Gen II readout":"gpstar-ii"})
+
+                for doc,status in ((source,"Project loaded"),(saved,"Workshop bundle loaded")):
+                    self.reopen(doc,status)
+                    self.screen("Tags rehearsal").click()
+                    layers.get_by_role("button",name="Gen I readout").click()
+                    expect(visibility).to_have_value("gpstar-i")
+                self.button("Export LVGL layout (legacy)").click()
+                expect(self.notice).to_contain_text("cannot preserve generation visibility")
+                self.button("Review layout export").click()
+                review=self.page.get_by_role("dialog",name="Layout export support")
+                expect(review).to_contain_text("watch, and legacy LVGL header do not apply them")
+                expect(review).to_contain_text("Gen I readout")
+                review.get_by_role("button",name="Close layout export review").click()
+
+                pack=next(s for s in source["screens"] if s["name"]=="Pack")
+                start=next(e for e in pack["els"] if e["action"]=="start")
+                start["rigVisibility"]="gpstar-ii"
+                self.reopen(source,"Invalid rig visibility")
+                expect(self.screen("Tags rehearsal")).to_have_attribute("aria-current","true")
+                del start["rigVisibility"]
+                tagged=next(e for e in custom["els"] if e["text"]=="Gen II readout")
+                tagged["rigVisibility"]="unknown"
+                self.reopen(source,"Invalid rig visibility")
+                expect(self.screen("Tags rehearsal")).to_have_attribute("aria-current","true")
+
     def test_layout_handles_group_nudge_zoom_history_and_original_reset(self):
         self.change_name("+ Add screen","Geometry rehearsal")
         self.button("+ label").click()

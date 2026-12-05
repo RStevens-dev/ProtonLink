@@ -378,6 +378,7 @@ function layoutStageImport(draft,profile,name,attempt,adjusted,home=''){
     draft.screens.length+' screens · '+draft.screens.reduce((n,s)=>n+s.els.length,0)+' layers',
     (profile?profile.buttons.length:buttonRecords(draft).profile.buttons.length)+' supported button assignments or artwork entries',
     ...(limits.length?[limits.length+' editor-only layout change(s); the standalone simulator and watch keep fixed geometry.']:[]),
+    ...(rigTagCount(draft)?[rigTagCount(draft)+' editor-only generation visibility tag(s).']:[]),
     ...(adjusted?[adjusted+' legacy hold duration(s) restored to their guarded minimum.']:[]),
     'Your current draft stays available in the Artwork preset list in this tab. Download a backup to keep it beyond this tab.'
   ];

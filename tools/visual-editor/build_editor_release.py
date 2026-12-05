@@ -67,6 +67,7 @@ def main():
             "You can hide or restore About and Presets; page changes affect only the editor preview. "
             "Select a layer to resize it or change its logical geometry. Use Touch bounds and Preview state "
             "to check a prototype, and Review layout export to see what stays in the editor. "
+            "Use Display field visibility and Preview rig to rehearse Gen I, Gen II and unknown rigs. "
             "For a neutral starting point, download the separate ProtonLink-Theme-Template ZIP.\n\n"
             "Load the JSON or review ZIP with Load simulator buttons to rehearse offline. "
             "From a checkout, tools/visual-editor/build_workshop_share.py bundles the Workshop and Pack proof in one ZIP. "

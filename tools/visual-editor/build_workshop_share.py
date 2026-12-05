@@ -28,7 +28,9 @@ def make_share(workshop, out, executable=None):
             {"name": "workshop.json", "mimeType":"application/json", "buffer":raw})
         status = page.get_by_role("status")
         expect(status).to_have_text("Workshop bundle loaded.")
-        validate_theme(page.evaluate("() => JSON.parse(JSON.stringify(project))"),reference)
+        # The proof is explicitly from the Editor, not a deployable watch.
+        validate_theme(page.evaluate("() => JSON.parse(JSON.stringify(project))"),reference,
+                       allow_editor_rig_tags=True)
         page.evaluate("""() => {
             document.getElementById('workspace').style.background='#000';
             document.getElementById('watch').style.boxShadow='none';
