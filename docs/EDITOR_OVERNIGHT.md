@@ -489,3 +489,34 @@ published or merged. The branch-only GitHub Native CI evidence is still
 the exact `9dcb27211a22` result recorded above. Bench verification for
 connected GPStar versions, battery/PMIC, and physical display and touch
 remains separate.
+
+## 22. Share the editable Workshop and actual proof in one ZIP
+
+The next options were a genuine one-file review share, support for opening
+that file directly in all three workflows, or another command-catalog
+round. Implemented the first two, without adding commands. Build a share
+locally from **Save workshop bundle** with `build_workshop_share.py`.
+It contains the unchanged Workshop JSON, a small manifest, and the PNG
+of the actual five Chromium Pack rehearsal states. It is not firmware or
+a live snapshot.
+
+Open that ZIP directly in the packaged/standalone Editor or offline
+Simulator, or use it as `export_pack.py --button-profile` for a native
+build, which uses the embedded source design. The reader accepts only
+three known entries stored without compression, with size, location,
+CRC, and artwork checks; it never extracts arbitrary paths. It
+continues to accept the previous project, button profile, and Workshop
+JSON formats. Invalid ZIPs retain the currently open draft and do not
+change the simulator's unlock state.
+
+The first end-to-end test assumed a loaded project opens to Pack rather
+than its recorded first screen. Selecting Pack explicitly corrected the
+test. The final checks passed 132 Node, nine native exporter/proof
+tests, four theme validation, sixteen real Chromium Editor/Simulator
+tests, and all 25 browser/installer regressions. A real ZIP produced by
+the CLI compiled fixed native controls and supported both the ordinary
+and maximum-art desktop pointer smoke, with 95,499 extra art bytes.
+
+Next: build and emulate the exact overnight head from that same maximum-
+art ZIP; improve keyboard operation for guarded rehearsal buttons if
+needed; or test more cross-browser legacy file compatibility.

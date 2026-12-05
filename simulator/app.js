@@ -1,4 +1,5 @@
-import {WORKSHOP_MAX_BYTES,buttonAction,decodeProfilePictures,parseButtonProfile} from './button-profile.js';
+import './workshop-archive.js';
+import {buttonAction,decodeProfilePictures,parseButtonProfile} from './button-profile.js';
 import {exportSettings,parseSettings,MAX_SETTINGS_SIZE} from './portable-settings.js';
 import {connectionStatus,controlStatus,capabilityStatus,diagnosticReport} from './owner-tools.js';
 
@@ -411,8 +412,7 @@ $("simButtonProfile").onchange=async event=>{
  }
  readingButtonProfile=true;
  try {
-  if (file.size>WORKSHOP_MAX_BYTES)throw Error("Button profile or workshop bundle exceeds 16 MB.");
-  const staged=parseButtonProfile(await file.text());
+  const staged=parseButtonProfile(await globalThis.ProtonLinkReviewArchive.read(file));
   await decodeProfilePictures(staged);
   if(liveMode||ownerConnecting||themeBusy())throw Error("Finish the current interaction and try again.");
   buttonProfile=staged;

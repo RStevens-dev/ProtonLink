@@ -13,6 +13,13 @@ SIM = HERE.parents[1] / "simulator"
 def editor_html(neutral_project=None):
     """Generate editable HTML for the shared editor or a neutral, single-file kit."""
     source = (HERE / "index.html").read_text(encoding="utf-8")
+    helper = '<script src="../../simulator/workshop-archive.js"></script>'
+    if source.count(helper) != 1:
+        raise ValueError("Unexpected review archive script path")
+    helper_source = (SIM / "workshop-archive.js").read_text(encoding="utf-8")
+    if "</script" in helper_source.lower():
+        raise ValueError("Review archive helper cannot be safely embedded")
+    source = source.replace(helper, "<script>" + helper_source + "</script>")
     script = '<script src="../../simulator/theme-catalog.js"></script>'
     if source.count(script) != 1:
         raise ValueError("Unexpected theme catalog path")
@@ -49,9 +56,9 @@ def main():
             "Keep the theme files beside it; no server or GPStar connection is required.\n\n"
             "Use Artwork preset to switch looks. Each theme has its own draft in this browser tab. "
             "Choose Save workshop bundle for one file that keeps your source art and simulator buttons together. "
-            "Choose Open project to resume editing. "
+            "Choose Open project to resume from JSON or a ProtonLink review ZIP. "
             "For a neutral starting point, download the separate ProtonLink-Theme-Template ZIP.\n\n"
-            "Load that bundle with Load simulator buttons to rehearse offline. "
+            "Load the JSON or review ZIP with Load simulator buttons to rehearse offline. "
             "For a custom watch firmware build, use the visual exporter from the ProtonLink checkout. "
             "This editor does not flash the watch or connect to equipment.\n"
         ))

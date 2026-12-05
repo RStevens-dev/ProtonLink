@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 from PIL import Image
 
@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 from emulate_watch_review import APP_MAX, CAPTURES, compose, verify_frames
 from make_max_button_profile import power_test_profile
+from workshop_archive import ENTRIES, MANIFEST, read_share, write_share
 
 
 def profile(*buttons):
@@ -238,6 +239,45 @@ class OfflineWatchProofTest(unittest.TestCase):
             Image.new("RGB", (410, 502), (2, 12, 24)).save(root / "music-after-offline-hold.png")
             with self.assertRaisesRegex(ValueError, "Offline Music changed"):
                 verify_frames(root)
+
+
+class ReviewShareArchiveTests(unittest.TestCase):
+    def test_rejects_non_regular_or_modified_zip_members(self):
+        workshop=json.dumps({"format":"protonlink-workshop","version":1,"project":{
+            "version":1,"width":410,"height":502,"screens":[]},"buttonProfile":{
+            "format":"protonlink-button-profile","version":1,
+            "buttons":[{"slot":"pack.start","action":"mute_toggle"}]}}).encode()
+        image=io.BytesIO()
+        Image.new("RGB",(665,610),(18,35,21)).save(image,format="PNG")
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/"share.zip"
+            write_share(path,workshop,image.getvalue())
+            raw=path.read_bytes()
+            self.assertEqual(read_share(raw),workshop)
+            self.assertEqual(parse_native_profile(read_share(raw))["pack.start"]["action"],"mute_toggle")
+            with self.assertRaises(FileExistsError):
+                write_share(path,workshop,image.getvalue())
+            with self.assertRaises(ValueError):
+                read_share(raw+b"some other file")
+            modified=bytearray(raw)
+            modified[raw.index(workshop)+20]^=1
+            with self.assertRaises(ValueError):
+                read_share(modified)
+            for compression, entries in (
+                (ZIP_DEFLATED,[(name,raw) for (name,_),raw in
+                              zip(ENTRIES,(json.dumps(MANIFEST),workshop,image.getvalue()))]),
+                (ZIP_STORED,[("manifest.json",json.dumps(MANIFEST)),("../workshop.json",workshop),
+                             ("proofs/pack-controls.png",image.getvalue())]),
+                (ZIP_STORED,[("manifest.json",json.dumps(MANIFEST)),("workshop.json",workshop),
+                             ("proofs/pack-controls.png",b"not a PNG")]),
+            ):
+                with self.subTest(compression=compression,names=[name for name,_ in entries]):
+                    archive=io.BytesIO()
+                    with ZipFile(archive,"w",compression=compression) as out:
+                        for name,value in entries:
+                            out.writestr(name,value)
+                    with self.assertRaises(ValueError):
+                        read_share(archive.getvalue())
 
 
 if __name__ == "__main__":

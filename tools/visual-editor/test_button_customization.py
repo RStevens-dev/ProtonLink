@@ -791,6 +791,88 @@ class ButtonCustomizationTests(unittest.TestCase):
             after=cdp.send("Runtime.getHeapUsage")["usedSize"]
             self.assertLess(after-before,4_000_000)
 
+    def test_one_share_zip_rehearses_edits_and_compiles_the_same_draft(self):
+        with TemporaryDirectory() as folder, sync_playwright() as playwright, serve_simulator() as url:
+            output=Path(folder)
+            browser=playwright.chromium.launch()
+            editor=browser.new_page(viewport={"width":1440,"height":950})
+            traffic=[]
+            editor.route("http*://**",lambda route:(traffic.append(route.request.url),route.abort()))
+            editor.goto(EDITOR)
+            editor.locator("#layers").get_by_role("button",name="Start",exact=True).click()
+            editor.get_by_label("GPStar action (editor preview)").select_option("mute_toggle")
+            png=io.BytesIO()
+            Image.new("RGBA",(18,37),(190,38,107,220)).save(png,format="PNG")
+            editor.get_by_label("Button image",exact=True).set_input_files({
+                "name":"share.png","mimeType":"image/png","buffer":png.getvalue()})
+            editor.get_by_label("Button image fit").select_option("cover")
+            with editor.expect_download() as saved:
+                editor.get_by_role("button",name="Save workshop bundle").click()
+            source=output/"workshop.json"
+            saved.value.save_as(source)
+
+            directory=Path(__file__).resolve().parent
+            chromium=(["--chromium",os.environ["PROTONLINK_TEST_CHROMIUM"]]
+                      if os.environ.get("PROTONLINK_TEST_CHROMIUM") else [])
+            share=output/"review.zip"
+            result=subprocess.run([sys.executable,str(directory/"build_workshop_share.py"),
+                                   "--workshop",str(source),"--out",str(share),*chromium],
+                                  capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            with ZipFile(share) as archive:
+                self.assertEqual(archive.namelist(),["manifest.json","workshop.json","proofs/pack-controls.png"])
+                self.assertEqual(archive.read("workshop.json"),source.read_bytes())
+                manifest=json.loads(archive.read("manifest.json"))
+                self.assertEqual(manifest["proofKind"],"editor-pack-rehearsal")
+                with Image.open(io.BytesIO(archive.read(manifest["proof"]))) as sheet:
+                    self.assertEqual(sheet.size,(665,610))
+                    panels={sheet.crop((12+218*(i%3),32+280*(i//3),217+218*(i%3),283+280*(i//3))).tobytes()
+                            for i in range(5)}
+                    self.assertEqual(len(panels),5)
+
+            editor_zip=output/"editor.zip"
+            subprocess.run([sys.executable,str(directory/"build_editor_release.py"),
+                            "--out",str(editor_zip)],check=True)
+            with ZipFile(editor_zip) as package:
+                package.extractall(output/"packaged-editor")
+            editor.goto((output/"packaged-editor/visual-editor.html").as_uri())
+            editor.locator("#file").set_input_files(share)
+            expect(editor.get_by_role("status")).to_have_text("Workshop bundle loaded.")
+            editor.locator("#screens").get_by_role("button",name="Pack",exact=True).click()
+            editor.locator("#layers").get_by_role("button",name="Start",exact=True).click()
+            action=editor.get_by_label("GPStar action (editor preview)")
+            expect(action).to_have_value("mute_toggle")
+            expect(editor.locator("#watch .el.selected img")).to_have_css("object-fit","cover")
+            damaged=output/"damaged.zip"
+            damaged.write_bytes(share.read_bytes()+b"unexpected trailing bytes")
+            editor.locator("#file").set_input_files(damaged)
+            expect(editor.get_by_role("status")).to_contain_text("Invalid or unsupported ProtonLink review ZIP")
+            expect(action).to_have_value("mute_toggle")
+
+            sim=browser.new_page(viewport={"width":1440,"height":950})
+            sim.route("**/bridge/**",lambda route:(traffic.append(route.request.url),route.abort()))
+            sim.goto(url)
+            sim.locator("#simButtonProfile").set_input_files(share)
+            expect(sim.locator("#simButtonProfileStatus")).to_contain_text("profile loaded")
+            sim.locator("#approvedUnlock").click(delay=2150)
+            sim.locator("#watch").get_by_role("button",name="Pack",exact=True).click()
+            mapped=sim.locator('#watch [data-button-slot="pack.start"]')
+            expect(mapped).to_have_accessible_name("Toggle mute")
+            expect(mapped.locator("img")).to_have_css("object-fit","cover")
+            sim.locator("#simButtonProfile").set_input_files(damaged)
+            expect(sim.locator("#simButtonProfileStatus")).to_contain_text("Invalid or unsupported ProtonLink review ZIP")
+            expect(mapped).to_have_accessible_name("Toggle mute")
+            self.assertEqual(traffic,[])
+
+            result=subprocess.run([sys.executable,str(directory/"export_pack.py"),
+                                   "--button-profile",str(share),"--out",str(output/"native"),*chromium],
+                                  capture_output=True,text=True)
+            self.assertEqual(result.returncode,0,result.stderr)
+            native=json.loads((output/"native/native-profile-manifest.json").read_text())
+            record=native["slots"]["pack.start"]
+            self.assertEqual((record["action"],record["hold_ms"],record["fit"]),("mute_toggle",0,"cover"))
+            self.assertTrue(record["custom_picture"])
+
     def test_navigation_not_remappable_and_import_rejects_unknown_actions(self):
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch()

@@ -6,11 +6,14 @@ import hashlib
 import io
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageOps
 from playwright.sync_api import sync_playwright
 
 from theme_kit import slug, validate_theme, write_review_kit
+from build_editor_release import editor_html
+from workshop_archive import MAX_SHARE_FILE, read_share
 from native_button_profile import ACTIONS as NATIVE_ACTIONS, MAX_WORKSHOP_FILE, parse_native_profile, picture_valid
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -423,18 +426,25 @@ def main():
                     help="Override the project's 410 x 502 Audio Options artwork")
     ap.add_argument("--review-zip", type=Path, help="Write an editable visual handoff ZIP")
     ap.add_argument("--button-profile", type=Path,
-                    help="Compile a v1 profile or workshop bundle for the fixed Pack, Stream, Music, and Audio controls")
+                    help="Compile a v1 button profile, workshop JSON, or ProtonLink review ZIP")
     args = ap.parse_args()
-    profile, profile_raw = {}, None
+    profile, profile_raw, review_source = {}, None, False
     if args.button_profile:
         if args.browser_out:
             ap.error("Use the simulator's profile import instead of --browser-out with a button profile")
         with args.button_profile.open("rb") as handle:
-            profile_raw = handle.read(MAX_WORKSHOP_FILE + 1)
+            header = handle.read(4)
+            handle.seek(0)
+            review_source = header == b"PK\x03\x04"
+            profile_raw = handle.read((MAX_SHARE_FILE if review_source else MAX_WORKSHOP_FILE) + 1)
+        if review_source:
+            if args.project:
+                ap.error("The review ZIP already contains its design; omit --project")
+            profile_raw = read_share(profile_raw)
         profile = parse_native_profile(profile_raw)
     pack_profile = {slot[5:]: entry for slot, entry in profile.items() if slot.startswith("pack.")}
     canonical = ROOT/"tools/visual-editor/design.json"
-    if args.project is None and canonical.is_file():
+    if not review_source and args.project is None and canonical.is_file():
         args.project = canonical
     args.out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
@@ -442,7 +452,15 @@ def main():
         page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
         page.set_content((ROOT/"tools/visual-editor/index.html").read_text(encoding="utf-8"), wait_until="load")
         starter = page.evaluate("() => JSON.parse(JSON.stringify(project))")
-        if args.project:
+        if review_source:
+            page.route("http*://**", lambda route: route.abort())
+            page.evaluate("""async raw=>{
+              if (!await readEditorDraft(raw,'Review share',beginEditorOpen()))
+                throw Error('Invalid review source');
+            }""",profile_raw.decode("utf-8-sig"))
+            design = page.evaluate("() => JSON.parse(JSON.stringify(project))")
+            validate_theme(design, starter)
+        elif args.project:
             design = json.loads(args.project.read_text())
             validate_theme(design, starter)
             page.evaluate("p => {project=p; screen='Pack'; selected=null; render();}", design)
@@ -580,13 +598,16 @@ def main():
                 profile_source["proofs/pack-control-states.png"] = proof
                 for image in picture_files:
                     profile_source[f"profiles/{image.name}"] = image
-            write_review_kit(args.review_zip, args.out, manifest, {
-                **profile_source,
-                "source/design.json": args.out / "design.json",
-                "source/visual-editor.html": Path(__file__).with_name("index.html"),
-                "source/artwork/audio-options.png": audio_options_path,
-                "README.md": Path(__file__).with_name("README.md"),
-            })
+            with TemporaryDirectory() as temporary:
+                review_editor = Path(temporary) / "visual-editor.html"
+                review_editor.write_text(editor_html(),encoding="utf-8")
+                write_review_kit(args.review_zip, args.out, manifest, {
+                    **profile_source,
+                    "source/design.json": args.out / "design.json",
+                    "source/visual-editor.html": review_editor,
+                    "source/artwork/audio-options.png": audio_options_path,
+                    "README.md": Path(__file__).with_name("README.md"),
+                })
         if args.browser_out:
             # Use the exact exported PNGs rather than reconstructing the design in HTML/CSS.
             # Stable semantic geometry excludes the editor's ephemeral element IDs.
