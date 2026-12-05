@@ -33,11 +33,9 @@ ProtonLink puts the status, audio controls, and music of a compatible GPStar pro
 
 ## Watch theme proof sheets
 
-All eight looks use the same Pack screen layout and controls. These images show the artwork without live readings.
+All eight looks use the same Pack screen layout and controls. This sheet shows four of them without live readings.
 
 ![Pack screen comparison: Original Beta 1, Ghostbusters ’95, Slimed Style, and Digital Field ’84](docs/images/theme-proof-sheet-01.webp)
-
-![Pack screen comparison: Transit Dispatch, Cryogenic Response, Containment Forge, and Creator Template](docs/images/theme-proof-sheet-02.webp)
 
 [Get the blank template or the bundle of editable packs](tools/visual-editor/README.md#download-the-editable-kits). Choose **Watch artwork** in the browser simulator or **Artwork preset** in the offline editor. A theme changes the watch display, not the equipment.
 
