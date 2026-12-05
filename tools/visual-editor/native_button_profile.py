@@ -18,6 +18,7 @@ KNOWN_SLOTS = ({f"pack.{name}" for name in PACK_SLOTS}
                | {f"audio.{channel}.{step}" for channel in ("master", "music", "effects")
                   for step in ("down", "up")})
 MAX_FILE = 8_000_000
+MAX_WORKSHOP_FILE = 16_000_000
 PNG_URL = re.compile(r"data:image/png;base64,(iVBORw0KGgo[A-Za-z0-9+/]*={0,2})")
 
 
@@ -39,9 +40,21 @@ def picture_valid(value):
 
 
 def parse_native_profile(raw):
-    if len(raw) > MAX_FILE:
-        raise ValueError("Button profile exceeds 8 MB")
+    if len(raw) > MAX_WORKSHOP_FILE:
+        raise ValueError("Button profile or workshop bundle exceeds 16 MB")
     doc = json.loads(raw)
+    is_workshop = isinstance(doc, dict) and doc.get("format") == "protonlink-workshop"
+    if is_workshop:
+        project = doc.get("project")
+        if (set(doc) != {"format", "version", "project", "buttonProfile"} or
+                type(doc["version"]) is not int or doc["version"] != 1 or not isinstance(project, dict) or
+                (project.get("version"), project.get("width"), project.get("height")) != (1, 410, 502) or
+                not isinstance(project.get("screens"), list)):
+            raise ValueError("Unsupported workshop bundle")
+        # The native button compiler deliberately does not render the nested editor source.
+        doc = doc["buttonProfile"]
+    if (len(json.dumps(doc, separators=(",", ":")).encode()) if is_workshop else len(raw)) > MAX_FILE:
+        raise ValueError("Button profile exceeds 8 MB")
     if (not isinstance(doc, dict) or set(doc) != {"format", "version", "buttons"}
             or doc["format"] != "protonlink-button-profile"
             or type(doc["version"]) is not int or doc["version"] != 1

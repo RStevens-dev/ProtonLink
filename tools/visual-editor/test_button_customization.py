@@ -110,10 +110,35 @@ class ButtonCustomizationTests(unittest.TestCase):
             with editor.expect_download() as saved:
                 editor.get_by_role("button", name="Export simulator buttons").click()
             path = Path(saved.value.path())
-            data = json.loads(path.read_text())
-            self.assertEqual(data["format"], "protonlink-button-profile")
-            self.assertEqual(data["buttons"][0]["slot"], "music.next")
-            self.assertNotIn("rect", data["buttons"][0])
+            direct = json.loads(path.read_text())
+            self.assertEqual(direct["format"], "protonlink-button-profile")
+            self.assertEqual(direct["buttons"][0]["slot"], "music.next")
+            self.assertNotIn("rect", direct["buttons"][0])
+
+            editor.get_by_role("button", name="Customize Music Stop slot").click()
+            editor.get_by_label("GPStar action (editor preview)").select_option("next")
+            expect(editor.locator("#watch .el.selected")).to_have_attribute("data-id","fixed-music-stop")
+            expect(editor.locator("#inspector")).to_contain_text("Fixed 65 × 70 Music Stop slot")
+            with editor.expect_download() as saved:
+                editor.get_by_role("button", name="Save workshop bundle").click()
+            bundle_path = Path(saved.value.path())
+            bundle = json.loads(bundle_path.read_text())
+            self.assertEqual(bundle["format"], "protonlink-workshop")
+            self.assertEqual(bundle["project"]["width"], 410)
+            profile = {entry["slot"]: entry for entry in bundle["buttonProfile"]["buttons"]}
+            self.assertEqual(profile["music.music_stop"]["action"], "next")
+            self.assertEqual(profile["music.next"], direct["buttons"][0])
+            editor.reload()
+            editor.locator("#file").set_input_files(bundle_path)
+            expect(editor.get_by_role("status")).to_have_text("Workshop bundle loaded.")
+            editor.get_by_role("button", name="Music", exact=True).first.click()
+            editor.get_by_role("button", name="Customize Music Stop slot").click()
+            expect(editor.get_by_label("GPStar action (editor preview)")).to_have_value("next")
+            profile["music.music_stop"]["action"]="vent"
+            editor.locator("#file").set_input_files({
+                "name": "bad-workshop.json", "mimeType": "application/json",
+                "buffer": json.dumps(bundle).encode()})
+            expect(editor.get_by_role("status")).to_contain_text("source and button profile do not match")
 
             sim = browser.new_page(viewport={"width": 1440, "height": 950})
             bridge = []
@@ -128,7 +153,7 @@ class ButtonCustomizationTests(unittest.TestCase):
                 box, frame = control.bounding_box(), watch.bounding_box()
                 return (box["x"] - frame["x"], box["y"] - frame["y"], box["width"], box["height"])
             old_box = position_within_watch(original)
-            sim.locator("#simButtonProfile").set_input_files(path)
+            sim.locator("#simButtonProfile").set_input_files(bundle_path)
             expect(sim.locator("#simButtonProfileStatus")).to_contain_text("loaded")
             expect(unlock).to_be_visible()
             expect(watch.locator('[data-button-slot="music.next"]')).to_have_count(0)
@@ -139,6 +164,7 @@ class ButtonCustomizationTests(unittest.TestCase):
             expect(mapped.locator("img")).to_be_visible()
             self.assertEqual(position_within_watch(mapped), old_box)
             expect(mapped).to_have_accessible_name("Hold to Start pack")
+            expect(watch.locator('[data-button-slot="music.music_stop"]')).to_have_accessible_name("Next track")
             pack = sim.locator('#physical button[data-physical="power"]')
             expect(pack).to_have_text("PACK · OFF")
             def begin_hold():

@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageOps
 from playwright.sync_api import sync_playwright
 
 from theme_kit import slug, validate_theme, write_review_kit
-from native_button_profile import ACTIONS as NATIVE_ACTIONS, MAX_FILE, parse_native_profile
+from native_button_profile import ACTIONS as NATIVE_ACTIONS, MAX_WORKSHOP_FILE, parse_native_profile
 
 ROOT = Path(__file__).resolve().parents[2]
 W, H = 410, 502
@@ -322,14 +322,14 @@ def main():
                     help="Override the project's 410 x 502 Audio Options artwork")
     ap.add_argument("--review-zip", type=Path, help="Write an editable visual handoff ZIP")
     ap.add_argument("--button-profile", type=Path,
-                    help="Compile a v1 profile for the fixed Pack, Stream, Music, and Audio controls")
+                    help="Compile a v1 profile or workshop bundle for the fixed Pack, Stream, Music, and Audio controls")
     args = ap.parse_args()
     profile, profile_raw = {}, None
     if args.button_profile:
         if args.browser_out:
             ap.error("Use the simulator's profile import instead of --browser-out with a button profile")
         with args.button_profile.open("rb") as handle:
-            profile_raw = handle.read(MAX_FILE + 1)
+            profile_raw = handle.read(MAX_WORKSHOP_FILE + 1)
         profile = parse_native_profile(profile_raw)
     pack_profile = {slot[5:]: entry for slot, entry in profile.items() if slot.startswith("pack.")}
     canonical = ROOT/"tools/visual-editor/design.json"

@@ -1,6 +1,7 @@
 import {streams} from './model.js';
 
 export const BUTTON_PROFILE_MAX_BYTES = 8_000_000;
+export const WORKSHOP_MAX_BYTES = 16_000_000;
 const slots = new Set([
   'pack.start','pack.stop','pack.vent',
   'music.previous','music.play_pause','music.music_stop','music.next',
@@ -37,8 +38,18 @@ export function buttonAction(id,s) {
 }
 
 export function parseButtonProfile(raw) {
-  if (typeof raw!=='string'||new TextEncoder().encode(raw).length>BUTTON_PROFILE_MAX_BYTES) throw Error('Button profile is too large.');
-  const profile=JSON.parse(raw);
+  const encoder=new TextEncoder();
+  if (typeof raw!=='string'||encoder.encode(raw).length>WORKSHOP_MAX_BYTES) throw Error('Button profile or workshop bundle is too large.');
+  const doc=JSON.parse(raw);
+  let profile=doc;
+  if (doc?.format==='protonlink-workshop') {
+    if (doc.version!==1||!validKeys(doc,['format','version','project','buttonProfile'])||
+        !record(doc.project)||doc.project.version!==1||doc.project.width!==410||doc.project.height!==502||
+        !Array.isArray(doc.project.screens)||!record(doc.buttonProfile))
+      throw Error('Unsupported workshop bundle.');
+    profile=doc.buttonProfile;
+  }
+  if(encoder.encode(profile===doc?raw:JSON.stringify(profile)).length>BUTTON_PROFILE_MAX_BYTES)throw Error('Button profile is too large.');
   if (!record(profile)||!validKeys(profile,['format','version','buttons'])||
       profile.format!=='protonlink-button-profile'||profile.version!==1||!Array.isArray(profile.buttons)||
       !profile.buttons.length||profile.buttons.length>slots.size) throw Error('Unsupported or empty button profile.');

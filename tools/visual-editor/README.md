@@ -92,6 +92,16 @@ action it would send. The preview never contacts your pack. To try your buttons 
    reload the simulator. Live connection is blocked while the profile
    is active.
 
+Choose **Save workshop bundle** when you want one file instead of a
+separate editable project and button profile. **Open project** restores
+the editable source. The simulator's **Load simulator buttons** and
+the native exporter's `--button-profile` read the same bundle's button
+assignments and pictures; they do not execute the editable source.
+Existing project JSON and standalone button profiles still work.
+
+On the Music page use **Customize Music Stop slot** in **Layers** to
+edit the dedicated Stop button without changing the stock transport layout.
+
 The simulator import never changes a physical watch. For the watch, compile
 an explicit profile as described below. A button profile is not firmware.
 

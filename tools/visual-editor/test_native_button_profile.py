@@ -48,13 +48,19 @@ class NativeButtonProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)
             source = path / "buttons.json"
-            source.write_bytes(profile(
+            controls_json = profile(
                 {"slot": "pack.start", "picture": picture(), "action": "next"},
                 {"slot": "pack.stop", "action": "stream_slime"},
                 {"slot": "music.next", "action": "start"},
                 {"slot": "audio.master.up", "action": "previous", "picture": picture()},
                 {"slot": "stream.slime", "action": "stop", "picture": picture()},
-            ))
+            )
+            # Button compilation reads the nested typed profile, not the editable source.
+            source.write_text(json.dumps({
+                "format": "protonlink-workshop", "version": 1,
+                "project": {"version": 1, "width": 410, "height": 502, "screens": []},
+                "buttonProfile": json.loads(controls_json),
+            }))
             out, kit = path / "assets", path / "review.zip"
             args = [sys.executable, str(editor / "export_pack.py"), "--button-profile", str(source),
                     "--out", str(out), "--review-zip", str(kit)]

@@ -26,3 +26,14 @@ test('reject routes, repeated slots, geometry, reserved actions and outside imag
   ]) assert.throws(()=>parseButtonProfile(raw(...buttons)),/button|GPStar/i);
   assert.throws(()=>parseButtonProfile(JSON.stringify({format:'protonlink-button-profile',version:2,buttons:[]})),/Unsupported/);
 });
+
+test('workshop envelope uses reviewed button payload, not embedded editor actions',()=>{
+  const project={version:1,width:410,height:502,screens:[{name:'Pack',els:[{action:'raw'}]}]};
+  const bundle={format:'protonlink-workshop',version:1,project,
+    buttonProfile:JSON.parse(raw({slot:'music.music_stop',action:'next'}))};
+  assert.equal(parseButtonProfile(JSON.stringify(bundle)).get('music.music_stop').action,'next');
+  assert.throws(()=>parseButtonProfile(JSON.stringify({...bundle,version:2})),/workshop bundle/);
+  assert.throws(()=>parseButtonProfile(JSON.stringify({...bundle,host:'http://rig.local'})),/workshop bundle/);
+  bundle.buttonProfile.buttons[0].action='/pack/off';
+  assert.throws(()=>parseButtonProfile(JSON.stringify(bundle)),/GPStar/);
+});
