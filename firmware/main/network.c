@@ -343,7 +343,12 @@ static bool fetch_status(protonlink_status_t *out)
 {
     unsigned generation=atomic_load(&connection_generation);
     if(!fetch_json(status_url,response,sizeof(response)) || !protonlink_decode(response,out) ||
-       !connected || generation!=atomic_load(&connection_generation)) return false;
+       !connected || generation!=atomic_load(&connection_generation)) {
+        // The pack can change behind the same Attenuator without a Wi-Fi reconnect.
+        // Do not reuse its identity or capabilities after a lost status stream.
+        if(capabilities_generation==generation) capabilities_generation=generation-1u;
+        return false;
+    }
     if(probe_phase==PROBE_COMPLETE && capabilities_generation==generation) {
         out->advertised_options=advertised_options;
         out->modern_pack=modern_pack;

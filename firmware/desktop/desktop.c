@@ -112,6 +112,35 @@ static bool check_volume_drag(void)
     return !pl_busy() && protonlink_snapshot(&s) && s.master==target && lv_slider_get_value(slider)==target;
 }
 
+static bool check_pack_temperature_display(void)
+{
+    lv_obj_t *root=lv_screen_active();
+    mock_pack_temperature(false,true); // Pending identity, even if a reading is available.
+    advance(400);
+    if(find_visible_label(root,"PACK TEMP")) return false;
+    mock_pack_temperature(true,false);
+    advance(400);
+    if(find_visible_label(root,"PACK TEMP")) return false;
+
+    lv_obj_t *battery=find_visible_label(root,"PACK BATTERY");
+    if(!battery) return false;
+    lv_area_t before,after;
+    lv_obj_get_coords(battery,&before);
+    mock_pack_temperature(true,true);
+    advance(400);
+    if(!find_visible_label(root,"PACK TEMP") || !find_visible_label(root,"0.0 C")) return false;
+    lv_obj_get_coords(battery,&after);
+    if(before.x1!=after.x1 || before.x2!=after.x2 || before.y1!=after.y1 || before.y2!=after.y2 ||
+       !press_button("NEXT SENSOR PAGE",100)) return false;
+    if(!find_visible_label(root,"PACK TEMP C") || !find_visible_label(root,"32.0 F")) return false;
+    mock_pack_temperature(true,false);
+    advance(400);
+    if(find_visible_label(root,"PACK TEMP C") || find_visible_label(root,"PACK TEMP F") ||
+       !find_visible_label(root,"VENT STATE")) return false;
+    mock_pack_temperature(true,true);
+    return press_button("PREVIOUS SENSOR PAGE",100);
+}
+
 static bool check_consolidated_navigation(void)
 {
     protonlink_status_t s;
@@ -129,7 +158,7 @@ static bool check_consolidated_navigation(void)
        !find_visible_label(lv_screen_active(),"3 / 3") ||
        !press_button("PREVIOUS SENSOR PAGE",100) || !find_visible_label(lv_screen_active(),"2 / 3") ||
        !press_button("PREVIOUS SENSOR PAGE",100) || !find_visible_label(lv_screen_active(),"1 / 3") ||
-       !press_button("NEXT SENSOR PAGE",100) || !find_visible_label(lv_screen_active(),"2 / 3") ||
+       !check_pack_temperature_display() || !press_button("NEXT SENSOR PAGE",100) || !find_visible_label(lv_screen_active(),"2 / 3") ||
        !press_button("NEXT SENSOR PAGE",100) || !find_visible_label(lv_screen_active(),"3 / 3") ||
        !press_button("MORE",100) || !press_button("SETUP",100) || !press_button("BACK",100) ||
        !press_button("PACK",100) || find_visible_button(lv_screen_active(),"PACK SETTINGS") ||

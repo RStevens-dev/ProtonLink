@@ -80,3 +80,16 @@ test('generation-only readouts use simulated fresh status; All remains visible',
   assert.equal(showWorkshopField({...tagged,rig:'all'},offline,'unknown'),true);
   assert.equal(workshopFieldText(tagged,offline,'gpstar-ii'),'UNAVAILABLE');
 });
+
+test('Pack Temperature is intrinsically Gen II and rejects the upstream placeholder',()=>{
+  const field={...tagged,binding:'pack_temperature',rig:'all'};
+  const offline=workshopInitial(),online={...offline,online:true,packTempC:21.3,packTempF:70.34};
+  assert.equal(showWorkshopField(field,online,'gpstar-i'),false);
+  assert.equal(showWorkshopField(field,online,'unknown'),false);
+  assert.equal(showWorkshopField(field,offline,'gpstar-ii'),false);
+  assert.equal(showWorkshopField({...field,rig:'gpstar-i'},online,'gpstar-ii'),false);
+  assert.equal(showWorkshopField(field,online,'gpstar-ii'),true);
+  assert.equal(workshopFieldText(field,online,'gpstar-ii'),'21.3 °C');
+  assert.equal(workshopFieldText(field,{...online,packTempC:0,packTempF:0},'gpstar-ii'),'UNAVAILABLE');
+  assert.equal(workshopFieldText(field,{...online,packTempC:0,packTempF:32},'gpstar-ii'),'0.0 °C');
+});

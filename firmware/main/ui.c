@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include "lvgl.h"
 #include "generated/pl_pack_assets.h"
 #include "generated/pl_approved_assets.h"
@@ -68,6 +69,7 @@ enum { APPROVED_STREAM, APPROVED_AUDIO, APPROVED_FIELD, APPROVED_MUSIC,
 static lv_obj_t *approved_stream_name, *approved_stream_beam, *approved_watch[APPROVED_COUNT], *approved_audio_keys[6];
 static lv_obj_t *approved_audio, *audio_options, *approved_music, *approved_more, *approved_sensors, *approved_power;
 static lv_obj_t *approved_audio_sliders[3], *approved_audio_values[3], *approved_audio_blocks[3][10], *approved_music_keys[3];
+static lv_obj_t *pack_temp_card, *pack_temp_c_caption, *pack_temp_f_caption;
 static lv_obj_t *approved_sensor_values[4], *approved_power_values[6], *approved_track, *approved_music_state, *approved_music_notice;
 static lv_obj_t *approved_field_art, *approved_audio_status;
 static lv_obj_t *pack_watch_status, *pack_command_images[3], *audio_options_status;
@@ -428,9 +430,13 @@ static void refresh(lv_timer_t *timer)
     lv_obj_set_state(approved_music_keys[1],LV_STATE_DISABLED,!armed || busy || !pl_command_path(s.playing?PL_PAUSE_RESUME:PL_PLAY_STOP,&s));
     lv_obj_set_state(approved_music_keys[2],LV_STATE_DISABLED,!armed || busy || !pl_command_path(PL_NEXT,&s));
     if(active_page==sensor_screen && sensor_page==0) {
+        const bool show_pack_temp=ui_online && pl_show_pack_temperature(&s);
+        if(show_pack_temp) lv_obj_remove_flag(pack_temp_card,LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(pack_temp_card,LV_OBJ_FLAG_HIDDEN);
         char values[3][20]={"--","--","--"};
         if(ui_online && s.battery_voltage_known) snprintf(values[0],sizeof(values[0]),"%.2f V",s.battery_voltage);
-        if(ui_online && s.pack_temp_c_known) snprintf(values[1],sizeof(values[1]),"%.1f C",s.pack_temp_c);
+        if(show_pack_temp && s.pack_temp_c_known) snprintf(values[1],sizeof(values[1]),"%.1f C",s.pack_temp_c);
+        else if(show_pack_temp && s.pack_temp_f_known) snprintf(values[1],sizeof(values[1]),"%.1f F",s.pack_temp_f);
         if(ui_online && s.wand_amps_known) snprintf(values[2],sizeof(values[2]),"%.2f A",s.wand_amps);
         for(int i=0;i<3;i++) lv_label_set_text(approved_sensor_values[i],values[i]);
         lv_label_set_text(approved_sensor_values[3],!ui_online || !s.stream_change_known?"UNKNOWN":s.stream_change_reported?"ALLOWED":"BLOCKED");
@@ -439,13 +445,20 @@ static void refresh(lv_timer_t *timer)
 #ifndef PROTONLINK_DESKTOP
         pl_power_t power=pl_power_snapshot();
         if(pl_power_has_percent(power)) lv_label_set_text_fmt(approved_power_values[0],pl_power_low(power)?"LOW %d%%":"%d%%",power.percent);
-        else lv_label_set_text(approved_power_values[0],"--");
+        else lv_label_set_text(approved_power_values[0],power.valid&&!power.present?"NO BATTERY":"UNAVAILABLE");
         lv_obj_set_style_text_color(approved_power_values[0],lv_color_hex(pl_power_low(power)?MENU_AMBER:MENU_ACTIVE),0);
-        lv_label_set_text(approved_power_values[2],!power.valid?"--":power.usb?"YES":"NO");
-        lv_label_set_text(approved_power_values[3],!power.valid?"--":power.charging?"CHG":"IDLE");
+        if(power.voltage_known) lv_label_set_text_fmt(approved_power_values[1],"%d.%02d V",power.battery_mv/1000,(power.battery_mv%1000)/10);
+        else lv_label_set_text(approved_power_values[1],power.valid&&!power.present?"NO BATTERY":"UNAVAILABLE");
+        lv_label_set_text(approved_power_values[2],!power.valid?"UNAVAILABLE":power.usb?"PRESENT":"NOT PRESENT");
+        lv_label_set_text(approved_power_values[3],pl_power_charge_display(power.charge));
+        if(power.pmic_temp_known) lv_label_set_text_fmt(approved_power_values[4],"%s%d.%d C",
+            power.pmic_temp_tenths<0?"-":"",abs(power.pmic_temp_tenths/10),abs(power.pmic_temp_tenths%10));
+        else lv_label_set_text(approved_power_values[4],"UNAVAILABLE");
 #else
-        lv_label_set_text(approved_power_values[0],"78% (SIM)");
+        static const char *sim_power[]={"78% (SIM)","3.91 V (SIM)","NOT PRESENT","DISCHARGING","UNAVAILABLE"};
+        for(int i=0;i<5;i++) lv_label_set_text(approved_power_values[i],sim_power[i]);
 #endif
+        lv_label_set_text(approved_power_values[5],"NOT MEASURED");
     }
     const bool volume_disabled=!armed || busy || volume_locked();
     if(active_page==approved_audio) {
@@ -602,6 +615,12 @@ static void update_subsystems(const protonlink_status_t *s, bool armed, bool bus
         !s->pack_generation_known?"Unknown":s->modern_pack?"Available":"LOCK: GPStar II",
         !s->wand_generation_known?"Unknown":s->modern_wand?"GPStar II":"GPStar I",
         !s->wand_generation_known?"Unknown":s->modern_wand?"Available":"LOCK: GPStar II"};
+    const bool show_pack_temp=ui_online && pl_show_pack_temperature(s);
+    lv_obj_t *temp_fields[]={pack_temp_c_caption,sensor_values[1],pack_temp_f_caption,sensor_values[2]};
+    for(unsigned i=0;i<sizeof(temp_fields)/sizeof(*temp_fields);i++) {
+        if(show_pack_temp) lv_obj_remove_flag(temp_fields[i],LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(temp_fields[i],LV_OBJ_FLAG_HIDDEN);
+    }
     for(int i=0;i<12;i++) {
         lv_label_set_text(sensor_values[i],ui_online?sensor_data[i]:"—");
         bool warning=(i==5 && s->crossed_streams)||(i==6 && s->lockout);
@@ -1892,6 +1911,10 @@ static void approved_create(lv_obj_t *root)
         pl_pack_rect_t r=pl_approved_sensor_fields[i];
         static const char *names[]={"PACK BATTERY","PACK TEMP","WAND CURRENT","STREAM WINDOW"};
         lv_obj_t *card=pl_ui_menu_panel(approved_sensors,r.x,r.y,r.w,r.h,0x061806,8,true);
+        if(i==1) {
+            pack_temp_card=card;
+            lv_obj_add_flag(card,LV_OBJ_FLAG_HIDDEN);
+        }
         pl_ui_label_at(card,names[i],8,7,MENU_ACTIVE);
         approved_sensor_values[i]=pl_ui_label_at(card,"--",8,31,MENU_ACTIVE);
         lv_obj_set_style_text_font(approved_sensor_values[i],&pl_mono_24,0);
@@ -1901,7 +1924,8 @@ static void approved_create(lv_obj_t *root)
         pl_pack_rect_t r=pl_approved_power_fields[i];
         lv_obj_t *row=pl_ui_menu_panel(approved_power,r.x,r.y,r.w,r.h,0x041004,0,false);
         pl_ui_label_at(row,power_names[i],2,2,MENU_ACTIVE);
-        approved_power_values[i]=pl_ui_label_at(row,"--",i==0?2:r.w-65,i==0?22:2,MENU_ACTIVE);
+        approved_power_values[i]=pl_ui_label_at(row,i==5?"NOT MEASURED":"UNAVAILABLE",2,i==0?22:2,MENU_ACTIVE);
+        if(i!=0) lv_obj_align(approved_power_values[i],LV_ALIGN_TOP_RIGHT,-2,2);
     }
 }
 
@@ -2075,6 +2099,12 @@ static void create_consolidated_controls(void)
         lv_label_set_long_mode(value,LV_LABEL_LONG_DOT);
         if(i<9) diagnostic_values[i]=value;
         else sensor_values[i-9]=value;
+        if(i==10 || i==11) {
+            if(i==10) pack_temp_c_caption=caption;
+            else pack_temp_f_caption=caption;
+            lv_obj_add_flag(caption,LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(value,LV_OBJ_FLAG_HIDDEN);
+        }
     }
     sensor_count=pl_ui_label_at(sensor_screen,"",164,354,MENU_ACTIVE);
     lv_obj_set_width(sensor_count,82);

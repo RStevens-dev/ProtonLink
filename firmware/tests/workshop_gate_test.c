@@ -26,6 +26,20 @@ int main(void)
     expect_visibility(&status,false,false,false);
     status.online=false;
     expect_visibility(&status,true,false,false);
+    const uint8_t temp=PL_WORKSHOP_PACK_TEMPERATURE;
+    status.online=true;
+    assert(!pl_workshop_readout_visible(temp,0,&status,true)); // Gen I, All tag
+    status.pack_generation_known=false;
+    status.modern_pack=true;
+    assert(!pl_workshop_readout_visible(temp,0,&status,true)); // unidentified
+    status.pack_generation_known=true;
+    assert(!pl_workshop_readout_visible(temp,0,&status,false)); // stale Gen II
+    assert(!pl_workshop_readout_visible(temp,1,&status,true)); // conflicting tag
+    assert(pl_workshop_readout_visible(temp,0,&status,true)); // old All tag
+    assert(pl_workshop_readout_visible(temp,2,&status,true)); // explicit Gen II
+    assert(pl_workshop_readout_visible(1,0,&status,true)); // generic field unaffected
+    status.online=false;
+    assert(!pl_workshop_readout_visible(temp,0,&status,true));
     /* Classifying a display field never grants routes, state or connectivity. */
     assert(!status.advertised_options && !status.known_options && !status.online && !status.pack_on);
     return 0;

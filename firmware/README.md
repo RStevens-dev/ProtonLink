@@ -261,3 +261,17 @@ A failed import keeps the previous list, and the watch reports failed writes
 to flash. The Mac simulator keeps those settings in memory only. Test a
 same-layout update on the watch to check whether saved settings and titles
 survive. Do not assume an update with a changed layout keeps them.
+
+### Watch power readings
+
+Open **More → Power** for the watch’s own battery and USB status, separate
+from the prop battery shown under **Sensors**. No cell reports **No battery**;
+a failed gauge or an ADC channel the board has not enabled reports
+**Unavailable**. The charger row distinguishes active phases, charge done,
+idle, and discharging. Voltage and PMIC die temperature only show when the
+corresponding ADC channels are already enabled and the sample is valid.
+System temperature is **Not measured**. ProtonLink does not enable ADC
+channels or write charger or power-rail settings to make those readings appear.
+
+Real battery, USB and charge transitions remain part of the physical watch
+verification in [#35](https://github.com/RStevens-dev/ProtonLink/issues/35).

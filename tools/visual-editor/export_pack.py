@@ -294,7 +294,11 @@ def approved_assets(page, design, capture, dest, audio_options_path, *, review=F
             if(name==='Music')for(const [slot,element] of Object.entries(project.fixedButtons||{}))
               hideCompiledOverride(element,slot);
             globalThis.nativePlateOverrides=saved;
-            render();
+            // Render the Gen II layer so its backing/readout can be extracted,
+            // then strip the readout like every other live Sensors value.
+            const oldRig=rigPreview;
+            if(name==='Sensors')rigPreview='gpstar-ii';
+            try { render(); } finally { rigPreview=oldRig; }
             document.querySelectorAll('.gpstar-selected').forEach(tile=>tile.classList.remove('gpstar-selected'));
             document.querySelectorAll('.stream-header').forEach(header=>header.style.visibility='hidden');
             for(const id of ids) document.querySelector('[data-id="'+id+'"]').style.visibility='hidden';

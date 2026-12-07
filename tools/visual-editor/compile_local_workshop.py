@@ -202,6 +202,8 @@ def plan(project, reference, requested=()):
                 show_error(name,e,f"unsupported display binding {binding!r} on this native framework; use Design text or a stock screen")
             if e.get("bindingFormat") not in (None,"","design","sample"):
                 show_error(name,e,"local build supports Design text and Field value with units only")
+            if binding=="pack_temperature" and generation=="gpstar-i":
+                show_error(name,e,"Pack Temperature requires GPStar Gen II; select All rigs or Gen II")
             if binding or generation!="all":
                 if e.get("type") not in ("label","crt","panel") or target or action:
                     show_error(name,e,"live data or rig tags belong to a read-only display layer")
@@ -320,11 +322,16 @@ def compile_workshop(source,out,chromium=None,requested=()):
           try {
             if (!await readEditorDraft(raw,'Local Workshop',beginEditorOpen()))
               throw Error('Draft changed during validation');
-            return {draft:project,buttonProfile:buttonRecords(project).profile};
+            return {draft:project,buttonProfile:buttonRecords(project).profile,preflight:checkWatchProject()};
           } catch (error) { return {error:error.message}; }
         }""",raw.decode("utf-8-sig"))
         if "error" in response:
             raise ValueError(response["error"])
+        issues=response["preflight"]["issues"]
+        if issues:
+            details=[" / ".join(x for x in (r["page"],r["label"]) if x) + (": " if r["page"] else "")
+                     + r["message"] for r in issues]
+            raise ValueError("Design checks failed:\n" + "\n".join(details))
         validated=response["draft"]
         pages=plan(validated,reference,requested)
         bitmaps=[]

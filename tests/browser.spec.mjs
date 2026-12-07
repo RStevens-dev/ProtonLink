@@ -495,3 +495,65 @@ test('running watch transfers portable settings without touching Wi-Fi configura
  expect(ops).not.toContain('set');
  expect(ops).not.toContain('restart');
 });
+
+test('Sensors shows measured pack temperature only for a positively identified GPStar II',async({page})=>{
+ const {readFile}=await import('node:fs/promises');
+ const fixture=JSON.parse(await readFile(new URL('./fixtures/gpstar-v6.2.2-status.json',import.meta.url)));
+ let esp32Pack, synced=true, packet={...fixture,temperature:'Venting'};
+ const writes=[];
+ await page.route('**/bridge/**',route=>{
+  const request=route.request(), path=new URL(request.url()).pathname;
+  if(request.method()!=='GET')writes.push(path);
+  if(path.endsWith('/info'))return route.fulfill({json:{mode:'control'}});
+  if(path.endsWith('/status'))return route.fulfill({json:synced?packet:{}});
+  if(path.endsWith('/config/device'))return route.fulfill({json:{packConn:synced?'Connected':'Disconnected'}});
+  if(path.endsWith('/config/pack'))return route.fulfill({json:{prefsAvailable:true,esp32Pack}});
+  return route.fulfill({json:{prefsAvailable:true}});
+ });
+ await page.goto('http://127.0.0.1:8765/simulator/');
+ await page.locator('[data-tab="connection"]').click();
+ await page.locator('#connectReal').click();
+ const discover=async()=>{
+  await page.locator('#liveReadConfig').click();
+  await expect(page.locator('#liveCapabilities')).toContainText('"esp32Pack": '+esp32Pack);
+ };
+ const openSensors=async()=>{
+  const target=page.locator('#approvedUnlock');
+  await target.hover();await page.mouse.down();
+  await expect(page.locator('#body')).not.toHaveAttribute('data-page','native-field',{timeout:4500});
+  await page.mouse.up();
+  await page.getByRole('button',{name:'More',exact:true}).click();
+  await page.getByRole('button',{name:'Sensors',exact:true}).click();
+ };
+ await expect(page.locator('#liveCapabilities')).toContainText('preferences');
+ await openSensors();
+ const temp=page.locator('#watch .approved-card').filter({hasText:'PACK TEMP'});
+ await expect(temp).toHaveCount(0); // Unknown, despite valid temperature fields.
+ esp32Pack=false;
+ await discover();
+ await expect(temp).toHaveCount(0);
+ const battery=page.locator('#watch .approved-card').filter({hasText:'PACK BATTERY'});
+ const rect=await battery.boundingBox();
+ esp32Pack=true; await discover();
+ await expect(temp).toContainText('31.0 C');
+ expect(await battery.boundingBox()).toEqual(rect);
+ packet={...packet,packTempC:0,packTempF:0};
+ await page.locator('#liveReadNow').click();
+ await expect(temp.locator('strong')).toHaveText('--');
+ packet={...packet,packTempC:0,packTempF:32};
+ await page.locator('#liveReadNow').click();
+ await expect(temp).toContainText('0.0 C');
+ delete packet.packTempC;
+ await page.locator('#liveReadNow').click();
+ await expect(temp).toContainText('32.0 F');
+ await page.getByRole('button',{name:'Next sensor page',exact:true}).click();
+ await expect(page.locator('#watch .approved-diagnostics')).toContainText('Venting');
+ synced=false; await page.locator('#liveReadNow').click();
+ await expect(page.locator('#body')).toHaveAttribute('data-page','native-field');
+ synced=true;esp32Pack=false;
+ await page.locator('#liveReadNow').click();
+ await expect(page.locator('#liveCapabilities')).toContainText('"esp32Pack": false');
+ await openSensors();
+ await expect(temp).toHaveCount(0);
+ expect(writes).toEqual([]);
+});

@@ -120,13 +120,25 @@ export const workshopInitial=()=>({...initial(),online:false,lockout:false,canCh
 export function workshopRig(s,sampledRig){
   return s.online&&['gpstar-i','gpstar-ii'].includes(sampledRig)?sampledRig:'unknown';
 }
-export const showWorkshopField=(field,s,rig)=>field.rig==='all'||field.rig===workshopRig(s,rig);
+export function showWorkshopField(field,s,rig){
+  const current=workshopRig(s,rig);
+  if(field.binding==='pack_temperature')return current==='gpstar-ii'&&field.rig!=='gpstar-i';
+  return field.rig==='all'||field.rig===current;
+}
 export function workshopFieldText(field,s,rig){
   if(!field.binding)return field.text;
   if(!s.online&&!['equipment_link','watch_status','uptime'].includes(field.binding))return 'UNAVAILABLE';
   switch(field.binding){
     case 'pack_voltage':return '5.14 V';
-    case 'pack_temperature':return '21.3 °C';
+    case 'pack_temperature': {
+      if(!showWorkshopField(field,s,rig))return 'UNAVAILABLE';
+      const {packTempC:c,packTempF:f}=s;
+      if(c===undefined&&f===undefined)return '21.3 °C'; // offline rehearsal fixture only
+      if(c===0&&f===0)return 'UNAVAILABLE'; // upstream no-sensor placeholder
+      if(Number.isFinite(c))return c.toFixed(1)+' °C';
+      if(Number.isFinite(f))return f.toFixed(1)+' °F';
+      return 'UNAVAILABLE';
+    }
     case 'wand_current':return '0.00 A';
     case 'pack_status':return s.pack?'PACK ON':'PACK OFF';
     case 'pack_power_level':return String(s.level);

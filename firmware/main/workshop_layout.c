@@ -319,7 +319,10 @@ static const char *field_text(const pl_workshop_field_t *f,const protonlink_stat
     if(!fresh || !s) return "UNAVAILABLE";
     switch(f->binding) {
     case 1: if(s->battery_voltage_known) { snprintf(out,size,"%.2f V",s->battery_voltage); return out; } break;
-    case 2: if(s->pack_temp_c_known) { snprintf(out,size,"%.1f C",s->pack_temp_c); return out; } break;
+    case PL_WORKSHOP_PACK_TEMPERATURE:
+        if(s->pack_temp_c_known) { snprintf(out,size,"%.1f C",s->pack_temp_c); return out; }
+        if(s->pack_temp_f_known) { snprintf(out,size,"%.1f F",s->pack_temp_f); return out; }
+        break;
     case 3: if(s->wand_amps_known) { snprintf(out,size,"%.2f A",s->wand_amps); return out; } break;
     case 4: return s->pack_on?"PACK POWERED":"PACK IDLE";
     case 5: if(s->power_level>=1 && s->power_level<=5) { snprintf(out,size,"%d",s->power_level); return out; } break;
@@ -338,7 +341,7 @@ void pl_workshop_refresh(const protonlink_status_t *s,bool fresh,bool armed,bool
     for(unsigned i=0;i<page_data->field_count;i++) {
         const pl_workshop_field_t *f=&page_data->fields[i];
         lv_obj_t *label=field_label[i];
-        if(!pl_workshop_field_visible(f->rig,s,fresh)) { lv_obj_add_flag(label,LV_OBJ_FLAG_HIDDEN); continue; }
+        if(!pl_workshop_readout_visible(f->binding,f->rig,s,fresh)) { lv_obj_add_flag(label,LV_OBJ_FLAG_HIDDEN); continue; }
         char value[64];
         const char *content=field_text(f,s,fresh,value,sizeof(value));
         if(strcmp(lv_label_get_text(label),content)) lv_label_set_text(label,content);

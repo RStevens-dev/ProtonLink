@@ -48,8 +48,8 @@ class LocalWorkshopCompilation(unittest.TestCase):
         self.assertEqual(parade["buttons"][0]["action"],"vent")
         self.assertEqual(parade["buttons"][0]["hold_ms"],1000)
         self.assertNotEqual(parade["buttons"][0]["touch"],parade["buttons"][0]["art"])
-        self.assertEqual(parade["fields"][-1]["binding"],"pack_voltage")
-        self.assertEqual(parade["fields"][-1]["rig"],"gpstar-ii")
+        self.assertEqual(parade["fields"][-2]["binding"],"pack_voltage")
+        self.assertEqual(parade["fields"][-2]["rig"],"gpstar-ii")
         with Image.open(out/"page-01.png") as proof:
             self.assertEqual(proof.size,(410,502))
         native=(out/"workshop_layout.h").read_text()
@@ -78,6 +78,30 @@ class LocalWorkshopCompilation(unittest.TestCase):
         invalid(lambda p: entry(p).update(target="page-bad"),"destination.*missing")
         invalid(lambda p: entry(p).update(target=""),"No route from Pack")
         invalid(lambda p: p["Field Lock"]["els"][-1].update(hold=0),"protected")
+
+    def test_preflight_flags_layers_and_cli_agrees_without_blocking_save(self):
+        with sync_playwright() as pw, pw.chromium.launch(executable_path=self.chromium) as browser:
+            tab=browser.new_page(accept_downloads=True)
+            tab.goto(EDITOR.as_uri())
+            tab.locator("#file").set_input_files(self.source)
+            tab.locator("#notice").get_by_text("Workshop bundle loaded.").wait_for()
+            tab.evaluate("""() => {
+                const p=project.screens.find(s=>s.name==='Parade');
+                p.els.find(e=>e.binding==='pack_temperature').rigVisibility='gpstar-i';
+                p.els.push(item('slider','Unsupported fader',72,280,200,70,{id:'test-fader'}));
+            }""")
+            tab.locator("#watchCheck").click()
+            self.assertIn("2 issues",tab.locator("#watchCheckSummary").inner_text())
+            tab.get_by_role("button",name="Parade / Unsupported fader").click()
+            self.assertEqual(tab.locator("#screenTitle").inner_text(),"Parade")
+            self.assertEqual(tab.evaluate("() => selected"),"test-fader")
+            draft=self.root/"incomplete.json"
+            with tab.expect_download() as download:
+                tab.locator("#save").click()
+            download.value.save_as(draft)
+            self.assertTrue(draft.is_file())
+        with self.assertRaisesRegex(ValueError,"Pack Temperature requires GPStar Gen II"):
+            compile_workshop(draft,self.root/"invalid",self.chromium)
 
     def test_integer_canvas_and_c_data_are_bounded(self):
         self.assertTrue(valid_box({"x":0,"y":0,"w":410,"h":502}))

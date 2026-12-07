@@ -24,6 +24,7 @@ EXIT_ID = "fixture_return_pack"
 GEN_I_ID = "fixture_gen_i"
 GEN_II_ID = "fixture_gen_ii"
 ART_ID = "fixture_parade_art"
+TEMP_ID = "fixture_pack_temp"
 
 
 def make_badge() -> str:
@@ -57,7 +58,7 @@ def make_local_workshop(output: Path, executable: str | None = None) -> dict:
         tab.on("pageerror", lambda error: errors.append(str(error)))
         tab.goto(EDITOR.as_uri())
         tab.evaluate(
-            """([pageId,entryId,ventId,exitId,firstId,secondId,artId,badge]) => {
+            """([pageId,entryId,ventId,exitId,firstId,secondId,artId,badge,tempId]) => {
                 checkpoint();
                 const pack=current();
                 const stock=pack.els.find(e=>e.action==='vent');
@@ -74,6 +75,8 @@ def make_local_workshop(output: Path, executable: str | None = None) -> dict:
                     label('GPSTAR GEN II DISPLAY',72,159,266,27,
                          {id:secondId,rigVisibility:'gpstar-ii',customLayer:true,
                           binding:'pack_voltage',bindingFormat:'sample'}),
+                    label('Pack Temperature',72,188,266,20,
+                         {id:tempId,customLayer:true,binding:'pack_temperature',bindingFormat:'sample'}),
                     btn('HOLD TO VENT',132,225,146,54,
                          {id:ventId,font:16,buttonCommand:'vent',customLayer:true,
                           touchBounds:{x:100,y:213,w:210,h:81},
@@ -85,8 +88,11 @@ def make_local_workshop(output: Path, executable: str | None = None) -> dict:
                 project.screens.push(parade);
                 render();
             }""",
-            [PAGE_ID, ENTRY_ID, VENT_ID, EXIT_ID, GEN_I_ID, GEN_II_ID, ART_ID, make_badge()],
+            [PAGE_ID, ENTRY_ID, VENT_ID, EXIT_ID, GEN_I_ID, GEN_II_ID, ART_ID, make_badge(), TEMP_ID],
         )
+        tab.get_by_role("button", name="Check for Watch", exact=True).click()
+        expect(tab.locator("#watchCheckSummary")).to_contain_text("passed for 2 pages")
+        tab.locator("#watchCheckDialog").get_by_role("button", name="Close").click()
         canvas = tab.locator("#watch")
         preview = tab.locator("#preview")
         preview.click()
@@ -100,8 +106,13 @@ def make_local_workshop(output: Path, executable: str | None = None) -> dict:
             expect(canvas.locator(f'[data-id="{GEN_I_ID}"]')).to_have_count(first)
             readout = canvas.locator(f'[data-id="{GEN_II_ID}"]')
             expect(readout).to_have_count(second)
+            expect(canvas.locator(f'[data-id="{TEMP_ID}"]')).to_have_count(second)
             if second:
+                expect(canvas.locator(f'[data-id="{TEMP_ID}"]')).to_contain_text("21.3 °C")
                 expect(readout).to_contain_text("5.14 V")
+        tab.locator("#reviewState").select_option("offline")
+        expect(canvas.locator(f'[data-id="{TEMP_ID}"]')).to_have_count(0)
+        tab.locator("#reviewState").select_option("ready")
         expect(canvas.locator(f'[data-id="{ART_ID}"]')).to_be_visible()
         touch = canvas.locator(f'[data-hit-for="{VENT_ID}"]')
         logical_rect = "(e) => [e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight]"

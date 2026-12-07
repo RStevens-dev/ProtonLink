@@ -23,6 +23,12 @@ python tools/visual-editor/build_editable_theme_packs.py --out build/theme-kits
 
 ## Build your own watch layout locally
 
+In the full Visual Editor, choose **Check for Watch** before building.
+It lists design problems and takes you directly to the affected layer or
+screen. You can save an unfinished draft without fixing everything first.
+A passing check means the design rules passed, not that the firmware has
+been built. The local builder also checks decoded images and final size.
+
 Use **Save workshop bundle** after editing. With the ESP-IDF 5.4
 environment active and the [exporter dependencies](#build-and-review-from-a-checkout)
 installed, run from this checkout:
@@ -47,7 +53,9 @@ or Connection, directly or through another page. Field Lock and
 Connection remain stock. The command's native hold and equipment gates
 still apply when you move it to a different button. Gen I/Gen II tags
 filter display fields only. Unknown or stale readings do not establish
-a rig generation or show generation-specific fields.
+a rig generation or show generation-specific fields. Pack Temperature
+requires GPStar Gen II even when tagged All. When there is no valid
+reading, a connected Gen II shows Unavailable rather than a fake zero.
 
 The stock watch, ordinary fixed-slot simulator exports and the legacy
 LVGL scaffolding are separate. This compiler rejects edited protected
@@ -66,6 +74,13 @@ or `--partition expanded` to choose the larger local layout explicitly.
 Neither choice writes NVS or requests a mass erase. Back up before
 installing or rolling back between layouts anyway; the build cannot
 guarantee any particular watch's existing contents.
+
+The [Workshop editor-to-watch CI](../../.github/workflows/workshop-watch.yml)
+exports a synthetic design in Chromium, builds it with the same command,
+and boots the packaged image in ESP32-S3 emulation. It checks the custom
+art, navigation back to the stock menus, a mapped control's hold and
+touch bounds, and that holding it offline has no effect. Physical testing
+is separate; this does not certify a watch or a connected GPStar pack.
 
 Open `protonlink-layout-preview.json` in the offline **Workshop
 rehearsal** to inspect the generated design. In the checkout, start

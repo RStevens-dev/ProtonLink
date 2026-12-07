@@ -18,6 +18,7 @@ def editor_html(neutral_project=None):
         (SIM, "../../simulator/", "command-gates.js"),
         (HERE, "./", "layout-geometry.js"),
         (HERE, "./", "layout-controls.js"),
+        (HERE, "./", "watch-preflight.js"),
     ):
         helper = f'<script src="{prefix}{name}"></script>'
         if source.count(helper) != 1:
@@ -71,7 +72,7 @@ def main():
             "For a neutral starting point, download the separate ProtonLink-Theme-Template ZIP.\n\n"
             "Load the JSON or review ZIP with Load simulator buttons to rehearse offline. "
             "From a checkout, tools/visual-editor/build_workshop_share.py bundles the Workshop and Pack proof in one ZIP. "
-            "For a custom watch firmware build, choose Local watch build and run the documented local command "
+            "Choose Check for Watch for design issues before building. For a custom watch firmware build, choose Local watch build and run the documented local command "
             "from the ProtonLink checkout. "
             "This editor does not flash the watch or connect to equipment.\n"
         ))
