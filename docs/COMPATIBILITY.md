@@ -1,6 +1,8 @@
 # GPStar compatibility
 
-ProtonLink has physical Beta 1 results for **GPStar I**, a **non-motion Neutrona wand**, and a **Wi-Fi Attenuator** running build `V6_20260714071426` (device protocol `60607`, audio version `111`). The [reference status capture](../tests/fixtures/legacy-gen1-status.json) reports **Super Hero** mode. The exact pack and wand board revisions and firmware versions were not recorded. The movie year on the screen is the pack's selected era, not a firmware version.
+The owner reported a [ProtonLink Beta 2 bench pass](https://github.com/RStevens-dev/ProtonLink/issues/35#issuecomment-7440617844) for the applicable checks on the **GPStar I reference rig**, running GPStar firmware **6.2.2**. This does not confirm GPStar II, a separate original Wireless Adapter setup, or the hosted installer.
+
+An [earlier Beta 1 status capture](../tests/fixtures/legacy-gen1-status.json) records a non-motion Neutrona wand, a Wi-Fi Attenuator build `V6_20260714071426` (device protocol `60607`, audio version `111`), and **Super Hero** mode. Those build details weren't recorded for the Beta 2 test. The movie year on the watch is the pack's selected era, not a firmware version.
 
 ## What works on the reference rig?
 
@@ -8,13 +10,13 @@ ProtonLink has physical Beta 1 results for **GPStar I**, a **non-motion Neutrona
 | --- | --- |
 | Pack and wand status | The capture includes power, firing, cable, lid, vent/overheat state, track and three volume levels. The watch reads GPStar directly; the browser and Mac use the local bridge. The browser can also receive WebSocket updates. |
 | Measured pack temperature | On current development builds, **Sensors → Pack Temp** is shown only when synchronized preferences identify a GPStar II pack. This is separate from vent/overheat status and the watch's own PMIC temperature. An Attenuator's default 0 °C / 0 °F pair is not a reading. Exact GPStar II hardware validation remains in [#35](https://github.com/RStevens-dev/ProtonLink/issues/35). |
-| Pack power and manual vent | **START**, **STOP**, and **VENT** require a hold and valid pack state. **VENT** requires the pack to be on. Its physical confirmation is still pending. |
+| Pack power and manual vent | **START**, **STOP**, and **VENT** require a hold and valid pack state. **VENT** requires the pack to be on. The Beta 2 bench report does not itemize a manual-vent result. |
 | Audio mixer | **System Output** is master volume, **Discharge Effects** is sound-effects volume, and **Auxiliary Audio** is music volume. Live faders apply steps and check the reported level. |
 | Music and track titles | Start/stop, pause/resume, previous/next, and track selection are implemented. This rig reports tracks 500–514. Playback behavior needs checking on each firmware version. Track title sync worked on Beta 1 after correcting the list. |
 | Streams and movie era | The reference rig allows stream changes while the pack is on. ProtonLink only enables a stream when the rig reports it is allowed and advertises that mode. **Pack Info** shows the current era; changing it requires a supported route and the right pack state. |
 | Smoke and vibration | Dedicated toggles are not available on the reference rig. Manual vent is separate. |
 | Equipment settings | ProtonLink can read available pack, wand, and smoke preferences. Persistent equipment setup and LED configuration belong in GPStar's own interface. |
-| Link recovery and saved titles | Beta 1 rearmed after cycling Field Lock. Automatic rearming and saving synced titles across restart are in development source and still need physical verification. See [release status](RELEASE_STATUS.md). |
+| Link recovery and saved titles | Beta 2 adds automatic rearming after fresh status returns and saves synced titles by profile. The owner reported reconnect without replay and settings retention on the reference rig. See [release status](RELEASE_STATUS.md). |
 | GPStar II motion | Not supported for live use. Do not treat upstream API or simulator coverage as a GPStar II bench result. |
 
 ### Supporting a later revision

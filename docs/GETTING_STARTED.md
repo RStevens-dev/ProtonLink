@@ -21,7 +21,7 @@ These are defaults for the gear's own Wi-Fi. If it joins a router or hotspot, us
 
 | GPStar setup | Wi-Fi network | Example Status URL | ProtonLink testing |
 | --- | --- | --- | --- |
-| GPStar I + Attenuator | Attenuator network, often `GPStar_Attenuator` | `http://192.168.1.2/status` | One reference rig with a non-motion wand and Attenuator build `V6_20260714071426`. Check which functions were verified. |
+| GPStar I + Attenuator | Attenuator network, often `GPStar_Attenuator` | `http://192.168.1.2/status` | Owner-reported Beta 2 pass on the GPStar I reference rig with GPStar firmware `6.2.2`. See [what was tested](RELEASE_STATUS.md#what-was-tested-on-a-real-rig). |
 | GPStar I + Wireless Adapter | Adapter network; older builds may show `ProtonPack_####` | `http://192.168.1.2/status` | Not tested separately on hardware. |
 | GPStar II + Attenuator | Attenuator network; the pack's built-in Wi-Fi normally turns off | `http://192.168.1.2/status` | Not tested on hardware. |
 | GPStar II without an Attenuator | Pack network, often `GPStar_Pack2` | `http://192.168.1.4/status` | Not tested on hardware. |
@@ -31,9 +31,9 @@ These are defaults for the gear's own Wi-Fi. If it joins a router or hotspot, us
 
 ## Install the watch build
 
-1. Download the Watch ZIP and checksum file from the **same** [ProtonLink release](https://github.com/RStevens-dev/ProtonLink/releases).
+1. Download the Watch ZIP and checksum file from the **same** [ProtonLink release](https://github.com/RStevens-dev/ProtonLink/releases). The verified public prerelease is [Beta 2](https://github.com/RStevens-dev/ProtonLink/releases/tag/v2.0.0-beta.2).
 2. Follow the [release ZIP installation guide](../firmware/README.md#install-a-release-zip). Back up the watch before writing or updating. Keep the backup private: it can contain Wi-Fi credentials and the original watch software. Read any settings warning before continuing.
-3. After restart, check that **Field Lock** is on. The [browser flasher](BROWSER_FLASHER.md) is a separate development preview awaiting [physical testing](https://github.com/RStevens-dev/ProtonLink/issues/35).
+3. After restart, check that **Field Lock** is on. Use the [browser flasher guide](BROWSER_FLASHER.md) for the local installer and practice options. The hosted installer has not been physically verified.
 
 ## Connect and use your pack
 

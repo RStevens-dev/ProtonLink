@@ -6,7 +6,7 @@ GPStar pack or wand. It can recognize the ESP32-S3 chip, but cannot tell which
 board contains it. Unplug all other ESP32 devices before you install or recover
 a watch.
 
-This tool is awaiting a [physical bench test](BROWSER_FLASHER_BENCH.md); results belong in [issue #35](https://github.com/RStevens-dev/ProtonLink/issues/35).
+The [Beta 2 bench report](https://github.com/RStevens-dev/ProtonLink/issues/35#issuecomment-7440617844) covers the owner’s GPStar I reference setup, including backup, install, USB settings, and recovery. It does not verify a hosted copy of the installer. Use the [bench checklist](BROWSER_FLASHER_BENCH.md) for additional setups and record results in [issue #35](https://github.com/RStevens-dev/ProtonLink/issues/35).
 The documented [command-line method](../firmware/README.md#install-a-release-zip)
 is a separate fallback. Nothing installs automatically when opening the page.
 

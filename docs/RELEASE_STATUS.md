@@ -1,16 +1,16 @@
 # Release status and verification
 
-This is the **December 4, 2026** verification snapshot. Check [GitHub Releases](https://github.com/RStevens-dev/ProtonLink/releases) for newer downloads.
+**[Download ProtonLink 2.0 Beta 2](https://github.com/RStevens-dev/ProtonLink/releases/tag/v2.0.0-beta.2).** This is a public prerelease, not a stable release. Download the Watch ZIP and `SHA256SUMS.txt` from the same release. Install only on the **Waveshare ESP32-S3-Touch-AMOLED-2.06**. See [installation](../firmware/README.md#install-a-release-zip) and [backup and recovery](BROWSER_FLASHER.md#usb-settings-and-recovery) before writing firmware.
 
-| What you're looking at | What to expect |
-| --- | --- |
-| [2.0 Beta 1](https://github.com/RStevens-dev/ProtonLink/releases/tag/v2.0.0-beta.1) | The public prerelease at the time of this snapshot. It includes the Waveshare watch ZIP, separate Apple Silicon and Intel ZIPs, and `SHA256SUMS.txt`. After reconnecting, the watch may need a Field Lock cycle to restore commands. Synced track titles do not survive a reboot. |
-| [Source snapshot `5ae444b`](https://github.com/RStevens-dev/ProtonLink/tree/5ae444b736b96edd84238f5a8761248162322497) | Adds automatic rearming when the watch is already unlocked, has fresh status, and is outside connection tools. It never resends interrupted commands. It also adds storage for synced titles per profile. Browser, Mac, and watch CI passed; this snapshot was not a public Beta 2 release. |
-| [Verified CI watch artifact](https://github.com/RStevens-dev/ProtonLink/actions/runs/47263135872#artifacts) | The archive checksum and flash-image manifest were checked. This temporary artifact may require GitHub sign-in. It is not a public release or a hardware test. |
-| Stable release | Not published at the time of this snapshot. Physical validation, upgrade and recovery testing remain open in [#35](https://github.com/RStevens-dev/ProtonLink/issues/35). The owner chose not to apply a project license. |
+## What was tested on a real rig?
 
-The [Gen 1 fixture](../tests/fixtures/legacy-gen1-status.json) is a physical capture. The [GPStar Core v6.2.2 fixture](../tests/fixtures/gpstar-v6.2.2-status.json) exercises the pinned upstream API; it does not represent another tested rig. The Attenuator version does not identify the pack or wand board generation.
+On December 5, 2026, the owner reported that Beta 2 passed the applicable bench checks on the project's **GPStar I reference rig with GPStar firmware 6.2.2**. That includes backup and install, a locked boot, settings retention and recovery, first connection, reconnect without replaying a command, and USB settings transfer. [Read the bench report](https://github.com/RStevens-dev/ProtonLink/issues/35#issuecomment-7440617844).
 
-If you're testing on hardware, use the [bench checklist](ROADMAP.md#hardware-acceptance-checklist) and record the exact build and rig. For packaging and release checks, see [deployment](DEPLOYMENT.md).
+The exact watch revision, browser version, and separate board or Attenuator build IDs weren't recorded for this result. It doesn't cover GPStar II, a separate test of the original Wireless Adapter, or the hosted browser installer. [See outstanding hardware checks](https://github.com/RStevens-dev/ProtonLink/issues/35).
 
-For Beta 2, see its [release notes](releases/v2.0.0-beta.2.md) and look for the download under [GitHub Releases](https://github.com/RStevens-dev/ProtonLink/releases). The release notes are not proof a build has been published.
+## What changed after the Beta 2 download?
+
+- **Watch battery readings:** The owner's Beta 2 Power view showed dashes. After installing development build `5c08713`, the owner reported that battery percentage, voltage, USB power, and charge state appeared. That fix is in newer source, not in the Beta 2 ZIP. Low-battery warning and separate battery-only and USB-connected checks remain open. [Battery issue](https://github.com/RStevens-dev/ProtonLink/issues/56) · [Bench tracker](https://github.com/RStevens-dev/ProtonLink/issues/35).
+- **Pack temperature:** Newer source hides measured Pack Temp unless the connected pack is identified as GPStar II. It does not hide venting or overheat status. The change passed automated tests; the GPStar II sensor still needs a physical check. [Pack Temp issue](https://github.com/RStevens-dev/ProtonLink/issues/57).
+
+GitHub Actions results and emulator runs are software evidence, not additional tested rigs. [Check compatibility](COMPATIBILITY.md) or see [deployment](DEPLOYMENT.md) for how the release archives are verified.
