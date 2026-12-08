@@ -59,7 +59,7 @@ static char track_readout[PL_TITLE_SIZE+24];
 static lv_obj_t *active_page;
 static bool reduced_motion, audio_reduced, favorites_only;
 static lv_obj_t *v2_pack, *v2_stop, *v2_status, *v2_pack_buttons[3], *v2_pack_bars[3], *v2_home_buttons[5];
-static lv_obj_t *v2_stream_bars[8], *v2_headers[5];
+static lv_obj_t *v2_stream_bars[8], *v2_pack_caption;
 enum { APPROVED_STREAM, APPROVED_AUDIO, APPROVED_FIELD, APPROVED_MUSIC,
        APPROVED_MORE, APPROVED_SENSORS, APPROVED_AUDIO_OPTIONS, APPROVED_COUNT };
 static lv_obj_t *approved_stream_name, *approved_stream_beam, *approved_watch[APPROVED_COUNT], *approved_audio_keys[6];
@@ -1521,6 +1521,13 @@ static void pack_watch_refresh(const char *link)
         watch_header(approved_watch[i],i==APPROVED_FIELD && show_connection ? (low?"LOW BAT":link) : line,low);
     watch_header(field_link_state,line,low);
 }
+enum { PACK_STATUS_GAP=6 };
+static int pack_status_top(pl_pack_rect_t status)
+{
+    /* Both text slots live inside the same artwork window. */
+    return status.y+(status.h-2*pl_mono_24.line_height-PACK_STATUS_GAP-pl_mono_12.line_height)/2;
+}
+
 static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
 {
     if(!v2_pack) return;
@@ -1548,8 +1555,8 @@ static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
                 pl_pack_bindings[2]!=PL_BIND_DEFAULT) details="BUTTON PROFILE";
         else details=s->pack_on?"PACK ON / START BLOCKED":"START ONLY / PACK OFF";
     }
-    pack_live_text(v2_headers[0],details);
-    lv_obj_set_style_text_color(v2_headers[0],lv_color_hex(alarm?MENU_ALERT:MENU_MUTED),0);
+    pack_live_text(v2_pack_caption,details);
+    lv_obj_set_style_text_color(v2_pack_caption,lv_color_hex(alarm?MENU_ALERT:MENU_MUTED),0);
     if(active_page==v2_pack) {
         const char *status=!ui_online?link:alarm?"CHECK EQUIPMENT":
                           s->firing?"FIRING":s->pack_on?"PACK ACTIVE":"PACK STANDBY";
@@ -1558,6 +1565,9 @@ static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
         else if(ui_online && s->power_level>=1 && s->power_level<=5)
             snprintf(readout,sizeof(readout),"%s\nPOWER LEVEL %d",status,s->power_level);
         else snprintf(readout,sizeof(readout),"%s",status);
+        /* Center single-line messages in the two-line slot above the caption. */
+        const int top=pack_status_top(pl_pack_live_rects[1]);
+        lv_obj_set_y(v2_status,top+(strchr(readout,'\n')?0:pl_mono_24.line_height/2));
         pack_live_text(v2_status,readout);
         lv_obj_set_style_text_color(v2_status,lv_color_hex(alarm?MENU_ALERT:!ui_online?MENU_AMBER:0x91f59a),0);
     }
@@ -1716,17 +1726,19 @@ static void v2_create(lv_obj_t *root)
     lv_obj_set_width(pack_watch_status,header.w);
     lv_obj_set_style_text_font(pack_watch_status,&pl_mono_12,0);
     lv_obj_set_style_text_align(pack_watch_status,LV_TEXT_ALIGN_CENTER,0);
-    v2_status=pl_ui_label_at(v2_pack,"PACK STANDBY",status.x+6,status.y+(status.h>46?(status.h-46)/2:0),0x91f59a);
+    v2_status=pl_ui_label_at(v2_pack,"PACK STANDBY",status.x+6,pack_status_top(status)+pl_mono_24.line_height/2,0x91f59a);
     lv_obj_set_width(v2_status,status.w-12);
     lv_obj_set_style_text_font(v2_status,&pl_mono_24,0);
+    lv_obj_set_style_text_line_space(v2_status,0,0);
     lv_obj_set_style_text_align(v2_status,LV_TEXT_ALIGN_CENTER,0);
     lv_label_set_long_mode(v2_status,LV_LABEL_LONG_DOT);
-    /* Small live authorization/command-result strip between CRT and controls. */
-    v2_headers[0]=pl_ui_label_at(v2_pack,"",status.x,status.y+status.h+2,MENU_MUTED);
-    lv_obj_set_width(v2_headers[0],status.w);
-    lv_obj_set_style_text_font(v2_headers[0],&pl_mono_12,0);
-    lv_obj_set_style_text_align(v2_headers[0],LV_TEXT_ALIGN_CENTER,0);
-    lv_label_set_long_mode(v2_headers[0],LV_LABEL_LONG_DOT);
+    /* Reserve space for two primary lines even when only one is visible. */
+    const int caption_y=pack_status_top(status)+2*pl_mono_24.line_height+PACK_STATUS_GAP;
+    v2_pack_caption=pl_ui_label_at(v2_pack,"",status.x+6,caption_y,MENU_MUTED);
+    lv_obj_set_width(v2_pack_caption,status.w-12);
+    lv_obj_set_style_text_font(v2_pack_caption,&pl_mono_12,0);
+    lv_obj_set_style_text_align(v2_pack_caption,LV_TEXT_ALIGN_CENTER,0);
+    lv_label_set_long_mode(v2_pack_caption,LV_LABEL_LONG_DOT);
     for(int i=0;i<3;i++) {
         pl_pack_rect_t rect=pl_pack_command_rects[i];
         lv_obj_t *b=v2_pack_buttons[i]=pack_hit(v2_pack,rect,(const char *[]){"START","STOP","VENT"}[i]);

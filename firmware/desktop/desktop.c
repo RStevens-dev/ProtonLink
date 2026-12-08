@@ -64,6 +64,41 @@ static lv_obj_t *find_visible_label(lv_obj_t *obj,const char *text)
     return NULL;
 }
 
+static bool check_pack_readout(const char *status,const char *caption)
+{
+    lv_obj_t *screen=lv_screen_active();
+    lv_obj_t *primary=find_visible_label(screen,status);
+    lv_obj_t *secondary=find_visible_label(screen,caption);
+    if(!primary || !secondary) {
+        fprintf(stderr,"Pack readout text missing: %s / %s\n",status,caption);
+        return false;
+    }
+    lv_obj_update_layout(screen);
+    /* Approved Pack CRT interior on the 410 x 502 stock artwork. */
+    const lv_area_t readout={141,83,368,174};
+    lv_area_t bounds[2];
+    lv_obj_t *labels[]={primary,secondary};
+    for(int i=0;i<2;i++) {
+        lv_obj_t *label=labels[i];
+        lv_obj_get_coords(label,&bounds[i]);
+        lv_point_t size;
+        lv_text_get_size(&size,lv_label_get_text(label),lv_obj_get_style_text_font(label,0),
+                         lv_obj_get_style_text_letter_space(label,0),
+                         lv_obj_get_style_text_line_space(label,0),LV_COORD_MAX,LV_TEXT_FLAG_NONE);
+        if(bounds[i].x1<readout.x1 || bounds[i].x2>readout.x2 ||
+           bounds[i].y1<readout.y1 || bounds[i].y2>readout.y2 ||
+           size.x>lv_obj_get_width(label) || size.y>lv_obj_get_height(label)) {
+            fprintf(stderr,"Pack readout text does not fit: %s\n",lv_label_get_text(label));
+            return false;
+        }
+    }
+    if(bounds[0].y2>=bounds[1].y1) {
+        fprintf(stderr,"Pack status overlaps its caption\n");
+        return false;
+    }
+    return true;
+}
+
 static bool press_button(const char *name, unsigned duration)
 {
     lv_obj_t *button=find_visible_button(lv_screen_active(),name);
@@ -408,6 +443,11 @@ static int run_smoke(void)
     touch(205,250,false,100);
     /* V2 opens Music by default, then navigate to Pack. */
     if(!find_visible_button(lv_screen_active(),"PLAY / PAUSE") || !press_button("PACK",100)) return 1;
+    if(!check_pack_readout("PACK STANDBY\nPOWER LEVEL 3","START ONLY / PACK OFF") ||
+       !pl_request_volume(1,60)) return 1;
+    advance(300);
+    if(!check_pack_readout("PACK STANDBY\nPOWER LEVEL 3","COMMAND IN PROGRESS")) return 1;
+    advance(2200);
     const char *names[]={"START","VENT","STOP"};
     protonlink_status_t sample;
     if(!press_button("START",250) || !protonlink_snapshot(&sample) || sample.pack_on) {
@@ -475,7 +515,9 @@ static int run_smoke(void)
         fprintf(stderr,"Offline navigation or equipment disarm failed\n"); return 1;
     }
     lv_obj_t *offline_start=find_visible_button(lv_screen_active(),"START");
-    if(!offline_start || !lv_obj_has_state(offline_start,LV_STATE_DISABLED)) return 1;
+    if(!offline_start || !lv_obj_has_state(offline_start,LV_STATE_DISABLED) ||
+       !check_pack_readout("OFFLINE","WAIT FOR LIVE STATUS")) return 1;
+    puts("Pack readout fits online, busy, and offline captions");
     if(!press_button("MORE",100) || !press_button("CONNECTION",100) ||
        !find_visible_button(lv_screen_active(),"SAVE & RESTART") || !press_button("BACK",100) ||
        !find_visible_button(lv_screen_active(),"FIELD LOCK")) return 1;
