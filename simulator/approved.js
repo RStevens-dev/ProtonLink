@@ -24,9 +24,10 @@ export function approvedMarkup(assets,page,ctx){
   const binding=mapped?'data-button-slot="'+esc(options.slot)+'"'+(hold?' data-mapped-hold':''):
     (options.hold?'data-quick':'data-act')+'="'+esc(action)+'"';
   const name=mapped?(hold?'Hold to ':'')+mapped.label:label;
-  const picture=match.picture?'<img alt="" draggable="false" src="'+esc(match.picture)+'">':'';
+  const reason=match.blockedReason?' title="'+esc(match.blockedReason)+'" aria-description="'+esc(match.blockedReason)+'"':'';
+  const picture=match.picture?'<img alt="" '+(match.fit==='cover'?'class="approved-profile-cover" ':'')+'draggable="false" src="'+esc(match.picture)+'">':'';
   return '<button type="button" class="approved-hit approved-profile-button'+(options.selected&&!mapped?' approved-selected':'')+'" '+binding+' style="'+position(r)+'" aria-label="'+esc(name)+'"'+
-    (disabled?' disabled':'')+'>'+picture+(mapped||!picture?'<span class="approved-profile-caption">'+esc(name)+'</span>':'')+
+    (disabled?' disabled':'')+reason+'>'+picture+(mapped||!picture?'<span class="approved-profile-caption">'+esc(name)+'</span>':'')+
     (hold?'<span class="approved-progress"></span>':'')+'</button>';
  };
  const g=assets.geometry,p=assets.pack,img=assets.images,online=!!s.online;
@@ -41,7 +42,7 @@ export function approvedMarkup(assets,page,ctx){
  switch(page){
  case "native-field":
   background="approved-field_lock";content=showConnection?text([126,33,100,24],"OFFLINE","approved-small")+connection([234,21,144,46]):text([126,33,250,24],watchStatus,"approved-small");
-  content+='<div id="approvedUnlock" class="approved-unlock" style="'+position(g.field_unlock[0])+'" aria-label="Hold to unlock"><span id="holdRing"></span></div>';
+  content+='<div id="approvedUnlock" class="approved-unlock" style="'+position(g.field_unlock[0])+'" aria-label="Hold to unlock"'+(ctx.liveMode?'':' role="button" tabindex="0" aria-description="Hold Space or Enter for two seconds"')+'><span id="holdRing"></span></div>';
   break;
  case "native-pack":{
   background="pack-background";
@@ -73,7 +74,7 @@ export function approvedMarkup(assets,page,ctx){
   ["mute","loop","shuffle"].forEach((type,i)=>{
    const value=s[{mute:"muted",loop:"loop",shuffle:"shuffle"}[type]];
    const action=ctx.liveMode?type+":"+(value?"off":"on"):type;
-   content+=button(g.music_toggles[i],["MUTE","REPEAT","SHUFFLE"][i]+(value==null?" --":value?" ON":" OFF"),action,{visible:true,disabled:!enabled(type)||value==null});
+   content+=button(g.music_toggles[i],["MUTE","REPEAT","SHUFFLE"][i]+(value==null?" --":value?" ON":" OFF"),action,{slot:'music.'+(type==='loop'?'repeat':type),visible:true,disabled:!enabled(type)||value==null});
   });
   ["prev",s.playing?"pause":"play","stop","next"].forEach((type,i)=>content+=button(g.music_transport[i],["PREVIOUS",s.playing?(s.paused?"RESUME":"PAUSE"):"PLAY","STOP","NEXT"][i],type,{slot:"music."+["previous","play_pause","music_stop","next"][i],visible:true,disabled:!enabled(type)||(i===2&&!s.playing)||!s.first}));
   content+=button(g.music_library[0],"Track list","go:library")+nav(g.music_dock);break;

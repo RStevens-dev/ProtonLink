@@ -39,7 +39,7 @@ The four built-in looks use the same Pack screen layout and controls. This sheet
 
 [Get the blank template or the bundle of editable packs](tools/visual-editor/README.md#download-the-editable-kits). Choose **Watch artwork** in the browser simulator or **Artwork preset** in the offline editor. A theme changes the watch display, not the equipment.
 
-On builds that include button profiles, [customize button images and actions](tools/visual-editor/README.md#customize-one-button), then export them from the editor and try them on the virtual pack. Simulator imports do not change live controls or watch firmware. A [custom watch build](tools/visual-editor/README.md#build-a-native-pack-profile) can opt in to remapping the three Pack slots.
+On builds that include button profiles, [customize button images and actions](tools/visual-editor/README.md#customize-one-button), then export them from the editor and try them on the virtual pack. Simulator imports do not change live controls or watch firmware. A [custom watch build](tools/visual-editor/README.md#build-a-native-button-profile) can opt in to remapping the fixed Pack, Music, Stream, and Audio button slots.
 
 ## Build with us
 

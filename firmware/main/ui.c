@@ -2,6 +2,7 @@
 #include "lvgl.h"
 #include "generated/pl_pack_assets.h"
 #include "generated/pl_approved_assets.h"
+#include "generated/pl_button_profile_assets.h"
 #include "fonts/watch_fonts.h"
 #include "control.h"
 #include "button_profile.h"
@@ -24,6 +25,9 @@
 #endif
 #include "ui.h"
 #include "ui_widgets.h"
+#ifdef PL_WORKSHOP_HEADER
+#include "workshop_layout.h"
+#endif
 #include <stdint.h>
 #include <string.h>
 #include <time.h>
@@ -77,6 +81,14 @@ static lv_point_t v2_origin;
 static lv_obj_t *v2_landing(void);
 static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy);
 static void v2_tick(void);
+typedef struct {lv_obj_t *button,*page,*bar,*image;} profile_control_t;
+static profile_control_t profile_controls[PL_SLOT_OTHER_COUNT];
+static int custom_hold=-1;
+static uint32_t custom_hold_start;
+static lv_point_t custom_origin;
+static bool profile_attach(pl_profile_slot_t slot,lv_obj_t *button,lv_obj_t *page,
+                           pl_pack_rect_t rect,lv_obj_t *bar);
+static void profile_refresh(const protonlink_status_t *s,bool armed,bool busy);
 static void v2_cancel(void);
 static lv_obj_t *button_at(lv_obj_t *page,const char *caption,int x,int y,int w,int h,
                           lv_event_cb_t callback,void *data);
@@ -111,6 +123,18 @@ static uint32_t gesture_start;
 static lv_point_t gesture_origin;
 static void refresh(lv_timer_t *timer);
 static void show_page(lv_obj_t *page);
+#ifdef PL_WORKSHOP_HEADER
+static void show_page_stock(lv_obj_t *page);
+static void select_sensor_page(unsigned index);
+static void approved_library(lv_event_t *e);
+static void workshop_route(int route);
+static bool workshop_locked(void) { return field_locked; }
+static void workshop_result(bool queued)
+{
+    notice=queued?"REQUEST QUEUED":"REQUEST BLOCKED";
+    notice_at=lv_tick_get();
+}
+#endif
 static void save_preferences(void);
 static bool ui_online;
 static bool dragging[3];
@@ -157,9 +181,31 @@ static void command(lv_event_t *event)
     pl_action_t a = (pl_action_t)(intptr_t)lv_event_get_user_data(event);
     notice=pl_request(a)?"REQUEST QUEUED":"REQUEST BLOCKED / BUSY"; notice_at=lv_tick_get();
 }
+#ifdef PL_WORKSHOP_HEADER
 static void show_page(lv_obj_t *page)
 {
+    if(!field_locked) {
+        const char *name=page==approved_audio?"Audio":page==approved_music?"Music":
+            page==approved_more?"More":page==stream_page?"Stream":
+            page==sensor_screen?(sensor_page==2?"Power":"Sensors"):NULL;
+        int replacement=page==v2_pack?pl_workshop_pack_index():pl_workshop_index_named(name);
+        if(replacement>=0 && pl_workshop_select((unsigned)replacement)) {
+            show_page_stock(pl_workshop_page_obj());
+            return;
+        }
+    }
+    show_page_stock(page);
+}
+
+static void show_page_stock(lv_obj_t *page)
+#else
+static void show_page(lv_obj_t *page)
+#endif
+{
     v2_cancel();
+#ifdef PL_WORKSHOP_HEADER
+    pl_workshop_set_visible(page==pl_workshop_page_obj());
+#endif
     active_page=page;
     lv_obj_t *pages[]={field,v2_pack,approved_audio,approved_music,approved_more,stream_page,
                        sensor_screen,audio_options,library,catalog_tools,catalog_editor,
@@ -231,6 +277,14 @@ static void gesture_tick(lv_timer_t *timer)
     lv_arc_set_value(field_progress,0);
     field_locked=false;
     pl_set_unlocked(ui_online);
+#ifdef PL_WORKSHOP_HEADER
+    /* A successfully compiled Workshop uses its authored Pack landing.
+       A missing or unusable custom page keeps the ordinary stock choice. */
+    if(pl_workshop_pack_index()>=0 && pl_workshop_select((unsigned)pl_workshop_pack_index())) {
+        show_page_stock(pl_workshop_page_obj());
+        return;
+    }
+#endif
     show_page(v2_landing());
 }
 static void refresh(lv_timer_t *timer)
@@ -356,6 +410,9 @@ static void refresh(lv_timer_t *timer)
     }
     update_subsystems(&s,armed,busy);
     v2_refresh(&s,armed,busy);
+#ifdef PL_WORKSHOP_HEADER
+    pl_workshop_refresh(&s,ui_online,armed,busy);
+#endif
     if(active_page==audio_options) {
         const char *summary=!ui_online?"LINK LOST":volume_locked()?"ADJUSTING VOLUME":
             notice && lv_tick_elaps(notice_at)<2500?notice:"";
@@ -411,6 +468,7 @@ static void refresh(lv_timer_t *timer)
     }
     for(int i=0;i<3;i++) lv_obj_set_state(approved_audio_sliders[i],LV_STATE_DISABLED,volume_disabled);
     for(int i=0;i<6;i++) lv_obj_set_state(approved_audio_keys[i],LV_STATE_DISABLED,volume_disabled);
+    profile_refresh(&s,armed,busy);
 }
 static int track_at(int offset)
 {
@@ -724,9 +782,11 @@ static void option_event(lv_event_t *e)
 static void music_option_button(pl_option_t option)
 {
     protonlink_status_t empty={0};
-    lv_obj_t *button=art_button(approved_music,pl_approved_music_toggles[option-PL_OPT_MUTE],
-                                pl_option_label(option,&empty),0xa8edac,option_event,(void *)(intptr_t)option);
+    pl_pack_rect_t rect=pl_approved_music_toggles[option-PL_OPT_MUTE];
+    lv_obj_t *button=art_button(approved_music,rect,pl_option_label(option,&empty),0xa8edac,NULL,NULL);
     option_buttons[option]=button;
+    if(!profile_attach(PL_SLOT_MUSIC_MUTE+(option-PL_OPT_MUTE),button,approved_music,rect,NULL))
+        lv_obj_add_event_cb(button,option_event,LV_EVENT_CLICKED,(void *)(intptr_t)option);
 }
 
 static void approved_audio_step(lv_event_t *e)
@@ -788,7 +848,9 @@ static void create_subsystems(lv_obj_t *root)
         for(int step=0;step<2;step++) {
             int key=i*2+step;
             approved_audio_keys[key]=pack_hit(approved_audio,pl_approved_audio_keys[key],step?"+":"−");
-            lv_obj_add_event_cb(approved_audio_keys[key],approved_audio_step,LV_EVENT_CLICKED,(void *)(intptr_t)key);
+            if(!profile_attach(PL_SLOT_AUDIO_MASTER_DOWN+key,approved_audio_keys[key],approved_audio,
+                               pl_approved_audio_keys[key],NULL))
+                lv_obj_add_event_cb(approved_audio_keys[key],approved_audio_step,LV_EVENT_CLICKED,(void *)(intptr_t)key);
         }
     }
     char face_title[64], color_title[42];
@@ -1333,8 +1395,136 @@ static lv_obj_t *v2_landing(void)
     lv_obj_t *pages[]={v2_pack,approved_audio,approved_music,stream_page,approved_more};
     return pages[v2_home<5?v2_home:2];
 }
+
+static void profile_cancel(void)
+{
+    if(custom_hold>=0) {
+        profile_control_t *control=&profile_controls[custom_hold];
+        if(control->bar) lv_bar_set_value(control->bar,0,LV_ANIM_OFF);
+    }
+    custom_hold=-1;
+}
+
+static bool profile_snapshot(pl_profile_slot_t slot,protonlink_status_t *s)
+{
+    return active_page==profile_controls[slot].page && !field_locked && pl_is_unlocked() &&
+           !pl_busy() && protonlink_snapshot(s) &&
+           pl_profile_action_available(pl_profile_bindings[slot],s,true,false);
+}
+
+static void profile_dispatch(pl_profile_slot_t slot,const protonlink_status_t *s,unsigned elapsed)
+{
+    notice=pl_profile_action_dispatch(pl_profile_bindings[slot],s,true,false,elapsed)
+           ?"REQUEST QUEUED":"REQUEST BLOCKED";
+    notice_at=lv_tick_get();
+}
+
+static void profile_event(lv_event_t *e)
+{
+    pl_profile_slot_t slot=(pl_profile_slot_t)(uintptr_t)lv_event_get_user_data(e);
+    lv_event_code_t code=lv_event_get_code(e);
+    unsigned duration=pl_profile_action_hold(pl_profile_bindings[slot]);
+    protonlink_status_t s={0};
+    if(!duration) {
+        if(code==LV_EVENT_CLICKED && profile_snapshot(slot,&s)) profile_dispatch(slot,&s,0);
+        return;
+    }
+    if(code==LV_EVENT_PRESSED && profile_snapshot(slot,&s)) {
+        v2_cancel();
+        custom_hold=slot;
+        custom_hold_start=lv_tick_get();
+        point_now(&custom_origin);
+    } else if(custom_hold==(int)slot && code==LV_EVENT_PRESSING) {
+        lv_point_t p;
+        point_now(&p);
+        int dx=p.x-custom_origin.x,dy=p.y-custom_origin.y;
+        if(dx*dx+dy*dy>18*18) profile_cancel();
+    } else if(custom_hold==(int)slot && (code==LV_EVENT_RELEASED || code==LV_EVENT_PRESS_LOST)) {
+        profile_cancel();
+    }
+}
+
+static void profile_tick(void)
+{
+    if(custom_hold<0) return;
+    pl_profile_slot_t slot=(pl_profile_slot_t)custom_hold;
+    protonlink_status_t s={0};
+    if(!profile_snapshot(slot,&s)) {profile_cancel();return;}
+    const unsigned duration=pl_profile_action_hold(pl_profile_bindings[slot]);
+    const unsigned elapsed=lv_tick_elaps(custom_hold_start);
+    lv_bar_set_value(profile_controls[slot].bar,elapsed>=duration?100:(int)(elapsed*100/duration),LV_ANIM_OFF);
+    if(elapsed>=duration) {
+        profile_cancel();
+        profile_dispatch(slot,&s,elapsed);
+    }
+}
+
+static bool profile_attach(pl_profile_slot_t slot,lv_obj_t *button,lv_obj_t *page,
+                           pl_pack_rect_t rect,lv_obj_t *bar)
+{
+    const pl_pack_binding_t binding=pl_profile_bindings[slot];
+    const lv_image_dsc_t *art=pl_profile_pictures[slot];
+    if(binding==PL_BIND_DEFAULT && !art) return false;
+    profile_control_t *control=&profile_controls[slot];
+    control->button=button;
+    control->page=page;
+    control->bar=bar;
+    lv_obj_set_style_radius(button,8,0);
+    lv_obj_set_style_clip_corner(button,true,0);
+    lv_obj_set_style_bg_color(button,lv_color_hex(0x080b08),0);
+    lv_obj_set_style_bg_opa(button,LV_OPA_COVER,0);
+    lv_obj_set_style_bg_opa(button,LV_OPA_90,LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(button,LV_OPA_COVER,LV_STATE_DISABLED);
+    if(art) {
+        lv_obj_t *image=control->image=lv_image_create(button);
+        lv_image_set_src(image,art);
+        lv_obj_set_pos(image,0,0);
+        lv_obj_remove_flag(image,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+    }
+    lv_obj_set_style_opa(lv_obj_get_child(button,0),LV_OPA_TRANSP,0);
+    if(binding!=PL_BIND_DEFAULT) {
+        const char *caption=rect.w<60?pl_profile_compact_caption(binding):pl_pack_button_caption(binding);
+        lv_obj_t *label=pl_ui_label_at(button,caption,4,0,MENU_TEXT);
+        lv_obj_set_width(label,rect.w-8);
+        lv_obj_set_style_text_font(label,&pl_mono_12,0);
+        lv_obj_set_style_text_align(label,LV_TEXT_ALIGN_CENTER,0);
+        lv_obj_set_style_bg_color(label,lv_color_black(),0);
+        lv_obj_set_style_bg_opa(label,LV_OPA_80,0);
+        lv_obj_remove_flag(label,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
+        lv_label_set_long_mode(label,LV_LABEL_LONG_WRAP);
+        lv_obj_align(label,art?LV_ALIGN_BOTTOM_MID:LV_ALIGN_CENTER,0,art?-6:0);
+        if(pl_profile_action_hold(binding) && !control->bar)
+            control->bar=pl_ui_progress_at(button,rect.w-12,-5,0xedc261);
+        lv_obj_add_event_cb(button,profile_event,LV_EVENT_ALL,(void *)(uintptr_t)slot);
+    }
+    if(control->bar) lv_obj_move_foreground(control->bar);
+    return binding!=PL_BIND_DEFAULT;
+}
+
+static void profile_refresh(const protonlink_status_t *s,bool armed,bool busy)
+{
+    for(int i=0;i<PL_SLOT_OTHER_COUNT;i++) {
+        profile_control_t *control=&profile_controls[i];
+        if(!control->button) continue;
+        if(pl_profile_bindings[i]!=PL_BIND_DEFAULT)
+            lv_obj_set_state(control->button,LV_STATE_DISABLED,
+                !pl_profile_action_available(pl_profile_bindings[i],s,armed&&!field_locked,busy));
+        bool disabled=lv_obj_has_state(control->button,LV_STATE_DISABLED);
+        if(control->image) {
+            lv_obj_set_style_image_recolor(control->image,lv_color_black(),0);
+            lv_obj_set_style_image_recolor_opa(control->image,disabled?LV_OPA_60:LV_OPA_TRANSP,0);
+        }
+        if(pl_profile_bindings[i]!=PL_BIND_DEFAULT)
+            lv_obj_set_style_bg_opa(control->button,LV_OPA_COVER,0);
+    }
+}
+
 static void v2_cancel(void)
 {
+#ifdef PL_WORKSHOP_HEADER
+    pl_workshop_cancel();
+#endif
+    profile_cancel();
     v2_hold=-1;
     for(int i=0;i<8;i++) if(v2_stream_bars[i]) lv_bar_set_value(v2_stream_bars[i],0,LV_ANIM_OFF);
     for(int i=0;i<3;i++) if(v2_pack_bars[i]) lv_bar_set_value(v2_pack_bars[i],0,LV_ANIM_OFF);
@@ -1375,6 +1565,10 @@ static void v2_hold_event(lv_event_t *e)
 }
 static void v2_tick(void)
 {
+#ifdef PL_WORKSHOP_HEADER
+    pl_workshop_tick();
+#endif
+    profile_tick();
     if(v2_hold<0) return;
     int i=v2_hold;
     protonlink_status_t s={0};
@@ -1455,7 +1649,7 @@ static lv_obj_t *art_button(lv_obj_t *page,pl_pack_rect_t rect,const char *capti
     lv_obj_set_style_text_font(label,&pl_mono_12,0);
     lv_obj_set_style_text_color(button,lv_color_hex(color),0);
     lv_obj_set_style_text_color(button,lv_color_hex(0x8b9690),LV_STATE_DISABLED);
-    lv_obj_add_event_cb(button,callback,LV_EVENT_CLICKED,data);
+    if(callback) lv_obj_add_event_cb(button,callback,LV_EVENT_CLICKED,data);
     return button;
 }
 
@@ -1585,7 +1779,7 @@ static void v2_refresh(const protonlink_status_t *s,bool armed,bool busy)
         bool selected=ui_online && !strcmp(s->stream,v2_stream_names[i]);
         if(selected) active=i;
         lv_obj_set_style_border_color(b,lv_color_hex(v2_colors[i]),0);
-        lv_obj_set_style_border_width(b,selected?3:0,0);
+        lv_obj_set_style_border_width(b,selected && pl_profile_bindings[PL_SLOT_STREAM_PROTON+i]==PL_BIND_DEFAULT?3:0,0);
         lv_obj_set_style_bg_opa(b,armed && pl_option_path(PL_OPT_PROTON+i,s)?LV_OPA_TRANSP:LV_OPA_20,0);
         lv_obj_set_state(b,LV_STATE_DISABLED,!armed || busy || !pl_option_path(PL_OPT_PROTON+i,s));
     }
@@ -1634,6 +1828,34 @@ static void select_sensor_page(unsigned index)
     lv_obj_set_state(sensor_next,LV_STATE_DISABLED,index==2);
 }
 
+#ifdef PL_WORKSHOP_HEADER
+static void workshop_route(int route)
+{
+    if(field_locked || active_page!=pl_workshop_page_obj()) return;
+    if(route>=0) {
+        if(pl_workshop_select((unsigned)route)) {
+            show_page_stock(pl_workshop_page_obj());
+            refresh(NULL);
+        } else show_page_stock(approved_more);
+        return;
+    }
+    switch(route) {
+    case PL_WORKSHOP_STOCK_PACK: show_page_stock(v2_pack); break;
+    case PL_WORKSHOP_AUDIO: show_page_stock(approved_audio); break;
+    case PL_WORKSHOP_MUSIC: show_page_stock(approved_music); break;
+    case PL_WORKSHOP_MORE: show_page_stock(approved_more); break;
+    case PL_WORKSHOP_STREAM: show_page_stock(stream_page); break;
+    case PL_WORKSHOP_SENSORS: select_sensor_page(0); show_page_stock(sensor_screen); break;
+    case PL_WORKSHOP_POWER: select_sensor_page(2); show_page_stock(sensor_screen); break;
+    case PL_WORKSHOP_SETTINGS: show_page_stock(settings); break;
+    case PL_WORKSHOP_CONNECTION: connection_setup(NULL); break;
+    case PL_WORKSHOP_LOCK: engage_lock(); break;
+    case PL_WORKSHOP_LIBRARY: approved_library(NULL); break;
+    default: break;
+    }
+}
+#endif
+
 static void open_sensor_page(lv_event_t *event)
 {
     if(field_locked) return;
@@ -1676,13 +1898,17 @@ static void approved_create(lv_obj_t *root)
     lv_obj_set_style_text_font(approved_music_notice,&pl_mono_12,0);
     lv_label_set_long_mode(approved_music_notice,LV_LABEL_LONG_DOT);
     for(int i=PL_OPT_MUTE;i<=PL_OPT_SHUFFLE;i++) music_option_button(i);
-    approved_music_keys[0]=art_button(approved_music,pl_approved_music_transport[0],"PREVIOUS",
-                                      MENU_TEXT,command,(void *)(intptr_t)PL_PREVIOUS);
-    approved_music_keys[1]=art_button(approved_music,pl_approved_music_transport[1],"PLAY / PAUSE",
-                                      0xa8edac,v2_play_event,NULL);
-    v2_stop=art_button(approved_music,pl_approved_music_transport[2],"STOP",MENU_TEXT,v2_stop_event,NULL);
-    approved_music_keys[2]=art_button(approved_music,pl_approved_music_transport[3],"NEXT",
-                                      MENU_TEXT,command,(void *)(intptr_t)PL_NEXT);
+    lv_obj_t **targets[]={&approved_music_keys[0],&approved_music_keys[1],&v2_stop,&approved_music_keys[2]};
+    const char *captions[]={"PREVIOUS","PLAY / PAUSE","STOP","NEXT"};
+    const lv_event_cb_t callbacks[]={command,v2_play_event,v2_stop_event,command};
+    const intptr_t arguments[]={PL_PREVIOUS,0,0,PL_NEXT};
+    for(int i=0;i<4;i++) {
+        pl_pack_rect_t rect=pl_approved_music_transport[i];
+        lv_obj_t *button=*targets[i]=art_button(approved_music,rect,captions[i],
+                                                i==1?0xa8edac:MENU_TEXT,NULL,NULL);
+        if(!profile_attach(PL_SLOT_MUSIC_PREVIOUS+i,button,approved_music,rect,NULL))
+            lv_obj_add_event_cb(button,callbacks[i],LV_EVENT_CLICKED,(void *)arguments[i]);
+    }
     lv_obj_t *tracks=pack_hit(approved_music,pl_approved_music_library[0],"TRACK LIST");
     lv_obj_add_event_cb(tracks,approved_library,LV_EVENT_CLICKED,NULL);
     approved_nav(approved_more,pl_approved_more_keys[0],"STREAM",stream_page);
@@ -1756,10 +1982,17 @@ static void v2_create(lv_obj_t *root)
             lv_obj_set_style_text_font(label,&pl_mono_12,0);
             lv_obj_set_style_text_align(label,LV_TEXT_ALIGN_CENTER,0);
             lv_obj_set_style_bg_color(label,lv_color_black(),0);
-            lv_obj_set_style_bg_opa(label,LV_OPA_80,0);
+            const bool own_art=pl_pack_picture_custom[i]!=0;
+            lv_obj_set_style_bg_opa(label,own_art?LV_OPA_80:LV_OPA_COVER,0);
+            if(!own_art) {
+                /* Cover the old action’s baked lettering without touching the physical frame or lamp. */
+                int plate_height=rect.h*48/100;
+                lv_obj_set_height(label,plate_height);
+                lv_obj_set_style_pad_top(label,(plate_height-13)/2,0);
+            }
             lv_obj_remove_flag(label,LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE);
             lv_label_set_long_mode(label,LV_LABEL_LONG_DOT);
-            lv_obj_align(label,LV_ALIGN_BOTTOM_MID,0,-13);
+            lv_obj_align(label,own_art?LV_ALIGN_BOTTOM_MID:LV_ALIGN_CENTER,0,own_art?-13:0);
         }
         lv_obj_add_event_cb(b,v2_hold_event,LV_EVENT_ALL,(void *)(intptr_t)(8+i));
         lv_obj_add_event_cb(b,pack_visual_event,LV_EVENT_ALL,(void *)(intptr_t)i);
@@ -1784,7 +2017,8 @@ static void v2_create(lv_obj_t *root)
         lv_obj_t *b=option_buttons[PL_OPT_PROTON+i]=pack_hit(stream_page,rect,v2_stream_names[i]);
         lv_obj_set_style_radius(b,10,0);
         v2_stream_bars[i]=pl_ui_progress_at(b,rect.w-12,-5,v2_colors[i]);
-        lv_obj_add_event_cb(b,v2_hold_event,LV_EVENT_ALL,(void *)(intptr_t)i);
+        if(!profile_attach(PL_SLOT_STREAM_PROTON+i,b,stream_page,rect,v2_stream_bars[i]))
+            lv_obj_add_event_cb(b,v2_hold_event,LV_EVENT_ALL,(void *)(intptr_t)i);
     }
     for(int i=0;i<4;i++) {
         approved_nav(approved_music,pl_approved_music_dock[i],pack_nav_names[i],pack_destinations[i]);
@@ -1973,6 +2207,9 @@ void protonlink_ui_create(void)
     create_connection_page(root);
     v2_create(root);
     create_consolidated_controls();
+#ifdef PL_WORKSHOP_HEADER
+    pl_workshop_create(root,workshop_route,workshop_locked,workshop_result);
+#endif
     lv_obj_t *swipe_pages[]={v2_pack,approved_audio,approved_music,stream_page,approved_more};
     for(int i=0;i<5;i++) {
         lv_obj_remove_flag(swipe_pages[i],LV_OBJ_FLAG_GESTURE_BUBBLE);

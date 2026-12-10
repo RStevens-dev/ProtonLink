@@ -36,7 +36,7 @@ def contract(elements):
     return result
 
 
-def validate_theme(design, reference):
+def validate_theme(design, reference, *, allow_editor_rig_tags=False):
     if (design.get("width"), design.get("height"), design.get("version")) != (410, 502, 1):
         raise ValueError("Expected editor v1 project at 410 x 502")
     screens = {s["name"]: s["els"] for s in design["screens"]}
@@ -51,6 +51,13 @@ def validate_theme(design, reference):
             raise ValueError(f"{name}: invalid or duplicate layer ID")
         for e in elements:
             x, y, w, h = (e[k] for k in ("x", "y", "w", "h"))
+            if not allow_editor_rig_tags and e.get("rigVisibility", "all") != "all":
+                raise ValueError(f"{name}: generation display tags are Editor-only; use All rigs before exporting watch assets.")
+            origin = e.get("layoutOrigin")
+            original_art = origin.get("art") if isinstance(origin, dict) else None
+            if e.get("customLayer") or "touchBounds" in e or (origin is not None and (not isinstance(original_art, dict) or
+                    (x, y, w, h) != tuple(original_art.get(k) for k in ("x", "y", "w", "h")))):
+                raise ValueError(f"{name}: custom layout geometry is Editor-only. Reset original geometry before exporting watch assets.")
             if (any(type(n) is not int for n in (x, y, w, h)) or min(x, y) < 0 or
                     min(w, h) <= 0 or x+w > 410 or y+h > 502):
                 raise ValueError(f"{name}: layer is outside the 410 x 502 canvas")
@@ -112,6 +119,8 @@ def write_review_kit(destination, exported, pack, inputs):
             })
     if "source/button-profile.json" in inputs:
         manifest["native_button_profile"] = "source/button-profile.json"
+    if "proofs/pack-control-states.png" in inputs:
+        manifest["pack_state_proof"] = "proofs/pack-control-states.png"
     manifest["bindings"] = {
         f"pack.{slug(binding['id'])}": {"binding": binding["id"], "rect": binding["rect"]}
         for binding in pack["bindings"]

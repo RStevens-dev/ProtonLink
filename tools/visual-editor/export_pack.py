@@ -6,12 +6,15 @@ import hashlib
 import io
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from PIL import Image, ImageDraw, ImageOps
 from playwright.sync_api import sync_playwright
 
 from theme_kit import slug, validate_theme, write_review_kit
-from native_button_profile import ACTIONS as NATIVE_ACTIONS, MAX_FILE, parse_native_profile
+from build_editor_release import editor_html
+from workshop_archive import MAX_SHARE_FILE, read_share
+from native_button_profile import ACTIONS as NATIVE_ACTIONS, MAX_WORKSHOP_FILE, parse_native_profile, picture_valid
 
 ROOT = Path(__file__).resolve().parents[2]
 W, H = 410, 502
@@ -51,17 +54,34 @@ def rgb565(im):
     return bytes(out)
 
 
-def descriptor(name, im, *, indexed=False):
-    w, h = im.size
-    color_format, stride = "LV_COLOR_FORMAT_RGB565", w * 2
-    if indexed:
-        palette_image = im.convert("RGB").quantize(colors=256, method=Image.Quantize.MEDIANCUT)
-        palette = palette_image.getpalette()
-        data = bytes(channel for r, g, b in zip(palette[0::3], palette[1::3], palette[2::3])
-                     for channel in (b, g, r, 255)) + palette_image.tobytes()
-        color_format, stride = "LV_COLOR_FORMAT_I8", w
-    else:
-        data = rgb565(im)
+
+NATIVE_EXTRA_IMAGE_BUDGET = 96 * 1024
+
+def indexed_raster(im, bits):
+    """LVGL indexed data uses a BGRA palette, then packed rows, high nibble first."""
+    if bits not in (4, 8):
+        raise ValueError("Expected 4-bit or 8-bit native palette")
+    colors = 1 << bits
+    indexed = im.convert("RGB").quantize(colors=colors, method=Image.Quantize.MEDIANCUT)
+    palette = indexed.getpalette()[:3*colors]
+    palette.extend([0]*(3*colors-len(palette)))
+    data = bytes(channel for r, g, b in zip(palette[0::3],palette[1::3],palette[2::3])
+                 for channel in (b,g,r,255))
+    pixels = indexed.tobytes()
+    if bits == 8:
+        return im.width, data+pixels, indexed.convert("RGB")
+    rows = bytearray()
+    for start in range(0, len(pixels), im.width):
+        row = pixels[start:start+im.width]
+        packed = bytearray(value<<4 for value in row[0::2])
+        for i, value in enumerate(row[1::2]):
+            packed[i] |= value
+        rows.extend(packed)
+    return (im.width+1)//2, data+rows, indexed.convert("RGB")
+
+
+def image_descriptor(name, size, color_format, stride, data):
+    w,h = size
     rows = ["    " + ",".join(f"0x{x:02x}" for x in data[i:i+24]) + ","
             for i in range(0, len(data), 24)]
     return (f"static const uint8_t {name}_data[] __attribute__((aligned(4))) = {{\n"
@@ -69,6 +89,43 @@ def descriptor(name, im, *, indexed=False):
             + f"static const lv_image_dsc_t {name} = {{\n"
             + f"    .header = {{ .magic=LV_IMAGE_HEADER_MAGIC, .cf={color_format}, .w={w}, .h={h}, .stride={stride} }},\n"
             + f"    .data_size=sizeof({name}_data), .data={name}_data\n}};\n")
+
+
+def descriptor(name, im, *, indexed=False):
+    if indexed:
+        stride,data,_ = indexed_raster(im, 8)
+        return image_descriptor(name,im.size,"LV_COLOR_FORMAT_I8",stride,data)
+    return image_descriptor(name,im.size,"LV_COLOR_FORMAT_RGB565",im.width*2,rgb565(im))
+
+
+def image_storage_bytes(im, format_name):
+    if format_name == "RGB565":
+        return im.width*im.height*2
+    if format_name == "I8":
+        return 1024+im.width*im.height
+    if format_name == "I4":
+        return 64+((im.width+1)//2)*im.height
+    raise ValueError("Unknown native button image format")
+
+
+def choose_profile_formats(images, limit=NATIVE_EXTRA_IMAGE_BUDGET):
+    """Keep full color where possible; compact the largest gains first."""
+    chosen = {name:"RGB565" for name in images}
+    total = sum(image_storage_bytes(im,"RGB565") for im in images.values())
+    for target in ("I8","I4"):
+        def saved(name):
+            im=images[name]
+            return image_storage_bytes(im,chosen[name])-image_storage_bytes(im,target)
+        for name in sorted(images,key=lambda name:(-saved(name),name)):
+            if total <= limit:
+                break
+            gain=saved(name)
+            if gain > 0:
+                chosen[name]=target
+                total-=gain
+    if total > limit:
+        raise ValueError("Button images exceed the native artwork budget even with compact palettes. Remove some custom images.")
+    return chosen,total
 
 
 def crop(im, e):
@@ -156,7 +213,7 @@ def dress_controls(name, image, plates, groups, sensor_dock):
 STREAM_ACTIONS = ("proton", "stasis", "slime", "meson", "spectral", "halloween", "christmas", "custom")
 
 
-def approved_assets(page, design, capture, dest, audio_options_path, *, review=False):
+def approved_assets(page, design, capture, dest, audio_options_path, *, review=False, profile=None):
     """Export static art separately from live LVGL widgets."""
     screens = {screen["name"]: screen["els"] for screen in design["screens"]}
     stream, audio, field = (screens[name] for name in ("Stream", "Audio", "Field Lock"))
@@ -218,8 +275,30 @@ def approved_assets(page, design, capture, dest, audio_options_path, *, review=F
         if review:
             page.evaluate("name => { screen=name; selected=null; preview=true; safe=false; render(); }", name)
             capture().save(dest / (slug(name) + "-preview.png"))
-        page.evaluate("""([name, ids]) => {
-            screen=name; selected=null; preview=true; safe=false; render();
+        page.evaluate("""([name, ids, profile]) => {
+            screen=name; selected=null; preview=true; safe=false;
+            // The native profile draws its assigned artwork and label over this backing plate.
+            // Keep the full authored draft for the review preview and portable source.
+            const currentPage=current(), saved=[];
+            function hideCompiledOverride(element,slot){
+              const binding=Object.hasOwn(profile,slot)?profile[slot]:null;
+              if(!binding)return;
+              const keys=[...(binding.picture?['buttonPicture','buttonPictureFit']:[]),
+                          ...(binding.action?['buttonCommand']:[])];
+              for(const key of keys)if(Object.hasOwn(element,key)){
+                saved.push([element,key,element[key]]);
+                delete element[key];
+              }
+            }
+            for(const element of currentPage.els)hideCompiledOverride(element,propSlot(currentPage,element));
+            if(name==='Music')for(const [slot,element] of Object.entries(project.fixedButtons||{}))
+              hideCompiledOverride(element,slot);
+            globalThis.nativePlateOverrides=saved;
+            // Render the Gen II layer so its backing/readout can be extracted,
+            // then strip the readout like every other live Sensors value.
+            const oldRig=rigPreview;
+            if(name==='Sensors')rigPreview='gpstar-ii';
+            try { render(); } finally { rigPreview=oldRig; }
             document.querySelectorAll('.gpstar-selected').forEach(tile=>tile.classList.remove('gpstar-selected'));
             document.querySelectorAll('.stream-header').forEach(header=>header.style.visibility='hidden');
             for(const id of ids) document.querySelector('[data-id="'+id+'"]').style.visibility='hidden';
@@ -236,7 +315,7 @@ def approved_assets(page, design, capture, dest, audio_options_path, *, review=F
                 paint(32,251,344,77,'#050c06');
             }
             if(name==='Sensors' || name==='Power') paint(175,350,62,37,'#030a04');
-        }""", [name, [e["id"] for e in hidden]])
+        }""", [name, [e["id"] for e in hidden], profile or {}])
         image = capture()
         if name == "Sensors":
             sensor_dock = image
@@ -250,12 +329,117 @@ def approved_assets(page, design, capture, dest, audio_options_path, *, review=F
         name = name.lower().replace(" ", "_")
         image.save(dest / f"approved-{name}.png")
         output.append(descriptor("pl_approved_" + name, image, indexed=True))
-        page.evaluate("document.querySelectorAll('#watch > div:not(.el):not(#safe)').forEach(node=>node.remove())")
+        page.evaluate("""() => {
+            for(const [element,key,value] of globalThis.nativePlateOverrides)element[key]=value;
+            delete globalThis.nativePlateOverrides;
+            document.querySelectorAll('#watch > div:not(.el):not(#safe)').forEach(node=>node.remove());
+        }""")
     audio_options.save(dest / "approved-audio_options.png")
     output.append(descriptor("pl_approved_audio_options", audio_options, indexed=True))
     (dest / "pl_approved_assets.h").write_text("".join(output))
     return {**{name: [rect(e) for e in items] for name, items in groups.items()},
             "music_toggles": MUSIC_TOGGLES, "music_transport": MUSIC_TRANSPORT}
+
+
+def write_native_profiles(profile, geometry, pack_controls, dest):
+    """Keep original rectangles, with per-slot opaque button image surfaces."""
+    placements = {f"pack.{name}": controls["rect"]
+                  for name, controls in pack_controls.items() if name in ACTIONS}
+    placements.update(zip((f"stream.{name}" for name in STREAM_ACTIONS), geometry["stream_buttons"]))
+    placements.update(zip(("music.previous", "music.play_pause", "music.music_stop", "music.next"),
+                          geometry["music_transport"]))
+    placements.update(zip(("music.mute", "music.repeat", "music.shuffle"),geometry["music_toggles"]))
+    placements.update(zip((f"audio.{channel}.{step}" for channel in ("master", "effects", "music")
+                           for step in ("down", "up")), geometry["audio_keys"]))
+    entries, bindings, pictures, data, files = [], [], [], {}, []
+    pending_images = {}
+    for slot, entry in sorted(profile.items()):
+        area = placements[slot]
+        action = entry.get("action")
+        summary = {"rect": area}
+        if action:
+            summary.update(action=action, hold_ms=1000 if action in ACTIONS or action.startswith("stream_") else 0)
+        data[slot] = summary
+        if slot.startswith("pack."):
+            if "picture" in entry:
+                summary.update(custom_picture=True,fit=entry.get("fit","contain"))
+            continue
+        label = slot.replace(".", "_")
+        enum = "PL_SLOT_" + label.upper()
+        if action:
+            bindings.append(f"    [{enum}] = {NATIVE_ACTIONS[action]},\n")
+        if "picture" in entry:
+            width, height = area[2:]
+            im = Image.new("RGBA", (width, height), "#080b08")
+            raw = base64.b64decode(entry["picture"].split(",", 1)[1], validate=True)
+            with Image.open(io.BytesIO(raw)) as supplied:
+                original=supplied.convert("RGBA")
+                if entry.get("fit")=="cover":
+                    art=ImageOps.fit(original,(width,height),Image.Resampling.LANCZOS)
+                else:
+                    art=ImageOps.contain(original,(width,height),Image.Resampling.LANCZOS)
+            im.alpha_composite(art, ((width-art.width)//2, (height-art.height)//2))
+            im = im.convert("RGB")
+            pending_images[slot] = (im,label)
+            pictures.append(f"    [{enum}] = &pl_custom_{label},\n")
+            summary.update(custom_picture=True,fit=entry.get("fit","contain"))
+    formats,total = choose_profile_formats({key: value[0] for key, value in pending_images.items()})
+    for slot,(im,label) in pending_images.items():
+        storage=formats[slot]
+        if storage=="RGB565":
+            stride,raw,proof=im.width*2,rgb565(im),im
+        else:
+            stride,raw,proof=indexed_raster(im,int(storage[1:]))
+        if len(raw)!=image_storage_bytes(im,storage):
+            raise ValueError("Unexpected native button image storage size")
+        entries.append(image_descriptor("pl_custom_"+label,im.size,"LV_COLOR_FORMAT_"+storage,stride,raw))
+        path=dest/f"profile-{label.replace('_','-')}.png"
+        proof.save(path)
+        files.append(path)
+        data[slot].update(picture_format=storage,picture_bytes=len(raw),picture_file=path.name)
+    compact=sum(storage!="RGB565" for storage in formats.values())
+    if compact:
+        print(f"Native artwork budget: {compact} button picture(s) use compact palettes "
+              f"({total:,} of {NATIVE_EXTRA_IMAGE_BUDGET:,} extra bytes).")
+    output = [
+        "/* Generated custom Native button bindings. */\n#pragma once\n#include \"button_profile.h\"\n",
+        *entries,
+        "static const pl_pack_binding_t pl_profile_bindings[PL_SLOT_OTHER_COUNT] = {\n",
+        *(bindings or ["    PL_BIND_DEFAULT,\n"]),
+        "};\nstatic const lv_image_dsc_t *const pl_profile_pictures[PL_SLOT_OTHER_COUNT] = {\n",
+        *(pictures or ["    NULL,\n"]), "};\n",
+    ]
+    (dest / "pl_button_profile_assets.h").write_text("".join(output))
+    if profile:
+        (dest / "native-profile-manifest.json").write_text(
+            json.dumps({"version":1,"slots":data,"additional_picture_bytes":total,
+                        "additional_picture_limit":NATIVE_EXTRA_IMAGE_BUDGET,
+                        "compact_picture_count":compact},indent=2)+"\n")
+    return files
+
+
+def capture_pack_state_proof(page, capture, destination):
+    """Capture the editor's Pack control rehearsal states, not live equipment."""
+    examples = [
+        ("ready", "Ready"), ("locked", "Field Lock"),
+        ("offline", "Link lost"), ("busy", "Request pending"),
+        ("long", "Long status"),
+    ]
+    paper = Image.new("RGB", (665, 610), "#111816")
+    ink = ImageDraw.Draw(paper)
+    ink.text((12, 12), "PROTONLINK | Pack control rehearsal | No equipment connected",
+             fill="#e6f5e9")
+    for index, (state, label) in enumerate(examples):
+        page.evaluate("""state => {
+            screen='Pack'; selected=null; preview=true; grid=false; safe=false;
+            rehearsalState=state; showReviewOverlay=true; render();
+        }""", state)
+        x, y = 12+218*(index % 3), 32+280*(index // 3)
+        paper.paste(capture().resize((205,251),Image.Resampling.LANCZOS),(x,y))
+        ink.text((x,y+255),label,fill="#b6dec2")
+    page.evaluate("rehearsalState='ready'; showReviewOverlay=false; render();")
+    paper.save(destination)
+    return destination
 
 
 def main():
@@ -268,27 +452,41 @@ def main():
                     help="Override the project's 410 x 502 Audio Options artwork")
     ap.add_argument("--review-zip", type=Path, help="Write an editable visual handoff ZIP")
     ap.add_argument("--button-profile", type=Path,
-                    help="Compile a v1 button profile for the native Pack controls only")
+                    help="Compile a v1 button profile, workshop JSON, or ProtonLink review ZIP")
     args = ap.parse_args()
-    profile, profile_raw = {}, None
+    profile, profile_raw, review_source = {}, None, False
     if args.button_profile:
         if args.browser_out:
             ap.error("Use the simulator's profile import instead of --browser-out with a button profile")
         with args.button_profile.open("rb") as handle:
-            profile_raw = handle.read(MAX_FILE + 1)
-        profile, skipped = parse_native_profile(profile_raw)
-        if skipped:
-            print(f"Skipped {skipped} non-Pack customization(s); the native profile supports Pack only.")
+            header = handle.read(4)
+            handle.seek(0)
+            review_source = header == b"PK\x03\x04"
+            profile_raw = handle.read((MAX_SHARE_FILE if review_source else MAX_WORKSHOP_FILE) + 1)
+        if review_source:
+            if args.project:
+                ap.error("The review ZIP already contains its design; omit --project")
+            profile_raw = read_share(profile_raw)
+        profile = parse_native_profile(profile_raw)
+    pack_profile = {slot[5:]: entry for slot, entry in profile.items() if slot.startswith("pack.")}
     canonical = ROOT/"tools/visual-editor/design.json"
-    if args.project is None and canonical.is_file():
+    if not review_source and args.project is None and canonical.is_file():
         args.project = canonical
     args.out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, executable_path=args.chromium)
         page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
-        page.set_content((ROOT/"tools/visual-editor/index.html").read_text(encoding="utf-8"), wait_until="load")
+        page.set_content(editor_html(), wait_until="load")
         starter = page.evaluate("() => JSON.parse(JSON.stringify(project))")
-        if args.project:
+        if review_source:
+            page.route("http*://**", lambda route: route.abort())
+            page.evaluate("""async raw=>{
+              if (!await readEditorDraft(raw,'Review share',beginEditorOpen()))
+                throw Error('Invalid review source');
+            }""",profile_raw.decode("utf-8-sig"))
+            design = page.evaluate("() => JSON.parse(JSON.stringify(project))")
+            validate_theme(design, starter)
+        elif args.project:
             design = json.loads(args.project.read_text())
             validate_theme(design, starter)
             page.evaluate("p => {project=p; screen='Pack'; selected=null; render();}", design)
@@ -319,16 +517,17 @@ def main():
         for e in commands + nav:
             if min(e["w"], e["h"]) < 48:
                 raise ValueError("Touch target is smaller than 48 pixels")
-        for action, entry in profile.items():
+        for action, entry in pack_profile.items():
             element = unique(items, "action", action)
             if "picture" in entry:
                 element["buttonPicture"] = entry["picture"]
+                element["buttonPictureFit"] = entry.get("fit","contain")
             if "action" in entry:
                 element["buttonCommand"] = entry["action"]
-        if profile:
+        if pack_profile:
             page.evaluate("p => {project=p; screen='Pack'; selected=null; render();}", design)
         page.evaluate("""() => {
-            screen='Pack'; selected=null; preview=true; grid=false; safe=false; render();
+            screen='Pack'; selected=null; preview=true; grid=false; safe=false; showReviewOverlay=false; render();
             document.getElementById('workspace').style.background='#000';
             document.getElementById('watch').style.boxShadow='none';
         }""")
@@ -372,8 +571,8 @@ def main():
                     manifest["bindings"].append(info)
                 else:
                     info["hold_ms"]=e.get("hold",0)
-                    if group=="command" and name in profile and "action" in profile[name]:
-                        mapped = profile[name]["action"]
+                    if group=="command" and name in pack_profile and "action" in pack_profile[name]:
+                        mapped = pack_profile[name]["action"]
                         info["profile_action"] = mapped
                         info["profile_hold_ms"] = 1000 if mapped in ACTIONS or mapped.startswith("stream_") else 0
                     manifest["controls"].append(info)
@@ -390,10 +589,12 @@ def main():
                 out.append(descriptor(name,im))
                 im.save(args.out/(name+".png"))
             node.evaluate("""n=>{n.style.filter='none';const lamp=n.querySelector('.lamp');if(lamp){lamp.style.background='';lamp.style.boxShadow='';}}""")
-        bindings = ["PL_BIND_DEFAULT" if "action" not in profile.get(slot,{})
-                    else NATIVE_ACTIONS[profile[slot]["action"]] for slot in ACTIONS]
+        bindings = ["PL_BIND_DEFAULT" if "action" not in pack_profile.get(slot,{})
+                    else NATIVE_ACTIONS[pack_profile[slot]["action"]] for slot in ACTIONS]
         out.append("static const pl_pack_binding_t pl_pack_bindings[PL_PACK_BUTTON_COUNT] = {"+
                    ", ".join(bindings)+"};\n")
+        out.append("static const uint8_t pl_pack_picture_custom[PL_PACK_BUTTON_COUNT] = {"+
+                   ", ".join("1" if picture_valid(e.get("buttonPicture")) else "0" for e in commands)+"};\n")
         out.append("static const lv_image_dsc_t *const pl_pack_command_images[3][3] = {\n")
         for a in ACTIONS:
             out.append("    {"+",".join("&pl_pack_"+a+"_"+s for s in ("normal","pressed","disabled"))+"},\n")
@@ -410,20 +611,29 @@ def main():
         if audio_options_path is None:
             audio_options_path = Path(__file__).with_name("artwork") / "audio-options.png"
         geometry = approved_assets(page, design, capture, args.out, audio_options_path,
-                                   review=bool(args.review_zip))
+                                   review=bool(args.review_zip), profile=profile)
+        picture_files = write_native_profiles(profile,geometry,{row["id"]: row for row in manifest["controls"]},args.out)
         if args.review_zip:
             profile_source = {}
             if profile_raw is not None:
                 path = args.out / "button-profile.json"
                 path.write_bytes(profile_raw)
                 profile_source["source/button-profile.json"] = path
-            write_review_kit(args.review_zip, args.out, manifest, {
-                **profile_source,
-                "source/design.json": args.out / "design.json",
-                "source/visual-editor.html": Path(__file__).with_name("index.html"),
-                "source/artwork/audio-options.png": audio_options_path,
-                "README.md": Path(__file__).with_name("README.md"),
-            })
+                profile_source["native-profile-manifest.json"] = args.out / "native-profile-manifest.json"
+                proof = capture_pack_state_proof(page,capture,args.out / "pack-control-states.png")
+                profile_source["proofs/pack-control-states.png"] = proof
+                for image in picture_files:
+                    profile_source[f"profiles/{image.name}"] = image
+            with TemporaryDirectory() as temporary:
+                review_editor = Path(temporary) / "visual-editor.html"
+                review_editor.write_text(editor_html(),encoding="utf-8")
+                write_review_kit(args.review_zip, args.out, manifest, {
+                    **profile_source,
+                    "source/design.json": args.out / "design.json",
+                    "source/visual-editor.html": review_editor,
+                    "source/artwork/audio-options.png": audio_options_path,
+                    "README.md": Path(__file__).with_name("README.md"),
+                })
         if args.browser_out:
             # Use the exact exported PNGs rather than reconstructing the design in HTML/CSS.
             # Stable semantic geometry excludes the editor's ephemeral element IDs.

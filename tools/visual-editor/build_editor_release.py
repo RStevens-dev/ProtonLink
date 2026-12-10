@@ -13,6 +13,20 @@ SIM = HERE.parents[1] / "simulator"
 def editor_html(neutral_project=None):
     """Generate editable HTML for the shared editor or a neutral, single-file kit."""
     source = (HERE / "index.html").read_text(encoding="utf-8")
+    for directory, prefix, name in (
+        (SIM, "../../simulator/", "workshop-archive.js"),
+        (SIM, "../../simulator/", "command-gates.js"),
+        (HERE, "./", "layout-geometry.js"),
+        (HERE, "./", "layout-controls.js"),
+        (HERE, "./", "watch-preflight.js"),
+    ):
+        helper = f'<script src="{prefix}{name}"></script>'
+        if source.count(helper) != 1:
+            raise ValueError(f"Unexpected {name} script path")
+        helper_source = (directory / name).read_text(encoding="utf-8")
+        if "</script" in helper_source.lower():
+            raise ValueError(f"{name} cannot be safely embedded")
+        source = source.replace(helper, "<script>" + helper_source + "</script>")
     script = '<script src="../../simulator/theme-catalog.js"></script>'
     if source.count(script) != 1:
         raise ValueError("Unexpected theme catalog path")
@@ -48,9 +62,18 @@ def main():
             "Unzip the whole archive, then open visual-editor.html in Chrome or Edge. "
             "Keep the theme files beside it; no server or GPStar connection is required.\n\n"
             "Use Artwork preset to switch looks. Each theme has its own draft in this browser tab. "
-            "Use Save project before closing the tab, then Open project to resume later. "
+            "Choose Save workshop bundle for one file that keeps your source art and simulator buttons together. "
+            "Choose Open project to resume from JSON or a ProtonLink review ZIP. "
+            "Use Add screen, Rename screen, or Remove screen to prototype pages. "
+            "You can hide or restore About and Presets; hiding stock pages affects only Editor Preview. "
+            "Select a layer to resize it or change its logical geometry. Use Touch bounds and Preview state "
+            "to check a prototype, and Review layout export to see what stays in the editor. "
+            "Use Display field visibility and Preview rig to rehearse Gen I, Gen II and unknown rigs. "
             "For a neutral starting point, download the separate ProtonLink-Theme-Template ZIP.\n\n"
-            "For simulator and native exports, use the visual exporter from the ProtonLink checkout. "
+            "Load the JSON or review ZIP with Load simulator buttons to rehearse offline. "
+            "From a checkout, tools/visual-editor/build_workshop_share.py bundles the Workshop and Pack proof in one ZIP. "
+            "Choose Check for Watch for design issues before building. For a custom watch firmware build, choose Local watch build and run the documented local command "
+            "from the ProtonLink checkout. "
             "This editor does not flash the watch or connect to equipment.\n"
         ))
         for asset in assets:

@@ -14,6 +14,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 /* Render headlessly in CI; SDL dummy video is not a portable renderer. */
 static uint32_t smoke_buffer[410 * 32];
@@ -538,6 +539,108 @@ static int run_smoke(void)
     puts("Desktop UI smoke test passed");
     return 0;
 }
+
+/* Requires firmware/tests/fixtures/native-button-profile.json exported into generated/.
+   This headless test only drives the local simulator, never the live bridge. */
+static int run_profile_smoke(void)
+{
+    lv_init();
+    lv_display_t *display=lv_display_create(410,502);
+    if(!display) return 1;
+    lv_display_set_buffers(display,smoke_buffer,NULL,sizeof(smoke_buffer),LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(display,smoke_flush);
+    protonlink_ui_create();
+    lv_indev_t *pointer=lv_indev_create();
+    lv_indev_set_type(pointer,LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(pointer,smoke_read);
+    lv_indev_set_display(pointer,display);
+    advance(100);
+    if(pl_is_unlocked()) return 1;
+    touch(205,250,true,2200); touch(205,250,false,100);
+    protonlink_status_t s={0};
+    if(!pl_is_unlocked() || !press_button("PACK",100)) return 1;
+    lv_obj_t *pack_caption=find_visible_label(lv_screen_active(),"TOGGLE MUTE");
+    lv_obj_t *pack_button=find_visible_button(lv_screen_active(),"START");
+    lv_area_t plate,text;
+    if(!pack_caption || !pack_button) return 1;
+    lv_obj_get_coords(pack_caption,&text);
+    lv_obj_get_coords(pack_button,&plate);
+    if(abs((text.y1+text.y2)-(plate.y1+plate.y2))>4 || !press_button("MUSIC",100)) {
+        fprintf(stderr,"Native Pack reassignment caption is not centered on stock art\n"); return 1;
+    }
+    lv_obj_t *sounds=find_visible_label(lv_screen_active(),"1989 SOUNDS");
+    lv_obj_t *other_sounds=find_visible_label(lv_screen_active(),"2024 SOUNDS");
+    if(!sounds || !other_sounds || !pl_is_unlocked()) return 1;
+    lv_area_t sound_key;
+    lv_obj_get_coords(lv_obj_get_parent(sounds),&sound_key);
+    touch((sound_key.x1+sound_key.x2)/2,(sound_key.y1+sound_key.y2)/2,true,100);
+    touch((sound_key.x1+sound_key.x2)/2,(sound_key.y1+sound_key.y2)/2,false,350);
+    if(!protonlink_snapshot(&s) || strcmp(s.theme,"1989") || s.playing ||
+       !lv_obj_has_state(lv_obj_get_parent(sounds),LV_STATE_DISABLED)) {
+        fprintf(stderr,"Reassigned sound era did not change the mock pack or preserve transport\n"); return 1;
+    }
+    if(!pl_is_unlocked() || !find_visible_label(lv_screen_active(),"START PACK") ||
+       !find_visible_label(lv_screen_active(),"NEXT TRACK") ||
+       !press_button("STOP",100) || !protonlink_snapshot(&s) || s.track!=501 ||
+       !press_button("NEXT",100) || !protonlink_snapshot(&s) || s.pack_on ||
+       !press_button("NEXT",1250) || !protonlink_snapshot(&s) || !s.pack_on) {
+        fprintf(stderr,"Custom Music slot tap/hold failed\n"); return 1;
+    }
+    if(!lv_obj_has_state(lv_obj_get_parent(other_sounds),LV_STATE_DISABLED)) {
+        fprintf(stderr,"Powered pack did not disable its sound era action\n"); return 1;
+    }
+    const int music_before=s.music;
+    if(!press_button("PREVIOUS",100) || !protonlink_snapshot(&s) || s.music!=music_before-5 || s.track!=501) {
+        fprintf(stderr,"Reassigned volume step used the wrong channel or original track action\n"); return 1;
+    }
+    const int effects_before=s.effects;
+    const uint32_t music_options=s.option_values;
+    lv_obj_t *effects_label=find_visible_label(lv_screen_active(),"EFFECTS DOWN");
+    lv_area_t key_rect;
+    if(!effects_label) return 1;
+    lv_obj_get_coords(lv_obj_get_parent(effects_label),&key_rect);
+    touch((key_rect.x1+key_rect.x2)/2,(key_rect.y1+key_rect.y2)/2,true,100);
+    touch((key_rect.x1+key_rect.x2)/2,(key_rect.y1+key_rect.y2)/2,false,350);
+    if(!protonlink_snapshot(&s) || s.effects!=effects_before-5 || s.option_values!=music_options) {
+        fprintf(stderr,"Reassigned Music option dispatched its original setting or wrong channel\n"); return 1;
+    }
+    if(!press_button("MORE",100) || !press_button("STREAM",100) ||
+       !find_visible_label(lv_screen_active(),"STOP PACK") ||
+       !press_button("Slime Tether",100) || !protonlink_snapshot(&s) || !s.pack_on ||
+       !press_button("Slime Tether",1250) || !protonlink_snapshot(&s) ||
+       s.pack_on || strcmp(s.stream,"Proton Stream")) {
+        fprintf(stderr,"Custom Stream slot hold or default-action isolation failed\n"); return 1;
+    }
+    if(!press_button("AUDIO",100)) return 1;
+    lv_obj_t *label=find_visible_label(lv_screen_active(),"NEXT\nTRACK");
+    if(!label) return 1;
+    lv_obj_t *button=lv_obj_get_parent(label);
+    lv_area_t area;
+    lv_obj_get_coords(button,&area);
+    const int x=(area.x1+area.x2)/2,y=(area.y1+area.y2)/2;
+    const int master=s.master;
+    touch(x,y,true,100); touch(x,y,false,350);
+    if(!protonlink_snapshot(&s) || s.track!=502 || s.master!=master) {
+        fprintf(stderr,"Custom Audio slot changed the default volume instead of the track\n"); return 1;
+    }
+    lv_obj_t *shuffle=find_visible_label(lv_screen_active(),"SHUF");
+    if(!shuffle) return 1;
+    const uint32_t options=s.option_values;
+    lv_obj_get_coords(lv_obj_get_parent(shuffle),&area);
+    touch((area.x1+area.x2)/2,(area.y1+area.y2)/2,true,100);
+    touch((area.x1+area.x2)/2,(area.y1+area.y2)/2,false,350);
+    if(!protonlink_snapshot(&s) || ((s.option_values^options)&(1u<<PL_OPT_SHUFFLE))==0 ||
+       s.master!=master) {
+        fprintf(stderr,"Audited shuffle toggle failed or changed volume\n"); return 1;
+    }
+    mock_scenario(0); advance(500);
+    if(pl_is_unlocked() || !lv_obj_has_state(button,LV_STATE_DISABLED)) {
+        fprintf(stderr,"Custom Audio slot remained armed offline\n"); return 1;
+    }
+    puts("Native profile pointer smoke passed: Music, Stream, Audio, and offline disarm");
+    return 0;
+}
+
 static bool running=true;
 static SDL_atomic_t paste_requested;
 static int watch_events(void *data,SDL_Event *event){
@@ -558,6 +661,7 @@ static int watch_events(void *data,SDL_Event *event){
 }
 int main(int argc,char **argv){
     if (argc > 1 && !strcmp(argv[1], "--smoke")) return run_smoke();
+    if (argc > 1 && !strcmp(argv[1], "--smoke-profile")) return run_profile_smoke();
     bool live=false, enable_commands=false;
     int port=8080;
     for(int i=1;i<argc;i++) {

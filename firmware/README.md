@@ -63,6 +63,35 @@ The [Native watch build workflow](https://github.com/RStevens-dev/ProtonLink/act
 
 The watch starts on Field Lock. Without an equipment link, readings are unavailable and equipment commands are disabled.
 
+## Rehearse a native build without a watch
+
+Use the local proof runner to check the real app binary in Espressif's
+`esp-emu` (tested with 1.4.0 and its matching source `tools/` directory).
+Install the Visual Editor's Python dependencies and use a clean ESP-IDF
+5.4.3 build with blank Wi-Fi and status defaults. Do not connect USB or run
+a flash command. From the repository root:
+
+```sh
+mkdir -p build
+python tools/visual-editor/make_max_button_profile.py --out build/max-art-profile.json
+python tools/visual-editor/export_pack.py --button-profile build/max-art-profile.json
+(cd firmware && idf.py set-target esp32s3 && idf.py build)
+python scripts/emulate_watch_review.py \
+  --build firmware/build --sdkconfig firmware/sdkconfig \
+  --esp-emu /path/to/esp-emu --cosim-tools /path/to/esp-emu-source/tools \
+  --out build/native-max-art-proof
+```
+
+Omit the profile to proof a stock build. Choose a new output directory
+each time. If the activated SDK Python does not include Pillow, run the
+proof command with the Python interpreter you used to install the Visual
+Editor dependencies. The runner checks the actual app size and SHA-256,
+then saves five 410 × 502 screenshots, boot and panel logs, and
+`proof.json`. It opens Field Lock with mocked touch, compares the
+Music view before and after an offline hold, then visits Pack and Audio.
+It does not verify a connected GPStar command, battery readings, or the
+physical panel/touch controller.
+
 ## Direct telemetry
 
 When the watch is offline, tap **Connection** on Field Lock, More, or Setup.

@@ -1,8 +1,9 @@
 import {normalizeField} from './field.js';
 import {escapeHTML} from './library.js';
-import {packTransitionReady} from './model.js';
+import {COMMAND_HOLD_MS,packTransitionReady} from './model.js';
 // UI-only navigation and guarded requests; existing transport executes commands.
-export const QUICK_HOLD_MS=1500, COMMAND_HOLD_MS=1000;
+export const QUICK_HOLD_MS=1500;
+export {COMMAND_HOLD_MS};
 export const isQuick=p=>p==="quick"||p==="monitor";
 export const toggleQuick=p=>p==="quick"?"monitor":p==="monitor"?"quick":p;
 export const unlockPage=mode=>mode==="quick"?"quick":"home";

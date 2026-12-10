@@ -1,0 +1,85 @@
+name: Workshop editor to watch
+on:
+  push:
+    branches: [editor-overnight, dev]
+    paths:
+      - 'tools/visual-editor/**'
+      - 'firmware/**'
+      - 'simulator/**'
+      - 'scripts/**'
+      - '.github/workflows/workshop-watch.yml'
+  pull_request:
+    paths:
+      - 'tools/visual-editor/**'
+      - 'firmware/**'
+      - 'simulator/**'
+      - 'scripts/**'
+      - '.github/workflows/workshop-watch.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: workshop-watch-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-and-rehearse:
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.4.3
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install offline editor test tools
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          python -m pip install playwright==1.51.0 Pillow==11.2.1
+          python -m playwright install --with-deps chromium
+      - name: Test checks and export an authored design in Chromium
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          python -m unittest discover -s tools/visual-editor -p test_local_workshop_compile.py
+          python tools/visual-editor/test_local_workshop.py --out "$RUNNER_TEMP/parade.json"
+      - name: Check firmware generation, temperature and battery rules
+        shell: bash
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main firmware/tests/workshop_gate_test.c -o /tmp/workshop-gate
+          /tmp/workshop-gate
+          cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main -I"$IDF_PATH/components/json/cJSON" firmware/main/telemetry.c firmware/tests/telemetry_test.c "$IDF_PATH/components/json/cJSON/cJSON.c" -lm -o /tmp/workshop-telemetry
+          /tmp/workshop-telemetry
+          cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main firmware/tests/power_test.c -o /tmp/workshop-power
+          /tmp/workshop-power
+      - name: Build the exported Workshop with the documented local command
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          # The hosted checkout is mounted from a different UID. Trust only this checkout.
+          git config --global --add safe.directory "$(pwd -P)"
+          python tools/visual-editor/build_local_workshop.py "$RUNNER_TEMP/parade.json" --out "$RUNNER_TEMP/workshop"
+      - name: Boot and exercise the packaged watch firmware in ESP32-S3 emulation
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          support="$RUNNER_TEMP/esp-emulator"
+          mkdir -p "$support"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/espressif/esp-emulator/releases/download/v1.4.0/esp-emu-1.4.0-x86_64-unknown-linux-gnu.tar.gz \
+            --output "$support/esp-emu.tar.gz"
+          echo "d08a3370075530d305dd60aa6ad032c818e7357fdfcc779c15768d688c76e66a  $support/esp-emu.tar.gz" | sha256sum --check
+          tar -xzf "$support/esp-emu.tar.gz" -C "$support"
+          git init -q "$support/source"
+          git -C "$support/source" fetch --quiet --depth=1 https://github.com/espressif/esp-emulator.git 169e61fae21e5ae48018d5efc21de17ec589597d
+          git -C "$support/source" checkout --quiet --detach FETCH_HEAD
+          python scripts/test_workshop_watch.py --build "$RUNNER_TEMP/workshop" --out "$RUNNER_TEMP/workshop-proof" \
+            --emulator "$support/esp-emu-1.4.0-x86_64-unknown-linux-gnu/esp-emu" --cosim-tools "$support/source/tools"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: workshop-watch-proof
+          path: |
+            ${{ runner.temp }}/workshop/layout-manifest.json
+            ${{ runner.temp }}/workshop-proof/*.png
+            ${{ runner.temp }}/workshop-proof/*.log
+          if-no-files-found: ignore

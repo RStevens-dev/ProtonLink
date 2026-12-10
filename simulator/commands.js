@@ -1,5 +1,5 @@
 import {route} from './protocol.js';
-import {canChangeStream, packNormal, packTransitionReady, streams, themes} from './model.js';
+import {canChangeStream, packNormal, packEraReady, packTransitionReady, streams, themes} from './model.js';
 const explicit={mute:["/volume/unmute","/volume/mute"],loop:["/music/loop/all","/music/loop/one"],shuffle:["/music/shuffle/off","/music/shuffle/on"],smoke:["/pack/smoke/off","/pack/smoke/on"],vibration:["/pack/vibration/off","/pack/vibration/on"],direction:["/pack/cyclotron/counterclockwise","/pack/cyclotron/clockwise"],cable:["/pack/cable/off","/pack/cable/on"]};
 export function optionRoutes(type) {
  return Object.hasOwn(explicit,type) && type!=="cable"?explicit[type]:[];
@@ -22,7 +22,7 @@ export function commandPath(s,a){
    if (!themes.includes(a.value) || !themes.includes(s.theme)) throw Error("Unknown year");
    if (s.theme===a.value) return null;
    if (s.pack || s.wandPower) throw Error("Turn pack and wand off before changing year");
-   if (!normal) throw Error("Wait for idle equipment before changing year");
+   if (!packEraReady(s)) throw Error("Wait for idle equipment before changing year");
  }
  if (a.type === "stream") {
    if (!streams.includes(a.value) || !streams.includes(s.stream) || !liveStreamAllowed(s)) throw Error("Stream change unavailable");
