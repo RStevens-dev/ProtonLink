@@ -74,12 +74,23 @@ jobs:
           git -C "$support/source" checkout --quiet --detach FETCH_HEAD
           python scripts/test_workshop_watch.py --build "$RUNNER_TEMP/workshop" --out "$RUNNER_TEMP/workshop-proof" \
             --emulator "$support/esp-emu-1.4.0-x86_64-unknown-linux-gnu/esp-emu" --cosim-tools "$support/source/tools"
+      - name: Stage the complete Workshop rehearsal proof
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A checkout-relative path is visible to both the container and artifact action.
+          proof=build/workshop-watch-proof
+          mkdir -p "$proof"
+          manifest="$RUNNER_TEMP/workshop/layout-manifest.json"
+          test -s "$manifest"
+          cp "$manifest" "$proof/"
+          for file in locked.png pack.png parade.png after-offline-hold.png returned.png stock-more.png serial.log cosim.log; do
+            source="$RUNNER_TEMP/workshop-proof/$file"
+            test -s "$source" || { echo "::error::Missing or empty Workshop proof: $file"; exit 1; }
+            cp "$source" "$proof/"
+          done
       - uses: actions/upload-artifact@v6
-        if: always()
         with:
           name: workshop-watch-proof
-          path: |
-            ${{ runner.temp }}/workshop/layout-manifest.json
-            ${{ runner.temp }}/workshop-proof/*.png
-            ${{ runner.temp }}/workshop-proof/*.log
-          if-no-files-found: ignore
+          path: build/workshop-watch-proof/
+          if-no-files-found: error
