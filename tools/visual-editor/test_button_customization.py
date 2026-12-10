@@ -1183,17 +1183,41 @@ class EditorPagesTests(unittest.TestCase):
                 expect(visibility).to_have_count(0)
 
                 self.screen("Sensors").click()
-                layers.get_by_role("button",name=re.compile("Pack battery",re.I)).click()
-                sensor=self.selected_art()
+                layers.get_by_role("button",name=re.compile("Pack temperature",re.I)).click()
+                temperature=self.selected_art()
                 expect(visibility).to_have_value("all")
-                visibility.select_option("gpstar-ii")
+                temperature_box=self.watched_geometry(temperature)
+                layers.get_by_role("button",name=re.compile("Pack battery",re.I)).click()
+                battery=self.selected_art()
+                expect(visibility).to_have_value("all")
+                battery_box=self.watched_geometry(battery)
+
+                masks=self.page.locator("#watch .rig-field-mask")
+                def mask_boxes():
+                    return masks.evaluate_all(
+                        "nodes=>nodes.map(e=>[e.offsetLeft,e.offsetTop,e.offsetWidth,e.offsetHeight])"
+                    )
+
                 preview.click()
                 rig.select_option("unknown")
-                expect(sensor).to_have_count(0)
-                expect(self.page.locator("#watch .rig-field-mask")).to_have_count(1)
-                rig.select_option("gpstar-ii")
-                expect(sensor).to_be_visible()
-                expect(self.page.locator("#watch .rig-field-mask")).to_have_count(0)
+                expect(battery).to_be_visible()
+                expect(temperature).to_have_count(0)
+                self.assertIn(temperature_box,mask_boxes())
+                self.assertNotIn(battery_box,mask_boxes())
+                preview.click()
+                layers.get_by_role("button",name=re.compile("Pack battery",re.I)).click()
+                visibility.select_option("gpstar-ii")
+                preview.click()
+
+                for mode in ("unknown","gpstar-i","gpstar-ii"):
+                    rig.select_option(mode)
+                    for field,box in ((battery,battery_box),(temperature,temperature_box)):
+                        if mode=="gpstar-ii":
+                            expect(field).to_be_visible()
+                            self.assertNotIn(box,mask_boxes())
+                        else:
+                            expect(field).to_have_count(0)
+                            self.assertIn(box,mask_boxes())
                 preview.click()
 
                 self.change_name("+ Add screen","Tags rehearsal")
