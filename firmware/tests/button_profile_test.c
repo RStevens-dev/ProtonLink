@@ -9,6 +9,35 @@ static pl_option_t option_seen;
 bool pl_request(pl_action_t action) { ++commands; action_seen=action; return true; }
 bool pl_request_option(pl_option_t option) { ++options; option_seen=option; return true; }
 
+/* Workshop buttons call the generic dispatcher, not the stock slot wrapper. */
+static void check_authored_vent(void)
+{
+    protonlink_status_t rig={
+        .online=true,.pack_on=true,.transition_known=true,
+        .temperature="Normal",.cyclotron="Normal"
+    };
+    unsigned hold=pl_profile_action_hold(PL_BIND_VENT);
+    assert(hold==1000);
+    for(unsigned generation=0;generation<3;generation++) {
+        rig.pack_generation_known=generation!=0;
+        rig.modern_pack=generation==2;
+        unsigned before=commands;
+        assert(!pl_profile_action_dispatch(PL_BIND_VENT,&rig,true,false,hold-1));
+        assert(!pl_profile_action_dispatch(PL_BIND_VENT,&rig,false,false,hold));
+        assert(!pl_profile_action_dispatch(PL_BIND_VENT,&rig,true,true,hold));
+        assert(!pl_profile_action_dispatch(PL_BIND_VENT,NULL,true,false,hold));
+        rig.online=false;
+        assert(!pl_profile_action_dispatch(PL_BIND_VENT,&rig,true,false,hold));
+        rig.online=true;
+        rig.pack_on=false;
+        assert(!pl_profile_action_dispatch(PL_BIND_VENT,&rig,true,false,hold));
+        rig.pack_on=true;
+        assert(commands==before && options==0);
+        assert(pl_profile_action_dispatch(PL_BIND_VENT,&rig,true,false,hold));
+        assert(commands==before+1 && action_seen==PL_VENT && options==0);
+    }
+}
+
 int main(void)
 {
     protonlink_status_t s={
@@ -97,5 +126,7 @@ int main(void)
     assert(!pl_profile_action_dispatch(PL_BIND_SOUND_THEME_1989,&s,true,false,0));
     s.online=false;
     assert(!pl_pack_button_dispatch(2,PL_BIND_NEXT,&s,true,false,5000));
+    commands=options=0;
+    check_authored_vent();
     return 0;
 }

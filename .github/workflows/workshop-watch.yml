@@ -42,11 +42,13 @@ jobs:
           . /opt/esp/idf/export.sh
           python -m unittest discover -s tools/visual-editor -p test_local_workshop_compile.py
           python tools/visual-editor/test_local_workshop.py --out "$RUNNER_TEMP/parade.json"
-      - name: Check firmware generation, temperature and battery rules
+      - name: Check authored dispatch, generation, temperature and battery rules
         shell: bash
         run: |
           cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main firmware/tests/workshop_gate_test.c -o /tmp/workshop-gate
           /tmp/workshop-gate
+          cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main -I"$IDF_PATH/components/json/cJSON" firmware/main/control.c firmware/main/options.c firmware/main/button_profile.c firmware/tests/button_profile_test.c "$IDF_PATH/components/json/cJSON/cJSON.c" -lm -o /tmp/workshop-button-profile
+          /tmp/workshop-button-profile
           cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main -I"$IDF_PATH/components/json/cJSON" firmware/main/telemetry.c firmware/tests/telemetry_test.c "$IDF_PATH/components/json/cJSON/cJSON.c" -lm -o /tmp/workshop-telemetry
           /tmp/workshop-telemetry
           cc -std=c11 -Wall -Wextra -Werror -Ifirmware/main firmware/tests/power_test.c -o /tmp/workshop-power
