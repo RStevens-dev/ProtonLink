@@ -48,7 +48,25 @@ jobs:
         with:
           name: desktop-artwork
           path: firmware/main/generated
-      - run: brew install cmake
+      - name: Verify runner CMake (3.21 or newer)
+        shell: bash
+        run: |
+          # Use the runner's CMake instead of upgrading Homebrew on every build.
+          if ! version="$(cmake --version)"; then
+            echo "::error::The macOS runner needs CMake 3.21 or newer on PATH."
+            exit 1
+          fi
+          echo "$version"
+          if [[ ! "$version" =~ ^cmake\ version\ ([0-9]+)\.([0-9]+)(\.|[[:space:]]|$) ]]; then
+            echo "::error::Could not parse the installed CMake version."
+            exit 1
+          fi
+          major="${BASH_REMATCH[1]}"
+          minor="${BASH_REMATCH[2]}"
+          if (( 10#$major < 3 || (10#$major == 3 && 10#$minor < 21) )); then
+            echo "::error::The macOS runner needs CMake 3.21 or newer."
+            exit 1
+          fi
       - run: cmake -S firmware/desktop -B build-desktop -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build-desktop --parallel 4
       - name: Desktop smoke test
