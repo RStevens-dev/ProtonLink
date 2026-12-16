@@ -60,6 +60,11 @@ jobs:
           # The hosted checkout is mounted from a different UID. Trust only this checkout.
           git config --global --add safe.directory "$(pwd -P)"
           python tools/visual-editor/build_local_workshop.py "$RUNNER_TEMP/parade.json" --out "$RUNNER_TEMP/workshop"
+      - name: Rehearse the compiled layout and reconnect offline in Chromium
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          python simulator/test_workshop_rehearsal.py "$RUNNER_TEMP/workshop/protonlink-layout-preview.json"
       - name: Boot and exercise the packaged watch firmware in ESP32-S3 emulation
         shell: bash
         run: |

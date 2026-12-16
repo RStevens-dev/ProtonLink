@@ -29,6 +29,7 @@ def verify(preview, chromium, screenshot):
         try:
             with sync_playwright() as p, p.chromium.launch(executable_path=chromium) as browser:
                 page = browser.new_page(viewport={"width": 1440, "height": 1000})
+                page.clock.install()
                 external, errors = [], []
                 page.on("pageerror", lambda err: errors.append(str(err)))
 
@@ -92,6 +93,24 @@ def verify(preview, chromium, screenshot):
                 expect(vent).to_have_attribute("aria-disabled", "false")
                 vent.press("Enter")
                 assert "Simulated: Vent" not in status.inner_text()
+                # A hold started on fresh status must be discarded on disconnect.
+                # Restore the same rig while Space is still down: neither the old
+                # deadline nor key release should execute the old action.
+                vent.focus()
+                page.keyboard.down("Space")
+                try:
+                    expect(vent).to_have_attribute("data-holding", "true")
+                    page.select_option("#statusSample", "offline")
+                    expect(vent).to_have_attribute("aria-disabled", "true")
+                    expect(gen2).to_have_count(0)
+                    page.select_option("#statusSample", "active")
+                    expect(vent).to_have_attribute("aria-disabled", "false")
+                    expect(gen2).to_be_visible()
+                    page.clock.run_for(1250)
+                    expect(status).to_have_text("Using fresh simulated equipment status.")
+                finally:
+                    page.keyboard.up("Space")
+                expect(status).to_have_text("Using fresh simulated equipment status.")
                 bounds, hit = watch.bounding_box(), vent.bounding_box()
                 assert round(bounds["width"]) == 410 and round(bounds["height"]) == 502
                 assert abs(hit["x"] - bounds["x"] - 100) < .1
@@ -125,7 +144,7 @@ def verify(preview, chromium, screenshot):
         finally:
             server.shutdown()
             worker.join()
-    print("Workshop rehearsal passed in Chromium: 410×502, navigation, typed hold, capability and generation gates, no network traffic.")
+    print("Workshop rehearsal passed in Chromium: 410×502, navigation, typed hold, capability and generation gates, interrupted hold canceled on reconnect, no external traffic.")
 
 
 if __name__ == "__main__":
