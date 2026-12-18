@@ -7,6 +7,8 @@ on:
       - 'firmware/**'
       - 'simulator/**'
       - 'scripts/**'
+      - 'tests/fixtures/**'
+      - 'tests/test_workshop_network_fixture.py'
       - '.github/workflows/workshop-watch.yml'
   pull_request:
     paths:
@@ -14,6 +16,8 @@ on:
       - 'firmware/**'
       - 'simulator/**'
       - 'scripts/**'
+      - 'tests/fixtures/**'
+      - 'tests/test_workshop_network_fixture.py'
       - '.github/workflows/workshop-watch.yml'
   workflow_dispatch:
 permissions:
@@ -81,6 +85,15 @@ jobs:
           git -C "$support/source" checkout --quiet --detach FETCH_HEAD
           python scripts/test_workshop_watch.py --build "$RUNNER_TEMP/workshop" --out "$RUNNER_TEMP/workshop-proof" \
             --emulator "$support/esp-emu-1.4.0-x86_64-unknown-linux-gnu/esp-emu" --cosim-tools "$support/source/tools"
+      - name: Check native command recovery against a loopback prop fixture
+        shell: bash
+        run: |
+          . /opt/esp/idf/export.sh
+          support="$RUNNER_TEMP/esp-emulator"
+          python -m unittest discover -s tests -p test_workshop_network_fixture.py
+          python scripts/test_workshop_network.py --build "$RUNNER_TEMP/workshop" --out "$RUNNER_TEMP/workshop-network" \
+            --emulator "$support/esp-emu-1.4.0-x86_64-unknown-linux-gnu/esp-emu" --cosim-tools "$support/source/tools" \
+            --nvs-generator "$IDF_PATH/components/nvs_flash/nvs_partition_generator/nvs_partition_gen.py"
       - name: Stage the complete Workshop rehearsal proof
         shell: bash
         run: |
@@ -91,6 +104,9 @@ jobs:
           manifest="$RUNNER_TEMP/workshop/layout-manifest.json"
           test -s "$manifest"
           cp "$manifest" "$proof/"
+          network="$RUNNER_TEMP/workshop-network/network-proof.json"
+          test -s "$network"
+          cp "$network" "$proof/"
           for file in locked.png pack.png parade.png after-offline-hold.png returned.png stock-more.png serial.log cosim.log; do
             source="$RUNNER_TEMP/workshop-proof/$file"
             test -s "$source" || { echo "::error::Missing or empty Workshop proof: $file"; exit 1; }

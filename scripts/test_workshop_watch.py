@@ -22,7 +22,7 @@ WATCH_ZIP = "ProtonLink-Watch-ESP32-S3.zip"
 BADGE = (169, 108, 241, 150)
 
 
-def cosim(out, port):
+def cosim(out, port, touch_schedule=TOUCH, captures=SHOTS, clock=lambda seconds: seconds):
     # Installed separately from the official, pinned emulator source.
     from cosim_tcp import wire
     from cosim_tcp.device import Device, Session
@@ -44,14 +44,14 @@ def cosim(out, port):
             self.bus.drive(38, 1)
 
         def tick(self, now):
-            seconds = now / 1e9
-            position = next(((x, y) for a, b, x, y in TOUCH if a <= seconds < b), None)
+            seconds = clock(now / 1e9)
+            position = next(((x, y) for a, b, x, y in touch_schedule if a <= seconds < b), None)
             if bool(position) != self.pressed:
                 if position:
                     self.position = position
                 self.pressed = bool(position)
                 self.bus.drive(38, not self.pressed)
-            for when, name in SHOTS:
+            for when, name in captures:
                 if seconds >= when and name not in self.captured and self.panel.panel.width >= 432:
                     self.captured.add(name)
                     w, h, rows = self.panel.render()

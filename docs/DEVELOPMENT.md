@@ -54,3 +54,17 @@ When updating the GPStar reference, read how it handles each route and reports
 status, not just the route list. A response can acknowledge a stream request
 without applying it because GPStar is filtering rapid changes or blocking
 a capability. Keep an acknowledgement distinct from a confirmed change.
+
+
+### Native Workshop reconnect rehearsal
+
+The Workshop workflow boots a compiled design twice in the ESP32-S3 emulator.
+The first run stays offline. The second uses a disposable flash copy with a
+synthetic Wi-Fi profile pointing only to a local HTTP fixture. It checks that a
+short touch sends nothing, an interrupted hold does not resume when status
+recovers, and a sent request with no acknowledgment is not replayed. A fresh
+hold afterward must send exactly one new request. The proof includes observed
+request timings, not the flash copy or test settings.
+
+This is an emulated watch and fixture, not validation of a physical watch,
+real rig, or radio reconnect. Physical evidence remains in #35.
